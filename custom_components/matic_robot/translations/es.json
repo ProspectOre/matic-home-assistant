@@ -372,7 +372,7 @@
     "v4_stain_wet_note": "Solo trapea, sin aspirar.",
     "v4_stain_clean": "Limpiar este punto",
     "v4_stain_not_ready": "El robot no puede iniciar una limpieza ahora.",
-    "v4_notice_photos_before_ended": "El robot recibió otra orden mientras tomaba fotos, así que la limpieza no empezó.",
+    "v4_notice_photos_before_ended": "El robot se fue mientras tomaba fotos, así que la limpieza no empezó.",
     "v4_notice_start_daily_limit": "Se alcanzó el límite diario de limpiezas, así que no se envió nada.",
     "v4_notice_start_map_changed": "El mapa cambió, así que no se envió nada. Vuelve a tocar el punto.",
     "v4_notice_stain_near_no_go": "El círculo llega a una zona prohibida o a unas escaleras, así que no se envió nada. Hazlo más pequeño o muévelo.",
@@ -2851,7 +2851,7 @@
       "message": "La ruta de fotos se detuvo porque el robot recibió otra orden o la integración se recargó o deshabilitó."
     },
     "photos_before_clean_ended": {
-      "message": "La ruta de fotos anterior a esta limpieza terminó porque el robot recibió otra orden, así que la limpieza no empezó."
+      "message": "El robot no se quedó donde lo dejaron las fotos previas a esta limpieza, así que la limpieza no empezó. Puede que alguien lo enviara a otro lugar."
     },
     "photo_tour_robot_busy": {
       "message": "El robot está ocupado con una limpieza o volviendo a la base. Toma las fotos cuando esté en la base."

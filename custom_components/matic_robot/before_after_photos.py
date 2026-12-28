@@ -384,7 +384,7 @@ class BeforeAfterPhotos:
 
 def _taken_over() -> HomeAssistantError:
     return HomeAssistantError(
-        "The robot was given another command before the clean",
+        "The robot did not stay where the photos left it",
         translation_domain=DOMAIN,
         translation_key="photos_before_clean_ended",
     )

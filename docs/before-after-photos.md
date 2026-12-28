@@ -25,9 +25,11 @@ The clean starts from the last photo's spot, minutes later than it otherwise wou
 Matic Map shows **Taking photos** until then. **Stop** or any other command
 during the photos cancels the clean.
 
-Photos that can't be taken don't hold the clean: with trips off, a low
-battery or a room it can't reach, the robot cleans anyway. If the clean itself is
-refused after the photos, the robot goes home.
+Photos that can't be taken don't hold the clean: with trips off, a low battery or a
+snap that brings back no photo, the robot cleans anyway. The exception is a robot that
+set out and ends up anywhere but at its last photo, its dock included. Someone may have
+sent it there, so the clean is cancelled, even if the robot only failed to reach the
+room. If the clean itself is refused after the photos, the robot goes home.
 
 ## After the clean
 
