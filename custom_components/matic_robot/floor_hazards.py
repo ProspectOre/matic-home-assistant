@@ -119,22 +119,48 @@ def _cluster(kind: HazardKind, item: list[tuple[int, int]]) -> HazardCluster:
     )
 
 
-def hazard_room(
-    floor_plan: FloorPlan, x: float, y: float
-) -> tuple[str | None, str | None]:
-    """Return the ID and name of the room a point is in or beside."""
-    distance, room = min(
-        (
-            (_distance((x, y), room.boundary), room)
-            for room in floor_plan.rooms
-            if len(room.boundary) >= 3
-        ),
-        key=lambda near: near[0],
-        default=(math.inf, None),
+def hazard_rooms(
+    floor_plan: FloorPlan, points: Iterable[tuple[float, float]]
+) -> list[tuple[str | None, str | None]]:
+    """Return the ID and name of the room each point is in or beside.
+
+    An outline can have hundreds of corners, so only the rooms whose bounds
+    reach a point are measured.
+    """
+    rooms = [
+        (_reach(room.boundary), room)
+        for room in floor_plan.rooms
+        if len(room.boundary) >= 3
+    ]
+    found: list[tuple[str | None, str | None]] = []
+    for x, y in points:
+        distance, room = min(
+            (
+                (_distance((x, y), room.boundary), room)
+                for (left, bottom, right, top), room in rooms
+                if left <= x <= right and bottom <= y <= top
+            ),
+            key=lambda near: near[0],
+            default=(math.inf, None),
+        )
+        if room is None or distance > _ROOM_MARGIN_METERS:
+            found.append((None, None))
+        else:
+            found.append((room.id, room.name))
+    return found
+
+
+def _reach(
+    boundary: tuple[tuple[float, float], ...],
+) -> tuple[float, float, float, float]:
+    """Return the box that holds every point in a room or beside it."""
+    xs, ys = zip(*boundary, strict=True)
+    return (
+        min(xs) - _ROOM_MARGIN_METERS,
+        min(ys) - _ROOM_MARGIN_METERS,
+        max(xs) + _ROOM_MARGIN_METERS,
+        max(ys) + _ROOM_MARGIN_METERS,
     )
-    if room is None or distance > _ROOM_MARGIN_METERS:
-        return None, None
-    return room.id, room.name
 
 
 def _distance(

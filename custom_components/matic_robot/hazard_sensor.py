@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Iterable
 from typing import Any
 
@@ -11,11 +10,11 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
+from homeassistant.core import callback
 
 from . import MaticConfigEntry
 from .entity import MaticEntity
-from .floor_hazards import hazard_room
-from .hazard_tracker import FloorHazard
+from .hazard_tracker import count_by_room
 from .slam_view_data import map_session_key
 from .stores import Store
 
@@ -35,6 +34,7 @@ class MaticFloorHazardsSensor(MaticEntity, SensorEntity):
     def __init__(self, entry: MaticConfigEntry) -> None:
         super().__init__(entry)
         self._attr_unique_id = f"{self._matic_serial}_floor_hazards"
+        self._map_key: str | None = None
 
     def _stores(self) -> Iterable[Store[Any]]:
         return (self.session.floor,)
@@ -43,30 +43,34 @@ class MaticFloorHazardsSensor(MaticEntity, SensorEntity):
         """Follow the items, and which map the robot is on."""
         await super().async_added_to_hass()
         runtime = self._config_entry.runtime_data
-        for source in (runtime.hazards, runtime.slam_map):
-            self.async_on_remove(source.async_add_listener(self._handle_store_update))
-
-    def _hazards(self) -> tuple[FloorHazard, ...] | None:
-        runtime = self._config_entry.runtime_data
-        return runtime.hazards.on_map(map_session_key(runtime))
-
-    @property
-    def native_value(self) -> int | None:
-        """Return the number of items, unknown until the map was read once."""
-        hazards = self._hazards()
-        return None if hazards is None else len(hazards)
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        """Return the items by kind and room."""
-        floor_plan = self.session.floor.value
-        if floor_plan is None:
-            return {"hazards": []}
-        found = Counter(
-            (item.kind, *hazard_room(floor_plan, *item.point))
-            for item in self._hazards() or ()
+        self.async_on_remove(
+            runtime.hazards.async_add_listener(self._handle_store_update)
         )
-        return {
+        self.async_on_remove(
+            runtime.slam_map.async_add_listener(self._async_map_updated)
+        )
+        self._refresh()
+
+    @callback
+    def _handle_store_update(self) -> None:
+        self._refresh()
+        super()._handle_store_update()
+
+    @callback
+    def _async_map_updated(self) -> None:
+        """Write only for another map: this runs for every tile a clean adds."""
+        if map_session_key(self._config_entry.runtime_data) != self._map_key:
+            self._handle_store_update()
+
+    def _refresh(self) -> None:
+        """Count the items by kind and room; unknown until the map was read once."""
+        runtime = self._config_entry.runtime_data
+        floor_plan = self.session.floor.value
+        self._map_key = map_session_key(runtime)
+        hazards = runtime.hazards.on_map(self._map_key)
+        self._attr_native_value = None if hazards is None else len(hazards)
+        found = count_by_room(hazards, floor_plan) if hazards and floor_plan else {}
+        self._attr_extra_state_attributes = {
             "hazards": [
                 {"kind": kind, "room_id": room_id, "room": room, "count": count}
                 for (kind, room_id, room), count in found.items()

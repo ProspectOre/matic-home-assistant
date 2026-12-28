@@ -30,7 +30,7 @@ from .floor_hazards import (
     HazardKind,
     cell_meters,
     cell_page,
-    hazard_room,
+    hazard_rooms,
 )
 from .raising_store import RaisingStore, serialized_write
 
@@ -162,10 +162,7 @@ class HazardTracker:
         device = dr.async_get(self._hass).async_get_device_by_identifier(
             (DOMAIN, self._serial_number), self._entry_id
         )
-        found = Counter(
-            (item.kind, *hazard_room(floor_plan, *item.point)) for item in new
-        )
-        for (kind, room_id, room), count in found.items():
+        for (kind, room_id, room), count in count_by_room(new, floor_plan).items():
             self._hass.bus.async_fire(
                 EVENT_HAZARD_DETECTED,
                 {
@@ -177,6 +174,15 @@ class HazardTracker:
                     "count": count,
                 },
             )
+
+
+def count_by_room(
+    hazards: Iterable[FloorHazard], floor_plan: FloorPlan
+) -> Counter[tuple[HazardKind, str | None, str | None]]:
+    """Count items by kind, room ID and room name."""
+    items = tuple(hazards)
+    rooms = hazard_rooms(floor_plan, (item.point for item in items))
+    return Counter((item.kind, *room) for item, room in zip(items, rooms, strict=True))
 
 
 def _compare(
