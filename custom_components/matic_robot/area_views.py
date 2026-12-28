@@ -36,7 +36,7 @@ from .client import (
     zone_overlaps_circle,
     zone_overlaps_polygon,
 )
-from .floor_hazards import hazard_room
+from .floor_hazards import hazard_rooms
 from .hazard_tracker import FloorHazard
 from .http import (
     AREA_REVIEW_API_URL,
@@ -400,22 +400,28 @@ def _project_areas(
         "rooms": MaticAreasView._rooms(floor_plan),
         "areas": areas,
         "zones": MaticAreasView._zones(zones, floor_plan, areas),
-        "hazards": [_hazard_item(item, floor_plan) for item in hazards],
+        "hazards": _hazard_items(hazards, floor_plan),
     }
 
 
-def _hazard_item(hazard: FloorHazard, floor_plan: FloorPlan) -> FloorHazardItem:
-    x, y = hazard.point
-    room_id, room = hazard_room(floor_plan, x, y)
-    return {
-        "id": hazard.hazard_id,
-        "kind": hazard.kind,
-        "x": x,
-        "y": y,
-        "room_id": room_id,
-        "room": room,
-        "found_at": hazard.found_at,
-    }
+def _hazard_items(
+    hazards: tuple[FloorHazard, ...], floor_plan: FloorPlan
+) -> list[FloorHazardItem]:
+    points = [hazard.point for hazard in hazards]
+    return [
+        {
+            "id": hazard.hazard_id,
+            "kind": hazard.kind,
+            "x": x,
+            "y": y,
+            "room_id": room_id,
+            "room": room,
+            "found_at": hazard.found_at,
+        }
+        for hazard, (x, y), (room_id, room) in zip(
+            hazards, points, hazard_rooms(floor_plan, points), strict=True
+        )
+    ]
 
 
 def _bind_area(

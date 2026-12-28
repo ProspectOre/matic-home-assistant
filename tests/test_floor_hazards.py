@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -26,11 +27,12 @@ from custom_components.matic_robot.floor_hazards import (
     SQUARE_CELLS,
     HazardCluster,
     find_hazards,
-    hazard_room,
+    hazard_rooms,
 )
 from custom_components.matic_robot.floor_types import SemanticKind
 from custom_components.matic_robot.hazard_sensor import MaticFloorHazardsSensor
 from custom_components.matic_robot.hazard_tracker import HazardTracker
+from custom_components.matic_robot.stores import Store
 from custom_components.matic_robot.workspace_socket import WorkspaceSocket
 from tests import runtime_fakes
 
@@ -132,14 +134,26 @@ def test_an_item_is_in_the_room_it_lies_in_or_beside(
     point: tuple[float, float], room_id: str | None
 ) -> None:
     names = {"kitchen": "Kitchen", "study": "Study", None: None}
-    assert hazard_room(FLOOR, *point) == (room_id, names[room_id])
+    assert hazard_rooms(FLOOR, [point]) == [(room_id, names[room_id])]
 
 
 def test_an_outline_that_repeats_a_corner_still_has_an_inside() -> None:
     corners = (*KITCHEN.boundary, KITCHEN.boundary[0])
     room = Room("kitchen", "Kitchen", "kitchen", b"", corners)
-    assert hazard_room(FloorPlan(7, "p", b"", (room,)), 1, 1) == ("kitchen", "Kitchen")
-    assert hazard_room(FloorPlan(7, "p", b"", ()), 1, 1) == (None, None)
+    point = [(1, 1)]
+    floor = FloorPlan(7, "p", b"", (room,))
+    assert hazard_rooms(floor, point) == [("kitchen", "Kitchen")]
+    assert hazard_rooms(FloorPlan(7, "p", b"", ()), point) == [(None, None)]
+
+
+def test_an_item_is_measured_only_against_rooms_it_could_be_in() -> None:
+    measure = "custom_components.matic_robot.floor_hazards._distance"
+    with patch(measure, return_value=0.0) as distance:
+        hazard_rooms(FLOOR, [(0.5, 1), (3.5, 1), (2, 1), (9, 9)])
+    outlines = [call.args[1] for call in distance.call_args_list]
+    # The third is on the wall between them, and the last is far from both.
+    kitchen, study = KITCHEN.boundary, STUDY.boundary
+    assert outlines == [kitchen, study, kitchen, study]
 
 
 @pytest.fixture
@@ -357,35 +371,85 @@ async def test_storage_this_version_cannot_read_starts_over(
     assert tracker.on_map("map") is None
 
 
-def _runtime(tracker: Any, floor_plan: FloorPlan | None = FLOOR) -> SimpleNamespace:
-    return SimpleNamespace(
+class _MapStore:
+    """The live map: which one the robot is on, and who hears of each tile."""
+
+    def __init__(self) -> None:
+        self.key: str | None = "map"
+        self.listeners: list[Any] = []
+
+    def async_add_listener(self, listener: Any) -> Any:
+        self.listeners.append(listener)
+        return lambda: self.listeners.remove(listener)
+
+    def tile(self) -> None:
+        for listener in tuple(self.listeners):
+            listener()
+
+
+@pytest.fixture
+async def sensor(tracker: HazardTracker) -> AsyncIterator[Any]:
+    """The sensor as Home Assistant adds it, counting the states it writes."""
+    runtime = SimpleNamespace(
         hazards=tracker,
-        session=SimpleNamespace(floor=SimpleNamespace(value=floor_plan)),
+        slam_map=_MapStore(),
+        session=SimpleNamespace(floor=Store(FLOOR), error=Store(None)),
     )
-
-
-async def test_the_sensor_counts_items_by_kind_and_room(tracker: HazardTracker) -> None:
-    sensor = object.__new__(MaticFloorHazardsSensor)
-    runtime = _runtime(tracker)
+    sensor: Any = object.__new__(MaticFloorHazardsSensor)
     sensor._config_entry = SimpleNamespace(runtime_data=runtime)
     sensor.session = runtime.session
+    sensor.async_write_ha_state = MagicMock()
     with patch(
         "custom_components.matic_robot.hazard_sensor.map_session_key",
-        return_value="map",
+        side_effect=lambda runtime: runtime.slam_map.key,
     ):
-        assert sensor.native_value is None
-        assert sensor.extra_state_attributes == {"hazards": []}
-        await _observe(tracker, _item(x=10), _item(x=50), _item("cloth", y=500))
-        assert sensor.native_value == 3
-        # Nothing here says where in the room it lies.
-        assert sensor.extra_state_attributes == {
-            "hazards": [
-                {"kind": "cord", "room_id": "kitchen", "room": "Kitchen", "count": 2},
-                {"kind": "cloth", "room_id": None, "room": None, "count": 1},
-            ]
-        }
-        runtime.session.floor.value = None
-        assert sensor.extra_state_attributes == {"hazards": []}
+        await sensor.async_added_to_hass()
+        yield sensor
+
+
+async def test_the_sensor_counts_items_by_kind_and_room(
+    sensor: Any, tracker: HazardTracker
+) -> None:
+    assert sensor.native_value is None
+    assert sensor.extra_state_attributes == {"hazards": []}
+    await _observe(tracker, _item(x=10), _item(x=50), _item("cloth", y=500))
+    sensor.async_write_ha_state.assert_called_once_with()
+    assert sensor.native_value == 3
+    # Nothing here says where in the room it lies.
+    assert sensor.extra_state_attributes == {
+        "hazards": [
+            {"kind": "cord", "room_id": "kitchen", "room": "Kitchen", "count": 2},
+            {"kind": "cloth", "room_id": None, "room": None, "count": 1},
+        ]
+    }
+    sensor.session.floor.set(FloorPlan(7, "partition", b"", (STUDY,)))
+    rooms = [item["room"] for item in sensor.extra_state_attributes["hazards"]]
+    assert rooms == [None, None]
+    sensor.session.floor.set(None)
+    assert sensor.extra_state_attributes == {"hazards": []}
+
+
+async def test_the_tiles_of_a_clean_cost_the_sensor_nothing(
+    sensor: Any, tracker: HazardTracker
+) -> None:
+    await _observe(tracker, _item(x=10))
+    sensor.async_write_ha_state.reset_mock()
+    live_map = sensor._config_entry.runtime_data.slam_map
+    count = "custom_components.matic_robot.hazard_sensor.count_by_room"
+    with patch(count) as count_by_room:
+        for _ in range(100):
+            live_map.tile()
+    count_by_room.assert_not_called()
+    sensor.async_write_ha_state.assert_not_called()
+
+    # Another floor's map has not been read yet.
+    live_map.key = "upstairs"
+    live_map.tile()
+    sensor.async_write_ha_state.assert_called_once_with()
+    assert sensor.native_value is None
+    live_map.key = "map"
+    live_map.tile()
+    assert sensor.native_value == 1
 
 
 async def test_matic_map_gets_each_item_with_its_point(tracker: HazardTracker) -> None:
