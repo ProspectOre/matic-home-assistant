@@ -324,6 +324,30 @@ export interface MapZoneSaved {
   readonly as_drawn: boolean;
 }
 
+/** The body that makes adjacent rooms one, on the map `map_session_key` names. */
+export interface RoomMerge {
+  readonly action: "merge";
+  readonly rooms: readonly string[];
+  readonly name: string;
+  readonly map_session_key: string;
+}
+
+/** The body that cuts a room in two along a line. */
+export interface RoomSplit {
+  readonly action: "split";
+  readonly room: string;
+  readonly start: AreaPoint;
+  readonly end: AreaPoint;
+  readonly map_session_key: string;
+}
+
+/** The body that takes a room off the map. */
+export interface RoomDeletion {
+  readonly action: "delete";
+  readonly room: string;
+  readonly map_session_key: string;
+}
+
 /** The body that creates (no `area_id`) or replaces an area. */
 export interface AreaSave {
   readonly area_id?: string;

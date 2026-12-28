@@ -259,6 +259,12 @@ class Heartbeat:
             self._map_refresh_due = 0.0
         await self.async_refresh()
 
+    async def async_reread_floor_plan(self) -> None:
+        """Read the rooms after an edit of them, and not from an earlier read."""
+        async with self._reads:
+            self._map_refresh_due = 0.0
+        await self.async_refresh()
+
     def _with_sent_room_name(self, floor_plan: FloorPlan | None) -> FloorPlan | None:
         if floor_plan is None or self._sent_room_name is None:
             return floor_plan

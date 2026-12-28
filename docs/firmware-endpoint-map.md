@@ -76,14 +76,15 @@ fingerprints and value-free wire shapes; it does not decode these into entities.
 | `water_flow_override_command` | Water flow, 0.5–1.5 in 0.1 steps; the robot keeps 1.5 for more |
 | `new_bot_name` | The robot's name, read back from its identity, or from `kabuki_state` when it refuses that |
 | `floor_command` | One floor's name, read back from `displayed_mission` |
-| `rename_area_command` | One room's name, read back from `coverage_plan` |
+| `rename_area_command` | One room's name, or a merge, split or deletion of rooms, read back from `coverage_plan` |
 | `delete_instamatic_snap` | Deleting one photo, read back from `instamatic_snaps` |
 | `edit_schedule` | Add, replace or remove a cleaning schedule, or flip it on or off, by its `schedule_events` key; confirmed by reading `schedule_events` |
 | `edit_sink_summon_schedule` | Add, replace or remove a refill schedule by its `sink_summons` key; confirmed by reading `sink_summons` |
 | `wifi_scan_command` | One Wi-Fi scan for the opt-in signal survey; empty payload, result read from `wifi_status` |
 
 The names and photo deletion messages match the app's own encoder and worked on
-a robot (v189.8).
+a robot (v189.8). The messages that merge, split and delete rooms match the app's
+encoder too (1.167.0 and 1.189.2), and have not been sent to a robot yet.
 
 New commands follow [Contributing](../CONTRIBUTING.md#changes-and-pull-requests).
 

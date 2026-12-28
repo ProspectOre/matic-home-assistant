@@ -16,6 +16,7 @@
 | Draw reusable areas | [Custom areas](cleaning.md#custom-areas) |
 | Find your way around Home, Plans and Activity, the map and its layers | [Matic Map](map.md) |
 | Put the live map and controls on a dashboard | [Dashboard card](dashboard-card.md) |
+| Merge, split or delete a room | [Edit rooms](rooms.md) |
 | Add or remove a no-go, pass-through, carpet or hard-floor zone | [Zones](zones.md) |
 | Hear about cords, cloth and pet waste on the floor, and pick them up first | [Floor hazards](floor-hazards.md) |
 | Build your own dashboard or use room statistics | [Entities](entities.md) |
