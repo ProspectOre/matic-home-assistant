@@ -268,6 +268,15 @@ def resolve_loaded_matic_vacuums(
     return entity_ids
 
 
+def require_one_robot(entity_ids: list[str]) -> str:
+    """Refuse map work or coordinates for several robots, whose maps differ."""
+    if len(entity_ids) != 1:
+        raise validation_error(
+            "Choose exactly one Matic vacuum", "single_robot_required"
+        )
+    return entity_ids[0]
+
+
 def entry_for_entity(hass: HomeAssistant, entity_id: str) -> MaticConfigEntry:
     """Return the loaded typed Matic config entry behind a vacuum entity."""
     registry_entry = er.async_get(hass).async_get(entity_id)

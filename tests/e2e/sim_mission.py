@@ -127,20 +127,34 @@ def wifi_status(signal_dbm: int | None, *, ssid: str = "Test LAN") -> bytes:
     return payload + bytes_field(7, bytes_field(1, network))
 
 
-def displayed_mission(floors: tuple[SimFloor, ...], active: SimFloor) -> bytes:
-    """Encode the verified mission-client snapshot for simulated mapped floors."""
+def displayed_mission(
+    floors: tuple[SimFloor, ...],
+    active: SimFloor | None,
+    *,
+    shown: SimFloor | None = None,
+    explored: bool = True,
+) -> bytes:
+    """Encode the verified mission-client snapshot for simulated mapped floors.
+
+    A robot that works on no map, shows another one than it works on, or never
+    finished its map was not recorded. Those have the shape the app reads.
+    """
 
     def labeled(floor: SimFloor) -> bytes:
         mission = b"\x15" + struct.pack("<I", floor.mission_id)
         label = bytes_field(2, (floor.label or f"Floor {floor.mission_id}").encode())
         return bytes_field(1, mission) + bytes_field(2, label)
 
-    active_floor = labeled(active)
-    active_variant = bytes_field(4, active_floor)
+    active_variant = (
+        bytes_field(3, b"") if active is None else bytes_field(4, labeled(active))
+    )
+    shown_variant = (
+        bytes_field(1, b"") if shown is None else bytes_field(3, labeled(shown))
+    )
     canonical = b"".join(bytes_field(1, labeled(floor)) for floor in floors)
     return (
-        varint_field(3, 1)
-        + bytes_field(4, bytes_field(1, b""))
+        (varint_field(3, 1) if explored else b"")
+        + bytes_field(4, shown_variant)
         + bytes_field(5, active_variant)
         + bytes_field(6, canonical)
     )

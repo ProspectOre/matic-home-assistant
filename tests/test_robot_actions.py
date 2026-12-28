@@ -34,6 +34,7 @@ ROBOT_ACTIONS = {
     "delete_photo_route",
     "delete_photo_viewpoint",
     "delete_room_schedule",
+    "find_on_map",
     "firmware_snapshot",
     "go_to_room",
     "go_to_spot",
@@ -41,6 +42,7 @@ ROBOT_ACTIONS = {
     "list_plans",
     "preview_plan",
     "preview_room_sequence",
+    "regenerate_room_labels",
     "reset_plan_history",
     "reset_room_cadence",
     "run_photo_tour",
@@ -49,6 +51,7 @@ ROBOT_ACTIONS = {
     "save_photo_viewpoint",
     "save_plan",
     "skip_room",
+    "start_mapping",
     "stop_intelligent_cleaning",
 }
 DOMAIN_ACTIONS = {"firmware_investigator", "firmware_notification"}

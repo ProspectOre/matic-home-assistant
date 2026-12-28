@@ -8,10 +8,11 @@ import { canCleanFloor, canReadFloorResources, canStartMotion, pausedRunEnded } 
 import { endedCleanLine, lastCleanLine, recordedCleanLine, roomsSummary } from "./last-clean";
 import { rowContentStyles } from "./list-styles";
 import { reloadInto } from "./lazy-chunk";
-import { homeRetry } from "./home-retry";
+import { homeRetry, mappingOffer } from "./home-retry";
 import { liveCleanReason, withLiveProgress } from "./live-clean";
 import { lateShellStyles } from "./late-shell-styles";
-import { icon, iconChevronRight, iconHistory, iconHome } from "./icons";
+import { icon, iconHistory, iconHome } from "./icons";
+import { iconChevronRight } from "./workflow-icons";
 import { formatDateTime } from "./localize";
 import { formatRelativeDate } from "./time-formats";
 import { formatClock, tiptoeState } from "./robot-setting-values";
@@ -233,6 +234,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
   }
   const kind = homeState(state);
   const failed = liveMapFailed(state);
+  const offer = mappingOffer(state, t, (id) => host.dispatchAction(id));
   if (kind === "map-unavailable" || kind === "map-limited" || kind === "locating") return html`
     <style>
       .home-actions.map-recovery { padding-block-end: var(--ms-space-2); }
@@ -248,6 +250,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       <button class="ms-btn ms-btn--primary" type="button" @click=${() => host.dispatchAction("clean-everything")}>
         ${icon(iconHome)}<span>${t("v4_clean_everything", "Clean everything")}</span></button>
     </div>` : nothing}
+    ${offer ?? nothing}
     ${homeRetry(state, t, () => host.dispatchAction("recheck-status"), kind)}`;
   const { pins, status } = state.homePins;
   const waiting = (value: string) => value === "idle" || value === "loading";
@@ -282,6 +285,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     </style>
     ${kind === "problem" ? html`<span class="ms-sr-only" id="home-reason">${statusCopy(state, (key) => t(key.slice(key.lastIndexOf(".") + 1), "")).detail}</span>` : nothing}
     ${!live && failed ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing}
+    ${offer ?? nothing}
     ${live && pins.length ? liveCleanReason(host) : nothing}
     ${pending ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`
       : host.shortcuts(held)}

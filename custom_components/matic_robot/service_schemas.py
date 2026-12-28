@@ -71,6 +71,28 @@ GO_TO_SPOT_SERVICE_SCHEMA = cv.make_entity_service_schema(
     }
 )
 
+_SPOT_FIELDS = ("room", "x", "y", "map_session_key")
+
+
+def _whole_spot(data: dict[str, Any]) -> dict[str, Any]:
+    """Accept a spot with all its parts, or none."""
+    if len({key in data for key in _SPOT_FIELDS}) > 1:
+        raise probatio.Invalid("a spot needs its room, x, y and map key")
+    return data
+
+
+START_MAPPING_SERVICE_SCHEMA = probatio.All(
+    cv.make_entity_service_schema(
+        {
+            probatio.Optional("room"): _NAME,
+            probatio.Optional("x"): _finite,
+            probatio.Optional("y"): _finite,
+            probatio.Optional("map_session_key"): _DIGEST,
+        }
+    ),
+    _whole_spot,
+)
+
 # A stain's circle, in metres. The action takes the sizes Matic Map offers.
 STAIN_RADIUS_MIN = 0.15
 STAIN_RADIUS_MAX = 1.0

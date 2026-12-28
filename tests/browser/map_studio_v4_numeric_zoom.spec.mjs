@@ -152,12 +152,12 @@ for (const mode of ["2D", "3D"]) test(`open numeric zoom holds through viewport 
 test("Map zoom closes when keyboard or pointer focus leaves its controls", async ({ page, browserName }) => {
   const gallery = await mount(page, "ready", false);
   let dialog = await openZoom(gallery);
-  const mapsAndStorage = gallery.getByRole("button", { name: /^Map history/u });
+  const nextControl = gallery.getByRole("button", { name: /^Regenerate room labels/u });
   const display = gallery.getByRole("button", { name: "Map display", exact: true });
 
   await dialog.getByRole("button", { name: "Close", exact: true }).focus();
   await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
-  await expect(mapsAndStorage).toBeFocused();
+  await expect(nextControl).toBeFocused();
   await expect(dialog).toHaveCount(0);
   await expect(display).toHaveAttribute("aria-expanded", "false");
 

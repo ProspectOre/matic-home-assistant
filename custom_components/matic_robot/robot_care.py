@@ -25,12 +25,20 @@ async def async_restart_robot(entry: MaticConfigEntry) -> None:
     await _async_when_idle(entry, install=False)
 
 
-def require_no_trip(entry: MaticConfigEntry) -> None:
-    """Refuse while a plan or photo trip runs, whose robot is idle between its stops."""
+def trip_running(entry: MaticConfigEntry) -> bool:
+    """Say whether a plan or photo trip runs, whose robot is idle between its stops."""
     runtime = entry.runtime_data
-    if runtime.photo_tours.running or runtime.cleaning_plans.control.has_managed_task(
-        runtime.session.info.serial_number
-    ):
+    return (
+        runtime.photo_tours.running
+        or runtime.cleaning_plans.control.has_managed_task(
+            runtime.session.info.serial_number
+        )
+    )
+
+
+def require_no_trip(entry: MaticConfigEntry) -> None:
+    """Refuse while a plan or photo trip runs."""
+    if trip_running(entry):
         raise RobotBusyError("A plan or photo trip is running")
 
 
@@ -54,10 +62,13 @@ async def async_confirmed(command: Awaitable[None]) -> None:
     try:
         await command
     except RobotBusyError as err:
-        raise HomeAssistantError(
-            translation_domain=DOMAIN, translation_key="robot_busy"
-        ) from err
+        raise busy_error() from err
     except MaticError as err:
         raise HomeAssistantError(
             translation_domain=DOMAIN, translation_key="robot_command_unconfirmed"
         ) from err
+
+
+def busy_error() -> HomeAssistantError:
+    """Create the error for a robot whose work a command would interrupt."""
+    return HomeAssistantError(translation_domain=DOMAIN, translation_key="robot_busy")

@@ -280,6 +280,25 @@
     "v4_recharging_detail": "Will resume automatically when ready",
     "v4_going_to_room": "Going to the room",
     "v4_going_to_spot": "Going to the spot",
+    "v4_map_new_floor": "Map a new floor",
+    "v4_map_new_floor_detail": "Carry the robot to the new floor. You can then map it from here.",
+    "v4_label_rooms": "Regenerate room labels",
+    "v4_label_rooms_detail": "Let the robot divide this floor into rooms again.",
+    "v4_label_rooms_warning": "This resets the edges and names of this floor's rooms and the schedules in the Matic app. You also need to choose rooms again in your plans. It can't be undone.",
+    "v4_label_rooms_held": "The robot must be idle, with its live map shown.",
+    "v4_map_new_area": "The robot doesn't recognize this floor. Map it if it's new. If you mapped it before, let the robot find its place.",
+    "v4_map_unmapped": "This floor isn't fully mapped yet. Open the doors and pick up cords and small things first.",
+    "v4_map_this_floor": "Map this floor",
+    "v4_start_mapping": "Start mapping",
+    "v4_find_on_map": "Find its place",
+    "v4_notice_robot_busy": "The robot is busy, so nothing was sent. Try again when it's done.",
+    "v4_notice_floor_known": "The robot already has a map of this floor, so nothing was sent.",
+    "v4_notice_floor_changed": "The robot moved to another floor, so nothing was sent.",
+    "v4_labels_failed": "Home Assistant can't confirm that the robot labels its rooms again. Check the map in a minute, then try again.",
+    "v4_exploring": "Exploring the floor",
+    "v4_labeling_rooms": "Labeling rooms",
+    "v4_clearing_map": "Clearing the map",
+    "v4_map_from_here": "Map from here",
     "v4_heading_to_sink": "Heading to the sink",
     "v4_heading_to_sink_detail": "Out of water. Cleaning carries on after a refill.",
     "v4_waiting_for_refill": "Waiting for a water refill",
@@ -2966,6 +2985,15 @@
     "spot_task_changed": {
       "message": "The clean ended before the robot could be sent to that spot. Try again."
     },
+    "mapping_floor_known": {
+      "message": "The robot is on a floor it has already mapped. Carry it to the new floor or area first."
+    },
+    "mapping_floor_changed": {
+      "message": "The robot isn't on this floor any more, so nothing was sent."
+    },
+    "mapping_place_known": {
+      "message": "The robot already knows which floor it is on."
+    },
     "viewpoint_task_changed": {
       "message": "The clean ended before the robot could be sent to the spot. Try again."
     },
@@ -3205,6 +3233,36 @@
           "description": "The map the spot was chosen on. The robot isn't sent when its map has changed since."
         }
       }
+    },
+    "start_mapping": {
+      "name": "Start mapping",
+      "description": "Has the robot drive around and map the floor it stands on, when it doesn't know that floor yet. With a spot on its current map, it drives there and maps on from it, to add a room.",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "Name or ID of the room the spot is in. Leave out all four fields to map a new floor."
+        },
+        "x": {
+          "name": "X",
+          "description": "Meters along the map's x axis."
+        },
+        "y": {
+          "name": "Y",
+          "description": "Meters along the map's y axis."
+        },
+        "map_session_key": {
+          "name": "Map key",
+          "description": "The map the spot was chosen on. The robot isn't sent when its map has changed since."
+        }
+      }
+    },
+    "find_on_map": {
+      "name": "Find itself on the map",
+      "description": "Has the robot drive around until it recognizes the floor it stands on as one it has mapped."
+    },
+    "regenerate_room_labels": {
+      "name": "Regenerate room labels",
+      "description": "Has the robot divide its current floor into rooms again. This resets the rooms' edges and names and the robot's own schedules, and cleaning plans need their rooms chosen again."
     },
     "clean_stain": {
       "name": "Clean a stain",

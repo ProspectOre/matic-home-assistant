@@ -17,7 +17,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MaticConfigEntry
-from .client import MaticError, QueueAction, RobotActivity, UserCommand
+from .client import MaticError, QueueAction, RobotActivity, UserCommand, mapping_stage
 from .const import DOMAIN
 from .entity import MaticEntity
 from .managed_run import validation_error
@@ -138,6 +138,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
             self.session.state,
             self.session.floor,
             self.session.visit.destination,
+            self.session.heartbeat.ground,
             self._config_entry.runtime_data.photo_tours.active,
         )
 
@@ -180,6 +181,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
             "going_to": "photo" if photo_trip else visit.going_to,
             "returning_from": None if photo_trip else visit.returning_from,
             "previous_area": state.previous_area,
+            "mapping": mapping_stage(state, self.session.heartbeat.ground.value),
             "rooms": (
                 {room.id: room.name for room in floor_plan.rooms}
                 if floor_plan is not None

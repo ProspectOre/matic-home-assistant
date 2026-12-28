@@ -4,6 +4,7 @@ import type { WorkspaceState } from "./contracts";
 import { liveMapFailed } from "./home-map-status";
 import { icon, iconNoticeInfo } from "./icons";
 import { messageText } from "./message-text";
+import { canStartMapping } from "./state";
 export { liveMapFailed } from "./home-map-status";
 
 // Do not restart the delay on every pose or catalog update. Only reveal a
@@ -55,6 +56,23 @@ export const unmapped = (state: WorkspaceState): boolean => state.resources.entr
 
 export const noMapYet = (t: Text): TemplateResult =>
   html`<p class="notice">${icon(iconNoticeInfo)}<span class="notice-text">${messageText(t("v4_map_none_yet", "No map from the robot yet. With a new robot, map your home in the Matic app first."))}</span></p>`;
+
+/** The map work a robot waits for where it stands: a floor it doesn't know, or one it never finished mapping. */
+export const mappingOffer = (state: WorkspaceState, t: Text, act: (id: "start_mapping" | "find_on_map", event: Event) => void): TemplateResult | null => {
+  const unknown = state.mapping === "new_area";
+  if (!state.host.administrator || (!unknown && state.mapping !== "unmapped")) return null;
+  const held = !canStartMapping(state);
+  const button = (id: "start_mapping" | "find_on_map", kind: string, label: string) => html`<button
+    class="ms-btn ${kind} ms-btn--block" type="button" aria-disabled=${held ? "true" : nothing}
+    @click=${(event: Event) => { if (!held) act(id, event); }}>${label}</button>`;
+  return html`<div class="map-offer home-actions" role="group" aria-label=${t("v4_settings_map", "Map")}>
+    <p class="notice">${icon(iconNoticeInfo)}<span class="notice-text">${unknown
+      ? t("v4_map_new_area", "The robot doesn't recognize this floor. Map it if it's new. If you mapped it before, let the robot find its place.")
+      : t("v4_map_unmapped", "This floor isn't fully mapped yet. Open the doors and pick up cords and small things first.")}</span></p>
+    ${button("start_mapping", "ms-btn--primary", unknown ? t("v4_map_this_floor", "Map this floor") : t("v4_start_mapping", "Start mapping"))}
+    ${unknown ? button("find_on_map", "ms-btn--secondary", t("v4_find_on_map", "Find its place")) : nothing}
+  </div>`;
+};
 
 /** Check the current map without issuing a cleaning command. */
 export const homeRetry = (

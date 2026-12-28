@@ -791,7 +791,7 @@ export class EffectController {
     this.#pins?.invalidate();
     this.#clearPrivate("access-required", this.#store.value.selection.entryId);
     // Stop returns only after a fresh authenticated read or identity change.
-    this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null, robotAlert: null, goingTo: null,
+    this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null, robotAlert: null, goingTo: null, mapping: null,
       lastRun: null, roomsLastCleaned: {}, heldRunId: null, homePins: initialWorkspaceState().homePins });
   }
 
@@ -980,6 +980,13 @@ export class EffectController {
           await this.#write("setting-mutation", "settingFailed", (writes, context) => writes.setRobotSetting(context, idOrAction));
         }
         return;
+      case "start_mapping":
+      case "find_on_map":
+        await this.#motion.dispatch("matic_robot", id, {});
+        return;
+      case "label-rooms":
+        await this.#write("setting-mutation", id, (writes, context) => writes.labelRooms(context));
+        return;
       case "recheck-status": {
         if (this.#store.value.rechecking) return;
         const entryId = this.#store.value.selection.entryId;
@@ -1077,7 +1084,7 @@ export class EffectController {
         if (typeof idOrAction === "string" || idOrAction.id !== "reset-room-cadence") return;
         await this.#write(
           "plan-mutation",
-          ({ mop: "resetMopFailed", coverage: "resetVacuumFailed", both: "resetScheduleFailed" } as const)[idOrAction.mode],
+          `${id}-${idOrAction.mode}`,
           (writes, context) => writes.resetRoomCadence(context, idOrAction),
         );
         return;
@@ -1095,7 +1102,7 @@ export class EffectController {
         if (typeof idOrAction === "string" || idOrAction.id !== "delete-schedule") return;
         await this.#write(
           "plan-mutation",
-          "sharedScheduleDeleteFailed",
+          id,
           (writes, context) => writes.deleteSharedCadence(context, idOrAction),
         );
         return;

@@ -10,6 +10,7 @@ from .commands import encode_tiptoe
 from .exceptions import MaticError, RequestTimeoutError
 from .hermes_connection import HermesConnection
 from .hermes_edits import HermesEdits
+from .mapping import RobotMapping
 from .models import HermesCollectionEntry, RobotOperationalState, RobotPose
 from .observations import ActivityJournal, ObservationCallback, map_watch_observer
 from .robot_care import RobotCare
@@ -56,6 +57,7 @@ class MaticHermesClient(HermesEdits, RoomEdits, ZoneEdits, StainCleans):
         )
         self.schedules = ScheduleEditor(self)
         self.care = RobotCare(self)
+        self.mapping = RobotMapping(self)
 
     async def async_check_idle_for_plan(self) -> None:
         """Check for an idle robot without opening a plan or starting coverage."""

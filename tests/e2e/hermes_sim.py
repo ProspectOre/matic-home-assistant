@@ -64,6 +64,7 @@ from .sim_care import SimCare, apply_care
 from .sim_certificate import RobotCertificate, make_robot_certificate
 from .sim_edits import apply_edit, photo_value
 from .sim_faults import UNDECODABLE, Fault, Faults, LimitedServer, Link
+from .sim_mapping import apply_mapping
 from .sim_mission import (
     IDLE_SESSION_KEY,
     CoverageSession,
@@ -518,6 +519,8 @@ class SimulatedRobot:
         return self._collections.get(name)
 
     def apply_command(self, channel: str, payload: bytes) -> None:
+        if apply_mapping(self, channel, payload):
+            return
         if channel == "wifi_scan_command":
             # A completed scan includes a fresh pose observation even when
             # the simulated robot stayed at the same coordinates.

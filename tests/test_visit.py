@@ -56,6 +56,22 @@ def test_a_robot_that_waits_while_returning_has_arrived(clock: list[float]) -> N
     assert session.visit.going_to is None
 
 
+@pytest.mark.parametrize("seen_driving", [True, False])
+def test_a_robot_that_maps_on_from_a_spot_has_arrived(
+    clock: list[float], seen_driving: bool
+) -> None:
+    session = _session()
+    session.visit.begin("spot")
+    if seen_driving:
+        set_operational(session, **DRIVING)
+    set_operational(session, returning=True, state_codes=(103,))
+    assert session.visit.going_to is None
+    clock[0] += visit.DEPARTURE_SECONDS + 1
+    set_operational(session, battery_percentage=69)
+    set_operational(session, **DRIVING)
+    assert session.visit.going_to is None
+
+
 def test_a_robot_that_never_set_off_is_not_on_the_trip(clock: list[float]) -> None:
     session = _session()
     session.visit.begin("room")

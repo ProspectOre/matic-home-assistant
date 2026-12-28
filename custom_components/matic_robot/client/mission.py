@@ -27,6 +27,73 @@ class MissionClientState:
     mapped_floors: tuple[MappedFloor, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class MissionGround:
+    """The map the robot works on, and the one that fits where it stands."""
+
+    # The map it cleans and drives by, and the map it shows. They differ while
+    # it can't tell that the floor under it is the mapped one.
+    active_id: int | None
+    displayed_id: int | None
+    # Whether the shown map has been driven through to its end.
+    explored: bool
+
+    @property
+    def unknown(self) -> bool:
+        """Return whether the robot may stand on a floor it has not mapped."""
+        return self.displayed_id != self.active_id
+
+    @property
+    def mapped(self) -> bool:
+        """Return whether the robot found itself on a finished map."""
+        return self.active_id is not None and self.explored and not self.unknown
+
+
+def decode_mission_ground(payload: bytes) -> MissionGround:
+    """Decode which map ``displayed_mission`` puts the robot on.
+
+    The fields are the ones the Matic app reads. ``decode_mission_client_state``
+    names the floor for cleaning and accepts only the variant recorded from a
+    robot. This one also has to read a robot without any saved floor.
+    """
+    if len(payload) > MAX_MISSION_CLIENT_STATE_BYTES:
+        raise DecodeError("mission client state exceeds its byte limit")
+    fields = _decode_bounded_fields(payload)
+    displayed = _one_field(fields, 4)
+    active = _one_field(fields, 5)
+    # Variant 3 of the active mission stands for none.
+    if active.number not in (3, 4, 5) or displayed.number not in (1, 3):
+        raise DecodeError("mission client state has an unknown variant")
+    active_id = None if active.number == 3 else _labeled_mission_id(active)
+    return MissionGround(
+        active_id,
+        # Variant 1 of the displayed mission is the active one.
+        active_id if displayed.number == 1 else _labeled_mission_id(displayed),
+        any(field.number == 3 and field.value == 1 for field in fields),
+    )
+
+
+def _one_field(fields: tuple[WireField, ...], number: int) -> WireField:
+    """Return the single variant that one message field holds."""
+    values = field_bytes(fields, number)
+    variants = _decode_bounded_fields(values[0]) if len(values) == 1 else ()
+    if len(variants) != 1:
+        raise DecodeError("mission client state has an invalid shape")
+    return variants[0]
+
+
+def _labeled_mission_id(variant: WireField) -> int:
+    values = (
+        field_bytes(_decode_bounded_fields(variant.value), 1)
+        if isinstance(variant.value, bytes)
+        else ()
+    )
+    mission_id = decode_slam_mission_id(values[0]) if len(values) == 1 else None
+    if mission_id is None:
+        raise DecodeError("labeled mission has an invalid identity")
+    return mission_id
+
+
 def decode_mission_client_state(payload: bytes) -> MissionClientState:
     """Decode the verified ``displayed_mission`` mission-client record.
 

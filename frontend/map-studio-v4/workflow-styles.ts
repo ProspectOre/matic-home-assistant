@@ -53,6 +53,8 @@ export const shellWorkflowStyles = css`
     .mobile-sheet[data-workflow="history"][data-detent="half"]:has([saved-status]) .sheet-grip:not(:has(.now-bar button)) { min-block-size: 24px; padding-block: 0; }
     .narrow .mobile-sheet[data-workflow="photos"][data-detent="half"] { block-size: min(68%, 36rem); }
     .home-actions:not(.problem) { display: flex; }
+    .home-actions.map-offer { display: grid; gap: var(--ms-space-2); }
+    .home-actions.map-offer > .notice { margin: 0; }
     .home-actions { margin: 0 0 var(--ms-space-4); }
     .queue-actions { display: flex; gap: var(--ms-space-2); flex-wrap: wrap; }
     .queue-actions button { flex: 1 1 max-content; white-space: normal; }

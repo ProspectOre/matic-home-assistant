@@ -11,6 +11,11 @@ it. What each one checks first, and how to undo it:
   with nobody there. A restart also waits for a running update.
 - **Brush roll.** A question answered in the app is withdrawn here, and an
   answer to a question the robot no longer asks is not sent.
+- **Maps.** Mapping a floor needs a robot that doesn't know that floor, or never
+  finished its map; mapping on from a spot needs one that does. The robot must be
+  idle and no plan running, and Home Assistant never sends one twice. The app also
+  offers to clear a map and start over, which stays there. Regenerating room
+  labels can't be undone. See [Map a floor](map-a-floor.md).
 - **Names.** To undo a new name, rename it back. A floor that used one of the
   Matic app's preset names gets the same words as a custom name instead; pick
   the preset again in the app. Rooms keep their ID, so saved plans, cleaning
