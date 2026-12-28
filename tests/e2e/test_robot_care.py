@@ -259,6 +259,18 @@ async def test_holiday_music_follows_the_season(
     robot.set_collection("jukebox_state", [(b"", b"\x08\x01")])
     await _until(hass, lambda: hass.states.get(MUSIC).state == "deck_the_halls")
 
+    # Any other report of that season leaves the songs being read as they are.
+    robot.battery = 0.41
+    robot._refresh_state()
+    await _until(
+        hass,
+        lambda: (
+            loaded_entry.runtime_data.session.state.value.operational.battery_percentage
+            == 41
+        ),
+    )
+    assert hass.states.get(MUSIC).state != "unavailable"
+
     robot.care.holiday = False
     robot._refresh_state()
     await _until(hass, lambda: hass.states.get(MUSIC).state == "unavailable")

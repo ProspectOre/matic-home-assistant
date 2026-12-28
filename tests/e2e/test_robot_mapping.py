@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
+from unittest.mock import AsyncMock, patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import (
     HomeAssistantError,
@@ -15,9 +17,12 @@ from homeassistant.exceptions import (
 from pytest_homeassistant.common import MockConfigEntry, MockUser
 
 from custom_components.matic_robot.client import send_once
+from custom_components.matic_robot.client.mapping import RobotMapping
+from custom_components.matic_robot.client.mission import MissionGround
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.slam_view_data import map_session_key
 
+from . import sim_mapping
 from .hermes_sim import Phase, SimulatedRobot
 from .plan_run import poll
 from .sim_mapping import stand_on
@@ -149,6 +154,61 @@ async def test_mapping_on_from_a_spot(
     command = robot.received()[-1]
     assert command.startswith(b"\x12")
     assert command.endswith(EXPLORE)
+
+
+async def test_a_robot_moved_since_the_tap_stays_where_it_is(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    robot: SimulatedRobot,
+    floor: SimFloor,
+) -> None:
+    spot = {
+        "room": floor.rooms[0].name,
+        "x": 1.0,
+        "y": 0.75,
+        "map_session_key": map_session_key(loaded_entry.runtime_data),
+    }
+    # Carried off just now: Home Assistant still shows the floor before.
+    with patch.object(
+        RobotMapping,
+        "async_get_ground",
+        AsyncMock(return_value=MissionGround(None, floor.mission_id, True)),
+    ):
+        with pytest.raises(ServiceValidationError) as refused:
+            await _act(hass, "start_mapping", **spot)
+    assert refused.value.translation_key == "mapping_floor_changed"
+    assert not robot.received("floor_command") + robot.received()
+
+
+async def test_a_spot_needs_all_its_parts(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry
+) -> None:
+    with pytest.raises(vol.Invalid, match="a spot needs its room"):
+        await _act(hass, "start_mapping", room="Kitchen")
+
+
+@pytest.mark.parametrize("answers", [[], [(b"current", b"\xff")]])
+async def test_a_robot_that_does_not_say_where_it_is_stays_there(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    robot: SimulatedRobot,
+    answers: list[tuple[bytes, bytes]],
+) -> None:
+    robot.set_collection("displayed_mission", answers)
+    with pytest.raises(HomeAssistantError):
+        await _act(hass, "start_mapping")
+    assert not robot.received("floor_command") + robot.received()
+
+
+async def test_rooms_labeled_before_anyone_looked_count(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    robot: SimulatedRobot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sim_mapping, "LABELING_ROOMS", 110)
+    await _act(hass, "regenerate_room_labels")
+    assert len(robot.received("build_regions")) == 1
 
 
 async def test_labeling_rooms_anew(
