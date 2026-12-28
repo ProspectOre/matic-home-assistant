@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from functools import partial
 from typing import TYPE_CHECKING
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
-from .client import FloorPlan, MappingRefusedError, RobotBusyError
+from .client import FloorPlan, MappingRefusedError
 from .managed_run import validation_error
 from .plan_model import plan_floor_token
-from .robot_care import async_confirmed, busy_error
+from .robot_care import async_confirmed, busy_error, require_no_trip, trip_running
 from .robot_controls import RobotControls
 
 if TYPE_CHECKING:
@@ -26,6 +27,7 @@ class MappingControls:
     def __init__(
         self, hass: HomeAssistant, entry: MaticConfigEntry, entity_id: str
     ) -> None:
+        self._entry = entry
         self._runtime = entry.runtime_data
         self._session = entry.runtime_data.session
         self._mapping = entry.runtime_data.client.mapping
@@ -83,7 +85,9 @@ class MappingControls:
         ):
             floor_plan: FloorPlan = self._robot.current_floor_plan()
             await _async_send(
-                self._mapping.async_label_rooms(floor_plan, self._require_no_plan),
+                self._mapping.async_label_rooms(
+                    floor_plan, partial(require_no_trip, self._entry)
+                ),
                 _floor_changed(),
             )
             await self._session.heartbeat.async_request_full_refresh()
@@ -98,8 +102,8 @@ class MappingControls:
         def check() -> None:
             self._robot.require_fence(fence)
 
-        # Mapping never ends a plan, not even one whose robot waits at the dock.
-        if self._plan_running():
+        # Mapping never ends a plan or photo trip, not even while its robot is idle.
+        if trip_running(self._entry):
             raise busy_error()
         admitted = await self._robot.async_admit_motion()
         async with (
@@ -108,15 +112,6 @@ class MappingControls:
         ):
             await _async_send(send(check), refused)
             await self._session.heartbeat.async_request_refresh()
-
-    def _plan_running(self) -> bool:
-        return self._runtime.cleaning_plans.control.has_managed_task(
-            self._session.info.serial_number
-        )
-
-    def _require_no_plan(self) -> None:
-        if self._plan_running():
-            raise RobotBusyError("A plan is running")
 
 
 def _floor_changed() -> ServiceValidationError:

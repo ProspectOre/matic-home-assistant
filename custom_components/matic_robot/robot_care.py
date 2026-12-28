@@ -25,12 +25,20 @@ async def async_restart_robot(entry: MaticConfigEntry) -> None:
     await _async_when_idle(entry, install=False)
 
 
-def require_no_trip(entry: MaticConfigEntry) -> None:
-    """Refuse while a plan or photo trip runs, whose robot is idle between its stops."""
+def trip_running(entry: MaticConfigEntry) -> bool:
+    """Say whether a plan or photo trip runs, whose robot is idle between its stops."""
     runtime = entry.runtime_data
-    if runtime.photo_tours.running or runtime.cleaning_plans.control.has_managed_task(
-        runtime.session.info.serial_number
-    ):
+    return (
+        runtime.photo_tours.running
+        or runtime.cleaning_plans.control.has_managed_task(
+            runtime.session.info.serial_number
+        )
+    )
+
+
+def require_no_trip(entry: MaticConfigEntry) -> None:
+    """Refuse while a plan or photo trip runs."""
+    if trip_running(entry):
         raise RobotBusyError("A plan or photo trip is running")
 
 

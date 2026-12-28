@@ -228,7 +228,7 @@ async def test_labeling_rooms_anew(
 @pytest.mark.parametrize(
     "action", ["start_mapping", "find_on_map", "regenerate_room_labels"]
 )
-async def test_a_busy_robot_and_a_plan_are_left_alone(
+async def test_a_busy_robot_a_plan_and_a_photo_trip_are_left_alone(
     hass: HomeAssistant,
     loaded_entry: MockConfigEntry,
     robot: SimulatedRobot,
@@ -248,6 +248,12 @@ async def test_a_busy_robot_and_a_plan_are_left_alone(
     robot._set_phase(Phase.DOCKED)
     control = loaded_entry.runtime_data.cleaning_plans.control
     monkeypatch.setattr(control, "has_managed_task", lambda _serial: True)
+    with pytest.raises(HomeAssistantError) as busy:
+        await _act(hass, action)
+    assert busy.value.translation_key == "robot_busy"
+
+    monkeypatch.undo()
+    loaded_entry.runtime_data.photo_tours.active.set(True)
     with pytest.raises(HomeAssistantError) as busy:
         await _act(hass, action)
     assert busy.value.translation_key == "robot_busy"
