@@ -255,6 +255,20 @@ def _hazard_tracker(hass: HomeAssistant, entry: MaticConfigEntry) -> HazardTrack
     return HazardTracker(hass, entry.entry_id, str(entry.data[CONF_SERIAL_NUMBER]))
 
 
+async def _async_load_plan_schedules(
+    hass: HomeAssistant, entry: MaticConfigEntry, plans: CleaningPlanManager
+) -> PlanSchedules:
+    """Load the plan schedules, and forget a plan's schedule when it is deleted."""
+    schedules = PlanSchedules(hass, entry.entry_id)
+    await schedules.async_load()
+    entry.async_on_unload(
+        plans.repository.async_bind_schedule_cleanup(
+            str(entry.data[CONF_SERIAL_NUMBER]), schedules.async_forget_plan
+        )
+    )
+    return schedules
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> bool:
     """Set up an unofficial Matic robot integration from a config entry."""
     async_remove_retired_entities(hass, entry)
@@ -315,13 +329,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
         )
         await photos.async_load()
         viewpoints, photo_routes, hazards = await _async_load_places(hass, entry)
-        plan_schedules = PlanSchedules(hass, entry.entry_id)
-        await plan_schedules.async_load()
-        entry.async_on_unload(
-            plans.repository.async_bind_schedule_cleanup(
-                serial_number, plan_schedules.async_forget_plan
-            )
-        )
+        plan_schedules = await _async_load_plan_schedules(hass, entry, plans)
         firmware_tracker = hass.data[DOMAIN][DATA_FIRMWARE_TRACKER]
         runtime_data = MaticRuntimeData(
             client,
