@@ -27,7 +27,7 @@ const mount = async (page, blocked = [BEDROOM], photoGallery = GALLERY) => {
   await page.evaluate(({ closed, rooms }) => {
     window.__photoControls = { revision: "preview", vacuum: "vacuum.synthetic", button: "button.snap",
       rooms, tasks: {},
-      allowed: true, blocked: closed, seconds: 900, wait: 0, running: false };
+      allowed: true, blocked: closed, seconds: 900, clear: null, wait: 0, running: false };
     document.body.append(window.__panelFixture.createPanel());
   }, { closed: blocked, rooms: { [KITCHEN]: "Kitchen", [OFFICE]: "Office", [BEDROOM]: "Bedroom" } });
   const panel = page.locator(fixture.panelTag);

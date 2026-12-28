@@ -80,7 +80,8 @@ Home Assistant saves each photo to
 `matic_robot/photos/<entry id>` in its configuration folder, so links survive a
 restart. Each trip files its photos in an album of its own; other snaps go
 to the Manual album. Photos older than 30 days are removed, and the oldest go
-first once the folder passes 500 MB; the robot keeps its own copies. To delete
+first once the folder passes 500 MB; the robot keeps its own copies unless you
+[clear them](clear-trip-photos.md). To delete
 a photo from the robot and Home Assistant, an administrator opens it in Matic
 Map and chooses **Delete photo**. It can't be undone. If a photo can't be written, a
 Repair names the folder and the photo is saved on the next read.

@@ -11,8 +11,8 @@ from homeassistant.components.http.decorators import require_admin
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .http import PHOTO_GALLERY_API_URL, PRIVATE_NO_STORE_HEADERS, runtime_for_entry
-from .photo_library import PhotoRecord
 from .photo_links import photo_preview_url, photo_url
+from .photo_records import PhotoRecord
 from .photo_routes import PhotoRoute
 from .slam_view_data import map_session_key
 from .viewpoints import Viewpoint

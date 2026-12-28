@@ -154,7 +154,7 @@ export const activityFixtureBackend = {
     if (init.method === "POST") return { summary:"Simulated answer for the walkthrough. No image was sent." };
     return { revision: "preview", vacuum: "vacuum.preview", button: "button.preview", running: false, wait: 0,
       rooms: { "room-a": "Kitchen", "room-b": "Living room", "room-c": "Office", "room-d": "Bedroom" },
-      tasks: { "ai_task.example": "Example task" }, allowed: true, blocked: ["room-d"], seconds: 900,
+      tasks: { "ai_task.example": "Example task" }, allowed: true, blocked: ["room-d"], seconds: 900, clear: null,
       // Two of the staged tour's three photos are saved: tour-2's Office and Kitchen.
       ...(tourRunning ? { running: true, progress: { id: "tour-2", phase: "visiting", saved: 2, total: 3, current: "Living room", next: null, route: "Evening photos",
         stops: [{ name: "Office", state: "saved", photos: ["tour-old"] }, { name: "Kitchen", state: "saved", photos: ["tour-new"] }, { name: "Living room", state: "now", photos: [] }] } } : {}),

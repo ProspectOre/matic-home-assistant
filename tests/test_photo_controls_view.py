@@ -64,6 +64,7 @@ async def test_privacy(controls):
         "allowed": True,
         "blocked": ["k"],
         "seconds": 60,
+        "clear": None,
     }
     saved = json.loads((await view.put(request, "e")).body)
     assert saved["blocked"] == ["k"] and saved["allowed"] and saved["seconds"] == 60
@@ -85,7 +86,13 @@ async def test_invalid_or_unavailable(controls):
         None,
         [],
         {},
-        {"revision": revision, "allowed": True, "blocked": ["missing"], "seconds": 60},
+        {
+            "revision": revision,
+            "allowed": True,
+            "blocked": ["missing"],
+            "seconds": 60,
+            "clear": None,
+        },
     ):
         request.body = body
         assert (await view.put(request, "e")).status == 400
@@ -172,6 +179,7 @@ async def test_disable_tours_without_a_map_preserves_existing_exclusions(control
         "seconds": current["seconds"],
         "allowed": False,
         "blocked": ["k"],
+        "clear": None,
     }
     for invalid in (
         {"blocked": []},
@@ -185,3 +193,31 @@ async def test_disable_tours_without_a_map_preserves_existing_exclusions(control
     saved = json.loads((await view.put(request, "e")).body)
     assert saved["allowed"] is False
     assert saved["blocked"] == ["k"]
+
+
+async def test_clearing_is_unset_until_chosen_and_can_be_turned_off_without_a_map(
+    controls,
+):
+    view, request, entry, _, _ = controls
+    current = json.loads((await view.get(request, "e")).body)
+    assert current["clear"] is None
+    keep = {key: current[key] for key in ("allowed", "blocked", "seconds")}
+
+    async def save(revision, clear):
+        request.body = {**keep, "revision": revision, "clear": clear}
+        response = await view.put(request, "e")
+        return response.status, json.loads(response.body or "{}")
+
+    # Saving other settings leaves the question open.
+    status, current = await save(current["revision"], None)
+    assert status == 200 and module.CONF_PHOTO_CLEAR_ROBOT not in entry.options
+    assert (await save(current["revision"], "yes"))[0] == 400
+    status, current = await save(current["revision"], True)
+    assert status == 200 and entry.options[module.CONF_PHOTO_CLEAR_ROBOT] is True
+
+    entry.runtime_data.session.floor.value = None
+    current = json.loads((await view.get(request, "e")).body)
+    assert (await save(current["revision"], True))[0] == 409
+    status, current = await save(current["revision"], False)
+    assert status == 200 and entry.options[module.CONF_PHOTO_CLEAR_ROBOT] is False
+    assert (await save(current["revision"], True))[0] == 409

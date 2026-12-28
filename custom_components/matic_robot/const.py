@@ -40,6 +40,7 @@ CONF_SERIAL_NUMBER: Final = "serial_number"
 CONF_PHOTO_ALLOW_UNATTENDED: Final = "photo_allow_unattended"
 CONF_PHOTO_NO_PHOTO_ROOMS: Final = "photo_no_photo_rooms"
 CONF_PHOTO_COOLDOWN_SECONDS: Final = "photo_cooldown_seconds"
+CONF_PHOTO_CLEAR_ROBOT: Final = "photo_clear_robot"
 
 PAIRING_METHOD_BLUETOOTH: Final = "bluetooth"
 PAIRING_METHOD_IMPORT: Final = "import"

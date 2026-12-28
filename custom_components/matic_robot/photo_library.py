@@ -17,9 +17,8 @@ import os
 import shutil
 from collections import deque
 from collections.abc import Callable, Iterable
-from dataclasses import asdict, dataclass, replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from enum import StrEnum
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -37,10 +36,17 @@ from .client import (
     HermesCollectionEntry,
     MaticError,
     RobotPhoto,
-    RobotPose,
     decode_instamatic_snap,
 )
 from .const import DOMAIN
+from .photo_records import (
+    CheckShot,
+    PhotoPlace,
+    PhotoRecord,
+    PhotoSource,
+    decode_record,
+    encode_record,
+)
 from .raising_store import RaisingStore
 
 if TYPE_CHECKING:
@@ -71,59 +77,6 @@ PLACE_WINDOW = timedelta(seconds=30)
 MANUAL_ALBUM = "manual"
 STORAGE_ISSUE = "photo_storage_failed"
 DELETE_ISSUE = "photo_delete_failed"
-
-
-class PhotoSource(StrEnum):
-    """Who asked for a photo."""
-
-    HOME_ASSISTANT = "home_assistant"
-    MATIC_APP = "matic_app"
-
-
-@dataclass(frozen=True, slots=True)
-class PhotoPlace:
-    """Where the robot was when a photo was saved."""
-
-    area: str | None
-    x: float | None = None
-    y: float | None = None
-    heading: float | None = None
-    mission_id: int | None = None
-
-    @classmethod
-    def at(cls, area: str | None, pose: RobotPose | None) -> PhotoPlace:
-        if pose is None:
-            return cls(area)
-        return cls(area, pose.x, pose.y, pose.heading, pose.mission_id)
-
-
-@dataclass(frozen=True, slots=True)
-class CheckShot:
-    """Which photo of a photo check this is, by the names it had then."""
-
-    stop: str
-    # The stop's place in the check, and the photo's place in its look-around.
-    index: int
-    turn: int = 0
-    route: str | None = None
-    route_id: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class PhotoRecord:
-    """One saved photo. ``size`` counts the full image and its preview."""
-
-    photo_id: str
-    captured_at: datetime
-    album: str
-    source: PhotoSource
-    size: int
-    sha256: str
-    has_preview: bool
-    place: PhotoPlace
-    starred: bool = False
-    check: CheckShot | None = None
-    pending_delete: bool = False
 
 
 class StarLimitError(Exception):
@@ -164,6 +117,7 @@ class PhotoLibrary:
         self._lock = asyncio.Lock()
         # One deletion at a time: each is confirmed by the other photos staying.
         self._deleting = asyncio.Lock()
+        self._clearing: asyncio.Task[Any] | None = None
         # A read that began before a deletion can still deliver the photo.
         self._deleted: set[str] = set()
         self._pending_unrecorded: set[str] = set()
@@ -234,9 +188,7 @@ class PhotoLibrary:
         stored = await self._store.async_load() or {}
         photos = stored.get("photos")
         records = (
-            (_decode_record(item) for item in photos)
-            if isinstance(photos, list)
-            else ()
+            (decode_record(item) for item in photos) if isinstance(photos, list) else ()
         )
         self._records = {record.photo_id: record for record in records if record}
         self._pending_unrecorded = _decode_pending(stored.get("pending_deletions"))
@@ -265,6 +217,9 @@ class PhotoLibrary:
         # Let an in-flight confirmation persist its pending removal before a
         # replacement library loads the same index. Admit no more deletions.
         self._closing = True
+        if self._clearing is not None:
+            # Nobody waits for this one, and the next check sends it again.
+            self._clearing.cancel()
         async with self._deleting, self._lock:
             self._closed = True
             if self._cancel_retry is not None:
@@ -331,7 +286,8 @@ class PhotoLibrary:
         async with self._deleting:
             if self._closing:
                 raise MaticError("The photo library is closing")
-            if photo_id not in self._deleted:
+            saved = self._records.get(photo_id)
+            if photo_id not in self._deleted and (saved is None or saved.robot_copy):
                 try:
                     await self._client.async_delete_photo(photo_id)
                 except OSError as err:
@@ -363,6 +319,70 @@ class PhotoLibrary:
                 await self._async_remove_local(photo_id)
                 await self._async_changed()
             return True
+
+    async def async_clear_from_robot(
+        self, photo_ids: Iterable[str], limit: int, allowed: Callable[[], bool]
+    ) -> int:
+        """Delete the robot's copies of saved photos and keep the ones here.
+
+        Only a photo whose file still matches what the robot sent is deleted,
+        and not one starred or removed here before the robot is told. At most
+        ``limit`` go, and none once ``allowed`` says no.
+        Return how many went, or raise MaticError when the robot doesn't confirm.
+        """
+        async with self._deleting:
+            if self._closing:
+                return 0
+            async with self._lock:
+                intact = await self._hass.async_add_executor_job(
+                    self._intact,
+                    [
+                        self._records[item]
+                        for item in photo_ids
+                        if self._clearable(item)
+                    ],
+                    limit,
+                )
+            if not intact or self._closing:
+                return 0
+            self._clearing = asyncio.current_task()
+            try:
+                cleared = await self._client.async_delete_photos(
+                    intact, wanted=lambda item: allowed() and self._clearable(item)
+                )
+            except OSError as err:
+                raise MaticError("Photo deletion was not confirmed") from err
+            finally:
+                self._clearing = None
+            async with self._lock:
+                for photo_id in cleared:
+                    if (record := self._records.get(photo_id)) is not None:
+                        self._records[photo_id] = replace(record, robot_copy=False)
+                await self._async_save_or_retry()
+            return len(cleared)
+
+    def _clearable(self, photo_id: str) -> bool:
+        """Whether the robot's copy may go: one is saved here and not starred."""
+        record = self._records.get(photo_id)
+        return (
+            record is not None
+            and record.robot_copy
+            and not (record.starred or record.pending_delete)
+        )
+
+    def _intact(self, records: list[PhotoRecord], limit: int) -> list[str]:
+        """Return the first ``limit`` photos whose file is the one the robot sent."""
+        intact: list[str] = []
+        for record in records:
+            if len(intact) == limit:
+                break
+            try:
+                data = self._path(record.photo_id).read_bytes()
+            except OSError:
+                continue
+            if hashlib.sha256(data).hexdigest() == record.sha256:
+                intact.append(record.photo_id)
+        return intact
 
     async def async_file_check(self, photo_id: str, check: CheckShot) -> None:
         """Note which stop of a check a saved photo shows."""
@@ -820,7 +840,7 @@ class PhotoLibrary:
 
     def _data(self) -> dict[str, Any]:
         return {
-            "photos": [_encode_record(record) for record in self._records.values()],
+            "photos": [encode_record(record) for record in self._records.values()],
             **(
                 {"pending_prunes": sorted(self._pending_prunes)}
                 if self._pending_prunes
@@ -882,12 +902,6 @@ def _decode(entry: HermesCollectionEntry) -> RobotPhoto | None:
     return replace(photo, photo_id=photo_id)
 
 
-def _encode_record(record: PhotoRecord) -> dict[str, Any]:
-    data = asdict(record)
-    data["captured_at"] = record.captured_at.isoformat()
-    return data
-
-
 def _decode_time(value: Any) -> datetime | None:
     try:
         return datetime.fromisoformat(value)
@@ -924,23 +938,4 @@ def _file_size(path: Path) -> int | None:
     except FileNotFoundError:
         return -1
     except OSError:
-        return None
-
-
-def _decode_record(data: Any) -> PhotoRecord | None:
-    try:
-        return PhotoRecord(
-            str(UUID(data["photo_id"])),
-            datetime.fromisoformat(data["captured_at"]),
-            str(data["album"]),
-            PhotoSource(data["source"]),
-            int(data["size"]),
-            str(data["sha256"]),
-            bool(data["has_preview"]),
-            PhotoPlace(**data["place"]),
-            bool(data.get("starred", False)),
-            CheckShot(**check) if (check := data.get("check")) else None,
-            bool(data.get("pending_delete", False)),
-        )
-    except KeyError, TypeError, ValueError:
         return None
