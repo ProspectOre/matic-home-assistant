@@ -135,7 +135,11 @@ or publication and do not replace physical acceptance.
   default branch only.
 - Test's `build` job builds Matic Map once; the tests, the live lane, the
   browser shards and the upgrades download it, and `check.py --built` tests it without
-  rebuilding. Test keeps `matic_robot.zip`, the file HACS installs, for every
+  rebuilding.
+- Test runs the Python tests in parts, one per `pytest` job, with
+  `check.py --shard 2/3`. Its `test` job then runs `check.py --sharded`: every
+  other check, and the coverage of all parts together.
+- Test keeps `matic_robot.zip`, the file HACS installs, for every
   head it runs on. Release publishes the zip Test kept for its commit, never a
   rebuild, and deletes superseded candidates. Only a maintainer with the owner's approval
   runs it; see [CONTRIBUTING.md](CONTRIBUTING.md#releasing).

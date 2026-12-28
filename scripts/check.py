@@ -12,6 +12,10 @@ branch the change adds to the integration. Tests read the built Matic Map, so
 it is built first, unless --built says the tree already holds the build CI
 shares between its jobs.
 
+CI spreads the tests over several machines: --shard 2/3 runs the second of
+three parts and nothing else, and --sharded then runs every other check and
+joins the parts' coverage instead of running the tests again.
+
 The checks run at the same time, and the tests on one worker per CPU; each
 check's output is printed whole when it finishes.
 """
@@ -21,6 +25,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -98,6 +103,9 @@ GENERATED = "custom_components/matic_robot/client/proto/"
 SOURCE = PACKAGE.replace(".", "/")
 REPORT = Path("coverage.json")
 FULL_SUITE = [f"--cov={SOURCE}", f"--cov-report=json:{REPORT}"]
+# Where each part of the suite leaves its coverage for --sharded to join.
+PARTS = Path("build/coverage")
+JOIN_PARTS = [["combine", str(PARTS)], ["json", "-o", str(REPORT)]]
 # One worker per CPU; a worker that runs out of tests takes another's.
 PARALLEL = ["-n", "auto", "--dist", "worksteal"]
 WITHOUT_HOME_ASSISTANT = [
@@ -642,6 +650,22 @@ def build_commands(root: Path = ROOT) -> list[list[str]] | None:
     return [build] if (root / "node_modules").is_dir() else [[npm, "ci"], build]
 
 
+def run_shard(shard: str) -> int:
+    """Run one part of the suite and return pytest's exit status."""
+    (ROOT / PARTS).mkdir(parents=True, exist_ok=True)
+    part = shard.partition("/")[0]
+    return subprocess.run(
+        [
+            *(sys.executable, "-m", "pytest", *PARALLEL),
+            *("-p", "tests.shard", "--shard", shard),
+            *(f"--cov={SOURCE}", "--cov-report="),
+        ],
+        cwd=ROOT,
+        check=False,
+        env=os.environ | {"COVERAGE_FILE": str(ROOT / PARTS / f".coverage.{part}")},
+    ).returncode
+
+
 def main(arguments: list[str] | None = None) -> int:
     """Run every check and report the ones that failed."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -660,12 +684,27 @@ def main(arguments: list[str] | None = None) -> int:
         action="store_true",
         help="test the Matic Map already in the tree instead of building it",
     )
+    split = parser.add_mutually_exclusive_group()
+    split.add_argument(
+        "--shard",
+        metavar="PART/PARTS",
+        help="run only this part of the tests, such as 2/3, and no other check",
+    )
+    split.add_argument(
+        "--sharded",
+        action="store_true",
+        help=f"join the coverage of parts already run, in {PARTS}, "
+        "instead of running the tests",
+    )
     options = parser.parse_args(arguments)
+    if options.shard:
+        return run_shard(options.shard)
     if options.base and not _git("rev-parse", "--verify", f"{options.base}^{{commit}}"):
         parser.error(f"--base {options.base} is not a commit in this checkout")
     base = options.base or nearest_base()
     # Without a base nothing shows what changed, so every test runs.
-    changed = None if options.all or base is None else changed_files(base)
+    whole = options.all or options.sharded or base is None
+    changed = None if whole else changed_files(base)
     selected = FULL_SUITE if changed is None else tests_for(changed)
     python = sys.executable
     commands = {
@@ -682,7 +721,9 @@ def main(arguments: list[str] | None = None) -> int:
     for violation in structure:
         print(violation)
     failed = ["structure"] if structure else []
-    if not selected:
+    if options.sharded:
+        commands["tests"] = [[python, "-m", "coverage", *step] for step in JOIN_PARTS]
+    elif not selected:
         print("No test reaches a changed file; CI runs every test.")
     elif (build := [] if options.built else build_commands()) is None:
         print("Tests read the built Matic Map; install Node.js 24 to build it.")
