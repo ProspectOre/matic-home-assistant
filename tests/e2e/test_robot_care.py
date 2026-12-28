@@ -205,10 +205,14 @@ async def test_a_photo_trip_between_stops_is_not_interrupted(
     await _assert_both_refused(hass, robot)
 
 
-async def test_a_restart_waits_for_a_running_update(
-    hass: HomeAssistant, loaded_entry: MockConfigEntry, robot: SimulatedRobot
+@pytest.mark.parametrize("updater", [update_progress(200, 50), b"\x12\x00"])
+async def test_a_restart_waits_for_a_working_updater(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    robot: SimulatedRobot,
+    updater: bytes,
 ) -> None:
-    robot.set_property("update_state", update_progress(200, 50))
+    robot.set_property("update_state", updater)
     with pytest.raises(HomeAssistantError) as refused:
         await _press_restart(hass)
     assert refused.value.translation_key == "robot_busy"

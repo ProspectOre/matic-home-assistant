@@ -201,7 +201,8 @@ class RobotCare:
         async def check() -> None:
             await async_require_idle(self._client)
             status = await self.async_get_update()
-            if status is not None and status.state == "progress":
+            # What the updater does while busy is not known, so it is left alone.
+            if status is not None and status.state in ("busy", "progress"):
                 raise RobotBusyError("The robot is installing an update")
             require_current()
 
