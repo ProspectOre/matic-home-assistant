@@ -17,6 +17,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.matic_robot import update
 from custom_components.matic_robot.client import send_once
 from custom_components.matic_robot.const import DOMAIN
+from tests.ha_versions import repairs_flows
 
 from .hermes_sim import Phase, RunningSimulator, SimulatedRobot
 from .plan_run import poll
@@ -309,7 +310,7 @@ def _questions(hass: HomeAssistant) -> list[str]:
 async def _open(hass: HomeAssistant, entry: MockConfigEntry, question: str):
     assert await async_setup_component(hass, REPAIRS, {})
     await hass.async_block_till_done()
-    manager = hass.data[REPAIRS].flow_manager
+    manager = repairs_flows(hass)
     flow = await manager.async_init(
         DOMAIN, data={"issue_id": f"brush_roll_{question}_{entry.entry_id}"}
     )
