@@ -737,7 +737,7 @@ async def test_unready_same_floor_keeps_the_warmed_cache() -> None:
     runtime.slam_map.floor_plan_is_current = lambda floor_plan: False
     view._async_selected_map_changed(hass, entry)
     assert view._cache["entry"] is cache
-    assert view._refreshes["entry"].warm_attempted
+    assert view._refreshes["entry"].task is None
 
 
 async def test_unverified_partition_change_rejects_but_retains_old_cache() -> None:

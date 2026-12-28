@@ -7,6 +7,7 @@ import type { FloorHazard } from "./backend-contracts";
 import type { DateFormat, WorkspaceState } from "./contracts";
 import { hazardEmoji, hazardLabel, PIN_RADIUS, visibleHazards, type Translate } from "./floor-hazards";
 import { inspectAt, REACH_PIXELS, type Inspected } from "./map-inspect";
+import { readsWifi } from "./map-layers";
 import type { MapPoint } from "./renderer-camera";
 import type { RendererController } from "./renderer-controller";
 import { formatRelativeDate } from "./time-formats";
@@ -63,9 +64,9 @@ class HazardTip extends AsyncDirective {
     const { state, renderer } = this.#context!;
     const scene = state.resources.scene.value;
     const overMap = event.target instanceof Element && event.target.closest(".scene-window");
-    const at = overMap && scene && event.pointerType !== "touch" && !event.buttons && visibleHazards(state).length
+    const at = overMap && scene && event.pointerType !== "touch" && !event.buttons && visibleHazards(state).length && !readsWifi(state)
       ? renderer.screenToMap(event.clientX, event.clientY) : null;
-    // Exactly what a click here would open.
+    // Exactly what a click here would open. While Wi-Fi shows, a click reads the signal.
     const found = at && scene ? inspectAt(state, scene, at, (point) => renderer.mapToScreen(point)) : null;
     if (found?.kind !== "hazard") return this.#hide();
     this.#pointer = { x: event.clientX, y: event.clientY };
