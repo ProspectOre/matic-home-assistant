@@ -325,6 +325,7 @@
   "Map key": {
     "*": "Leyenda del mapa",
     "services.go_to_spot.fields.map_session_key.name": "Clave del mapa",
+    "services.start_mapping.fields.map_session_key.name": "Clave del mapa",
     "services.clean_stain.fields.map_session_key.name": "Clave del mapa"
   },
   "Carpet": "Alfombra",

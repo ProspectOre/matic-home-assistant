@@ -3238,7 +3238,7 @@
           "description": "Mètres le long de l’axe y de la carte."
         },
         "map_session_key": {
-          "name": "Légende de la carte",
+          "name": "Clé de la carte",
           "description": "La carte sur laquelle le point a été choisi. Le robot n’est pas envoyé si sa carte a changé depuis."
         }
       }

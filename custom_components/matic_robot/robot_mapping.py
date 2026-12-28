@@ -101,17 +101,17 @@ class MappingControls:
 
         def check() -> None:
             self._robot.require_fence(fence)
+            require_no_trip(self._entry)
 
-        # Mapping never ends a plan or photo trip, not even while its robot is idle.
-        if trip_running(self._entry):
-            raise busy_error()
-        admitted = await self._robot.async_admit_motion()
-        async with (
-            self._runtime.map_edits,
-            self._robot.motion_lease(admitted) as fence,
-        ):
-            await _async_send(send(check), refused)
-            await self._session.heartbeat.async_request_refresh()
+        async with self._runtime.map_edits:
+            # Mapping never ends a plan or photo trip, not even while its robot is
+            # idle. The admission right after the check notices one that starts later.
+            if trip_running(self._entry):
+                raise busy_error()
+            admitted = await self._robot.async_admit_motion()
+            async with self._robot.motion_lease(admitted) as fence:
+                await _async_send(send(check), refused)
+                await self._session.heartbeat.async_request_refresh()
 
 
 def _floor_changed() -> ServiceValidationError:

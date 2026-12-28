@@ -72,6 +72,15 @@ def _key(floor: SimFloor) -> bytes:
     return b"\x15" + floor.mission_id.to_bytes(4, "little")
 
 
+def _sent(robot: SimulatedRobot) -> list[bytes]:
+    """Return every command that maps, drives or labels."""
+    return [
+        payload
+        for channel in ("floor_command", "user_command", "build_regions")
+        for payload in robot.received(channel)
+    ]
+
+
 async def test_mapping_a_new_floor(
     hass: HomeAssistant,
     loaded_entry: MockConfigEntry,
@@ -257,7 +266,56 @@ async def test_a_busy_robot_a_plan_and_a_photo_trip_are_left_alone(
     with pytest.raises(HomeAssistantError) as busy:
         await _act(hass, action)
     assert busy.value.translation_key == "robot_busy"
-    assert not robot.received("floor_command") + robot.received("build_regions")
+    assert not _sent(robot)
+
+
+@pytest.mark.parametrize("trip", ["plan", "photos"])
+async def test_a_trip_that_starts_while_mapping_waits_goes_on(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    robot: SimulatedRobot,
+    floor: SimFloor,
+    monkeypatch: pytest.MonkeyPatch,
+    trip: str,
+) -> None:
+    stand_on(robot, floor, shown=floor, explored=False)
+    runtime = loaded_entry.runtime_data
+    async with runtime.map_edits:
+        mapping = hass.async_create_task(_act(hass, "start_mapping"))
+        await asyncio.sleep(0.05)
+        if trip == "plan":
+            control = runtime.cleaning_plans.control
+            monkeypatch.setattr(control, "has_managed_task", lambda _serial: True)
+        else:
+            runtime.photo_tours.active.set(True)
+    with pytest.raises(HomeAssistantError) as busy:
+        await mapping
+    assert busy.value.translation_key == "robot_busy"
+    assert not _sent(robot)
+
+
+async def test_a_photo_trip_that_starts_before_the_command_goes_on(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    robot: SimulatedRobot,
+    floor: SimFloor,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stand_on(robot, floor, shown=floor, explored=False)
+    runtime = loaded_entry.runtime_data
+    read_ground = runtime.client.mapping.async_get_ground
+
+    async def start_trip_meanwhile():
+        runtime.photo_tours.active.set(True)
+        return await read_ground()
+
+    monkeypatch.setattr(
+        runtime.client.mapping, "async_get_ground", start_trip_meanwhile
+    )
+    with pytest.raises(HomeAssistantError) as busy:
+        await _act(hass, "start_mapping")
+    assert busy.value.translation_key == "robot_busy"
+    assert not _sent(robot)
 
 
 async def test_only_an_administrator_changes_the_map(
