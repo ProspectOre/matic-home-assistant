@@ -1049,7 +1049,7 @@ export const canReadFloorResources = (state: WorkspaceState): boolean =>
 
 const freeToStart = (state: WorkspaceState): boolean =>
   !state.unconfirmedStart && !state.managedLock
-  && state.command === "idle"
+  && state.command === "idle" && state.goingTo !== "photo"
   && (state.activity === "idle" || state.activity === "docked");
 
 export const canStartMotion = (state: WorkspaceState): boolean => canEditCoordinates(state) && freeToStart(state);
