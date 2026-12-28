@@ -100,7 +100,6 @@ from .queue_snapshot import (
     queue_session_tag,
 )
 from .readback import async_confirm_readback
-from .room_edits import DeleteRoom, MergeRooms, RoomEdit, SplitRoom
 from .robot_care import (
     INSTALLABLE_UPDATE_STATES,
     JUKEBOX_COLLECTION,
@@ -110,6 +109,7 @@ from .robot_care import (
     UpdateStatus,
     decode_song,
 )
+from .room_edits import DeleteRoom, MergeRooms, RoomEdit, SplitRoom
 from .schedule_edits import (
     ScheduleAppOnlyError,
     ScheduleArrivedError,

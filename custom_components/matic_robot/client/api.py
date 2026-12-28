@@ -12,8 +12,8 @@ from .hermes_connection import HermesConnection
 from .hermes_edits import HermesEdits
 from .models import HermesCollectionEntry, RobotOperationalState, RobotPose
 from .observations import ActivityJournal, ObservationCallback, map_watch_observer
-from .room_edits import RoomEdits
 from .robot_care import RobotCare
+from .room_edits import RoomEdits
 from .schedule_edits import ScheduleEditor
 from .stains import StainCleans
 from .supervisor import OnWatchStatus, async_watch
