@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 
 from .client import FloorPlan, MappingRefusedError, RobotBusyError
 from .managed_run import validation_error
@@ -34,7 +35,10 @@ class MappingControls:
         """Map the floor the robot stands on, or map on from a tapped spot."""
         if spot is None:
             await self._async_drive(
-                self._mapping.async_map_floor, "mapping_floor_known"
+                self._mapping.async_map_floor,
+                validation_error(
+                    "The robot is on a floor it has mapped", "mapping_floor_known"
+                ),
             )
             return
         floor_plan = self._robot.current_floor_plan()
@@ -56,12 +60,17 @@ class MappingControls:
 
             await self._mapping.async_map_from(floor_plan, posture, check)
 
-        await self._async_drive(send, "mapping_floor_changed")
+        await self._async_drive(send, _floor_changed())
         self._session.visit.begin("spot")
 
     async def async_find_itself(self) -> None:
         """Let the robot look for its place on a map it saved."""
-        await self._async_drive(self._mapping.async_find_itself, "mapping_place_known")
+        await self._async_drive(
+            self._mapping.async_find_itself,
+            validation_error(
+                "The robot knows which floor it is on", "mapping_place_known"
+            ),
+        )
 
     async def async_label_rooms(self) -> None:
         """Let the robot divide this floor into rooms again, unless it is busy."""
@@ -75,14 +84,14 @@ class MappingControls:
             floor_plan: FloorPlan = self._robot.current_floor_plan()
             await _async_send(
                 self._mapping.async_label_rooms(floor_plan, self._require_no_plan),
-                "mapping_floor_changed",
+                _floor_changed(),
             )
             await self._session.heartbeat.async_request_full_refresh()
 
     async def _async_drive(
         self,
         send: Callable[[Callable[[], None]], Awaitable[None]],
-        refused: str,
+        refused: ServiceValidationError,
     ) -> None:
         """Send the robot off under the rules of the other navigation commands."""
 
@@ -110,13 +119,19 @@ class MappingControls:
             raise RobotBusyError("A plan is running")
 
 
-async def _async_send(command: Awaitable[None], refused: str) -> None:
+def _floor_changed() -> ServiceValidationError:
+    return validation_error("The robot is not on this floor", "mapping_floor_changed")
+
+
+async def _async_send(
+    command: Awaitable[None], refused: ServiceValidationError
+) -> None:
     """Send one command, and say in Home Assistant's words why it failed."""
 
     async def send() -> None:
         try:
             await command
         except MappingRefusedError as err:
-            raise validation_error(str(err), refused) from err
+            raise refused from err
 
     await async_confirmed(send())

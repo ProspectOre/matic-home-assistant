@@ -37,5 +37,7 @@ export const floorMapping = (t: Translate, state: WorkspaceState, open: boolean,
 
 export const floorMappingStyles = css`
 .floor-mapping > .map-offer, .label-rooms { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3) var(--ms-space-4); }
+/* This row only says how; it opens nothing. */
+.floor-mapping > .ms-row:hover { background: inherit; }
 .map-offer .notice, .label-rooms p { margin: 0; }
 `;

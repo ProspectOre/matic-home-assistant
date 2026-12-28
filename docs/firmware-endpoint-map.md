@@ -76,7 +76,8 @@ fingerprints and value-free wire shapes; it does not decode these into entities.
 | `deep_mop_override_setting_command` | Double-pass mopping |
 | `water_flow_override_command` | Water flow, 0.5–1.5 in 0.1 steps; the robot keeps 1.5 for more |
 | `new_bot_name` | The robot's name, read back from its identity, or from `kabuki_state` when it refuses that |
-| `floor_command` | One floor's name, read back from `displayed_mission` |
+| `floor_command` | One floor's name, read back from `displayed_mission`; or, sent before mapping, keep the map in use |
+| `build_regions` | Divide a floor into rooms again under a new partition ID; confirmed by state `117` |
 | `rename_area_command` | One room's name, or a merge, split or deletion of rooms, read back from `coverage_plan` |
 | `delete_instamatic_snap` | Deleting one photo, read back from `instamatic_snaps` |
 | `edit_schedule` | Add, replace or remove a cleaning schedule, or flip it on or off, by its `schedule_events` key; confirmed by reading `schedule_events` |
@@ -87,7 +88,8 @@ fingerprints and value-free wire shapes; it does not decode these into entities.
 | `jukebox_command` | Play a holiday song by its number in field `1`, or stop with an empty payload; confirmed by `jukebox_state` |
 | `sweeper_maintenance_command` | Answer the brush roll question: field `1` for cleaned, field `2` for how it was; confirmed by `kabuki_state` |
 
-The last four come from the encoder in Matic app 1.189.2. None has been tried on
+`build_regions`, keeping the map in use, the mapping commands on `user_command`
+(confirmed by state `103` or `104`) and the last four come from the encoder in Matic app 1.189.2. None has been tried on
 a robot yet. The same app reads these fields:
 
 - `update_state` field `6` says more than that an update waits. Its field `2` is
