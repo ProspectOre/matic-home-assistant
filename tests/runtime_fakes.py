@@ -29,6 +29,14 @@ async def send_user_command(command, *, on_transmitted=None, before_send=None):
         on_transmitted()
 
 
+def executor_runtime(**members: Any) -> SimpleNamespace:
+    """Return runtime data for a run or stop, with no start waiting for photos."""
+    no_start_held = SimpleNamespace(
+        holding_start=False, require_no_start_held=lambda: None
+    )
+    return SimpleNamespace(before_after_photos=no_start_held, **members)
+
+
 def user_command_mock() -> AsyncMock:
     """Return a command mock that reports a successful write."""
     return AsyncMock(side_effect=send_user_command)

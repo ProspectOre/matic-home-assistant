@@ -236,6 +236,7 @@ const exerciseCadenceRoundtrip = async ({ page }) => {
     }],
     return_to_base: true,
     occupancy_aware: false,
+    before_after_photos: false,
     occupancy_sensors: {},
   });
   expect(calls).toEqual([

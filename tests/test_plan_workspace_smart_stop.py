@@ -105,6 +105,7 @@ async def test_plan_workspace_lists_saved_plans_and_current_rooms(quiet) -> None
                 "entries": [{"kind": "room", "room_id": "room-1"}],
                 "return_to_base": False,
                 "occupancy_aware": False,
+                "before_after_photos": False,
                 "occupancy_sensors": {},
                 "next_run_preview": {
                     "entries": [

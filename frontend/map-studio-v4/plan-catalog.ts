@@ -383,6 +383,7 @@ export const parsePlansCatalog = (value: unknown): PlansCatalog => {
         finishCurrentRoom: legacySmartStop,
         finishCurrentRoomThreshold: legacyThreshold,
         occupancyAware: plan.occupancy_aware === undefined ? false : booleanValue(plan.occupancy_aware, "invalid-occupancy-aware"),
+        beforeAfterPhotos: plan.before_after_photos === undefined ? false : booleanValue(plan.before_after_photos, "invalid-before-after-photos"),
         occupancySensors: occupancySensors(plan.occupancy_sensors),
         ...(nextRunPreview === undefined ? {} : { nextRunPreview }),
         nextRunEstimateSeconds: estimateSeconds(plan.next_run_estimate_seconds),

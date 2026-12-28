@@ -48,15 +48,15 @@ const photos: PhotoGallery = {
   albums: [
     { id: "tour-2", photos: [
       { id: "tour-new", capturedAt: timestamps[2]!, fromMaticApp: false, starred: true, area: "Kitchen", pose: null,
-        url: `/api/matic_robot/photo/${entryId}/tour-new`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/tour-new`, check: { stop: "Kitchen", index: 1, turn: 0, route: "Evening photos", routeId: "evening" } },
+        url: `/api/matic_robot/photo/${entryId}/tour-new`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/tour-new`, check: { stop: "Kitchen", index: 1, turn: 0, route: "Evening photos", routeId: "evening" }, clean: null },
       { id: "tour-old", capturedAt: "2026-12-01T09:10:00Z", fromMaticApp: false, starred: false, area: "Office", pose: null,
-        url: `/api/matic_robot/photo/${entryId}/tour-old`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/tour-old`, check: { stop: "Office", index: 0, turn: 0, route: "Evening photos", routeId: "evening" } },
+        url: `/api/matic_robot/photo/${entryId}/tour-old`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/tour-old`, check: { stop: "Office", index: 0, turn: 0, route: "Evening photos", routeId: "evening" }, clean: null },
     ] },
     { id: "manual", photos: [
       { id: "kitchen-before", capturedAt: "2026-11-30T18:25:00Z", fromMaticApp: false, starred: false, area: "Kitchen", pose: null,
-        url: `/api/matic_robot/photo/${entryId}/kitchen-before`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/kitchen-before`, check: null },
+        url: `/api/matic_robot/photo/${entryId}/kitchen-before`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/kitchen-before`, check: null, clean: null },
       { id: "app-photo", capturedAt: "2026-11-30T10:00:00Z", fromMaticApp: true, starred: false, area: null, pose: null,
-        url: `/api/matic_robot/photo/${entryId}/app-photo`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/app-photo`, check: null },
+        url: `/api/matic_robot/photo/${entryId}/app-photo`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/app-photo`, check: null, clean: null },
     ] },
   ],
 };

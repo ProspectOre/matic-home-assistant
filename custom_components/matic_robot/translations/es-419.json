@@ -391,6 +391,7 @@
     "v4_stain_wet_note": "Solo trapea, sin aspirar.",
     "v4_stain_clean": "Limpiar este punto",
     "v4_stain_not_ready": "El robot no puede iniciar una limpieza ahora.",
+    "v4_notice_photos_before_ended": "El robot se fue mientras tomaba fotos, así que la limpieza no empezó.",
     "v4_notice_start_daily_limit": "Se alcanzó el límite diario de limpiezas, así que no se envió nada.",
     "v4_notice_start_map_changed": "El mapa cambió, así que no se envió nada. Vuelve a tocar el punto.",
     "v4_notice_stain_near_no_go": "El círculo llega a una zona prohibida o a unas escaleras, así que no se envió nada. Hazlo más pequeño o muévelo.",
@@ -1259,6 +1260,15 @@
     "v4_coverage_vacuum": "Aspirado",
     "v4_coverage_mop": "Trapeado",
     "v4_coverage_both": "Ambos",
+    "v4_plan_before_after": "Fotos de antes y después",
+    "v4_plan_before_after_hint": "El robot fotografía cada habitación antes de la limpieza y otra vez cuando vuelve a su base. Las rutas de fotos deben estar activadas en Privacidad de las fotos.",
+    "v4_photo_before": "Antes",
+    "v4_photo_after": "Después",
+    "v4_photos_before_clean": "Antes de una limpieza",
+    "v4_photos_after_clean": "Después de una limpieza",
+    "v4_photo_none_before": "Sin foto de antes",
+    "v4_photo_none_after": "Sin foto de después",
+    "v4_run_before_after": "Antes y después",
     "v4_run_photos_during": "Fotos del mismo momento",
     "v4_run_map_picture": "El mapa del robot de esta limpieza",
     "v4_runs_stale": "Se muestran las limpiezas guardadas. No se pudo actualizar el historial.",
@@ -2876,6 +2886,9 @@
     "photo_tour_stopped": {
       "message": "La ruta de fotos se detuvo porque el robot recibió otra orden o la integración se recargó o deshabilitó."
     },
+    "photos_before_clean_ended": {
+      "message": "El robot no se quedó donde lo dejaron las fotos previas a esta limpieza, así que la limpieza no empezó. Puede que alguien lo enviara a otro lugar."
+    },
     "photo_tour_robot_busy": {
       "message": "El robot está ocupado con una limpieza o volviendo a la base. Toma las fotos cuando esté en la base."
     },
@@ -3650,6 +3663,10 @@
         "occupancy_sensors": {
           "name": "Sensores de ocupación",
           "description": "ID de habitación y su sensor binario. Una habitación incluida aquí usa este sensor en lugar de los sensores de ocupación y presencia de su área de Home Assistant."
+        },
+        "before_after_photos": {
+          "name": "Fotos de antes y después",
+          "description": "Fotografía cada habitación antes de empezar la limpieza y otra vez cuando el robot vuelve a su base. Las rutas de fotos deben estar activadas en Privacidad de las fotos."
         },
         "start_timeout": {
           "name": "Tiempo máximo de inicio",

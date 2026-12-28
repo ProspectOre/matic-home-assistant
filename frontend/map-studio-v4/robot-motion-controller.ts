@@ -119,9 +119,11 @@ export class RobotMotionController {
     const visited = !!visit && (p.activity === "returning" ? visit.accepted
       : p.activity === "idle" && !!visit.room && roomKey(p.currentArea) === visit.room && this.#fresh(p.areaReportedAt, 1));
     // A clean may stay paused, or go on unchanged, long after its last report.
-    if (visited ? this.#fresh(p.vacuumReportedAt, 1)
+    // A plan's photo trip comes before its clean, so the start went through.
+    const photographing = p.goingTo === "photo" && this.#last[1] === "start" && this.#last[0] === this.#sent;
+    if (visited || photographing ? this.#fresh(p.vacuumReportedAt, 1)
       : (p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p.vacuumReportedAt, 1, Infinity)) {
-      this.#release(visited && command === "starting");
+      this.#release((visited || photographing) && command === "starting");
       // A clean paused before Home Assistant answered gets no answer until it goes on.
       this.#leave();
     } else if (command === "idle") {
@@ -279,6 +281,11 @@ export class RobotMotionController {
       if (docking && /^dock_held_by_/.test(Object(error).translation_key)) this.releaseMotionFence();
       // A start whose answer only never came is no failure once the robot cleans.
       const shown = startingClean && !this.#sent && failureNotice === unconfirmed;
+      // Photos before a clean outlast that wait. If the clean is refused after them, say why.
+      if (shown) void (error as { completion?: Promise<unknown> }).completion?.catch(async (late: unknown) => {
+        const refused = await this.#callbacks.failureNotice(late, { domain, service, data });
+        if (current()) this.#store.dispatch({ type: "result", command: "idle", notice: refused });
+      });
       this.#store.dispatch({
         type: "result",
         // Nothing was sent, or the robot already showed its effect: nothing is left to wait for.

@@ -291,6 +291,8 @@ export interface PlanDraft {
   readonly rooms: readonly import("./backend-contracts").PlanRoom[];
   readonly returnToBase: boolean;
   readonly occupancyAware: boolean;
+  /** Photograph each room before the clean and again after it. */
+  readonly beforeAfterPhotos: boolean;
   /** Per-room sensor overrides set by action; Matic Map keeps them as saved. */
   readonly occupancySensors: Readonly<Record<string, string>>;
   readonly dirty: boolean;

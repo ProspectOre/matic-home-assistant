@@ -6,10 +6,12 @@ import ast
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from scripts import check
+from tests.shard import pytest_collection_modifyitems
 
 INTEGRATION = check.PACKAGE
 PACKAGE = INTEGRATION.replace(".", "/")
@@ -636,6 +638,11 @@ GAP = {"missing_lines": [3], "missing_branches": []}
         (["--all"], [], "untested: new.py", [], 1, check.FULL_SUITE),
         (["--all"], None, "untested: new.py", [], 0, check.FULL_SUITE),
         ([], [], "untested: new.py", [], 0, None),
+        # CI's parts ran the tests, so only their coverage is left to join.
+        (["--sharded"], [], None, [], 0, None),
+        (["--sharded"], [], "combine", [], 1, None),
+        (["--sharded"], [], "ruff", [], 1, None),
+        (["--sharded"], [], "untested: new.py", [], 1, None),
     ],
 )
 def test_main_fails_when_any_check_fails(
@@ -689,9 +696,15 @@ def test_main_fails_when_any_check_fails(
     # either order.
     expected = [check.WITHOUT_HOME_ASSISTANT, *([] if tests is None else [tests])]
     assert sorted(map(str, pytest_runs)) == sorted(map(str, expected))
+    joined = [command[3:] for command in commands if "coverage" in command]
+    assert joined == (
+        check.JOIN_PARTS[: 1 if failing == "combine" else None]
+        if "--sharded" in arguments
+        else []
+    )
     # Tests read the built Matic Map, so every test run follows a build
     # unless the tree already holds one.
-    built = "--built" in arguments
+    built = "--built" in arguments or "--sharded" in arguments
     assert (BUILD in commands) == (
         not built and (tests is not None or failing in BUILD)
     )
@@ -724,3 +737,52 @@ def test_matic_map_is_built_with_npm_and_installed_once(
     assert check.build_commands(tmp_path) == [["npm", "ci"], BUILD]
     (tmp_path / "node_modules").mkdir()
     assert check.build_commands(tmp_path) == [BUILD]
+
+
+def test_a_part_runs_only_its_tests_and_keeps_its_own_coverage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = []
+
+    def run(command: list[str], **options: Any) -> SimpleNamespace:
+        calls.append((command[3:], options["env"]["COVERAGE_FILE"]))
+        return SimpleNamespace(returncode=1)
+
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    monkeypatch.setattr(check.subprocess, "run", run)
+
+    assert check.main(["--shard", "2/3"]) == 1
+    ((command, coverage),) = calls
+    assert command == [
+        *check.PARALLEL,
+        *("-p", "tests.shard", "--shard", "2/3"),
+        *(f"--cov={check.SOURCE}", "--cov-report="),
+    ]
+    # `coverage combine` reads the files in the folder named .coverage.*.
+    assert Path(coverage) == tmp_path / check.PARTS / ".coverage.2"
+    assert Path(coverage).parent.is_dir()
+
+
+def _kept(shard: str, names: list[str]) -> list[str]:
+    items: Any = [SimpleNamespace(nodeid=name) for name in names]
+    config: Any = SimpleNamespace(
+        getoption=lambda name: shard,
+        hook=SimpleNamespace(pytest_deselected=lambda items: None),
+    )
+    pytest_collection_modifyitems(config, items)
+    return [item.nodeid for item in items]
+
+
+def test_every_test_is_in_one_part_whatever_order_a_machine_lists_them() -> None:
+    names = [f"tests/test_a.py::test_{number}" for number in range(300)]
+    parts = [_kept(f"{part}/3", names) for part in (1, 2, 3)]
+
+    assert sorted(name for part in parts for name in part) == sorted(names)
+    assert min(map(len, parts)) > 70
+    assert set(_kept("2/3", names[::-1])) == set(parts[1])
+
+
+@pytest.mark.parametrize("shard", ["0/3", "4/3", "2", "a/b"])
+def test_a_part_that_does_not_exist_is_refused(shard: str) -> None:
+    with pytest.raises(pytest.UsageError):
+        _kept(shard, ["tests/test_a.py::test_a"])

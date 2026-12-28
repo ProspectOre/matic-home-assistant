@@ -183,6 +183,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
     rooms: [],
     returnToBase: planDefaults.return_to_base,
     occupancyAware: planDefaults.occupancy_aware,
+    beforeAfterPhotos: planDefaults.before_after_photos,
     occupancySensors: {},
     dirty: false,
     parkedRooms: [],
@@ -283,6 +284,7 @@ export const draftForPlan = (plan: SavedPlan): WorkspaceState["planDraft"] => {
       : plan.rooms).map((room) => ({ ...room })),
     returnToBase: plan.returnToBase,
     occupancyAware: plan.occupancyAware,
+    beforeAfterPhotos: plan.beforeAfterPhotos,
     occupancySensors: plan.occupancySensors,
     dirty: false,
     parkedRooms: [],
@@ -1048,7 +1050,7 @@ export const canReadFloorResources = (state: WorkspaceState): boolean =>
 
 const freeToStart = (state: WorkspaceState): boolean =>
   !state.unconfirmedStart && !state.managedLock
-  && state.command === "idle"
+  && state.command === "idle" && state.goingTo !== "photo"
   && (state.activity === "idle" || state.activity === "docked");
 
 export const canStartMotion = (state: WorkspaceState): boolean => canEditCoordinates(state) && freeToStart(state);
@@ -1120,6 +1122,8 @@ export const hasStoppableWork = (state: WorkspaceState): boolean =>
   || state.smartStop !== null
   || state.activity === "cleaning" || state.activity === "paused"
   || state.activity === "returning" || state.activity === "recharging"
+  // Parked for a photo, the robot goes on to the next one, or to the clean the photos are for.
+  || state.goingTo === "photo"
   || isRefilling(state)
   || (state.resources.entry?.entryId === state.selection.entryId
     && (state.resources.entry?.runnerLocked === true

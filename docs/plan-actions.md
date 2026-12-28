@@ -46,7 +46,9 @@ uses this protection for new plans. Editing a saved plan keeps its ID.
 `return_to_base` (default `true`, preserved when you edit a plan in Matic Map),
 `occupancy_aware`
 (**Skip occupied rooms**, default `false`), `occupancy_sensors` (room ID to
-`binary_sensor` overrides; see [occupied rooms](cleaning.md#occupied-rooms)). Room items use the
+`binary_sensor` overrides; see [occupied rooms](cleaning.md#occupied-rooms)) and
+`before_after_photos` ([**Before and after photos**](before-after-photos.md),
+default `false`). With photos on, `run_selected_plan` returns once the clean itself starts. Room items use the
 robot's configured cleaning mode and coverage when omitted. Each saved room or
 area entry may set
 `smart_stop` (default `false`). Room entries may also set

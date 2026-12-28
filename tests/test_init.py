@@ -300,6 +300,7 @@ async def test_setup_starts_the_session_before_forwarding_platforms(
         ) as upgrade_defaults,
         patch("custom_components.matic_robot.SlamMapStore", return_value=slam_map),
         patch("custom_components.matic_robot.RunTrails", autospec=True) as run_trails,
+        patch("custom_components.matic_robot.BeforeAfterPhotos", autospec=True),
         patch(
             "custom_components.matic_robot.PhotoLibrary", autospec=True
         ) as photo_library,

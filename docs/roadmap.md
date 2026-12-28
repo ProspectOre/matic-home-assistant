@@ -29,6 +29,7 @@ list what has run on the
 | What the beta notes list as tried on the simulated robot only | Shows that it works on a real robot |
 | [Upgrade drill](upgrade-drill.md) on the final commit, and a backup restored on a real host (PRO-75) | 0.6 changes the saved-map store, and 0.5 can't read the new one |
 | [Installed check](installed-check.md) on the candidate (PRO-74) | Shows what a real host installed and loaded |
+| Before and after photos of a plan's rooms on a real robot (PRO-119) | Tested on the simulated robot only: the clean starting from a parked photo spot, and the trip after docking |
 | Live updates when messages are lost, or from a robot that never serves the state subscription (PRO-130, PRO-131) | Tested on the simulated robot only. Reconnects have been seen on a real robot |
 | Matic Map on real phones and tablets, with a screen reader and at high zoom (PRO-144) | Browser tests emulate devices |
 | A home with several floors or several robots (PRO-138) | The [capacity lab](performance-map-lab.md) uses synthetic homes |
@@ -38,7 +39,6 @@ list what has run on the
 | Item | Waits on |
 | --- | --- |
 | More named robot alerts, beyond a full or missing bag (PRO-82) | Each code needs a recording or the Matic app's own text |
-| Before and after photos for each room of a plan (PRO-119) | Whether the robot can take a photo during a clean |
 | Follow-me and point-to-go (PRO-123) | The exact commands. A recording of the Matic app doesn't show them, and this project doesn't guess what to send a robot |
 | Changing the room order of a Matic schedule, or cleaning its rooms in different ways (PRO-111) | A recording of such a schedule from the Matic app; everything else about a schedule changes from Matic Map |
 | Pairing through a Bluetooth proxy (PRO-44) | Proxy software that passes the pairing code along |

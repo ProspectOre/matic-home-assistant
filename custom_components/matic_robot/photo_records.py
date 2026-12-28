@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from .client import RobotPose
@@ -48,6 +48,15 @@ class CheckShot:
 
 
 @dataclass(frozen=True, slots=True)
+class CleanPhoto:
+    """Which clean a photo was taken for, and of which of its rooms."""
+
+    run_id: str
+    moment: Literal["before", "after"]
+    room_id: str
+
+
+@dataclass(frozen=True, slots=True)
 class PhotoRecord:
     """One saved photo. ``size`` counts the full image and its preview."""
 
@@ -64,6 +73,7 @@ class PhotoRecord:
     pending_delete: bool = False
     # False once the robot confirmed that its own copy is gone.
     robot_copy: bool = True
+    clean: CleanPhoto | None = None
 
 
 def encode_record(record: PhotoRecord) -> dict[str, Any]:
@@ -87,6 +97,7 @@ def decode_record(data: Any) -> PhotoRecord | None:
             CheckShot(**check) if (check := data.get("check")) else None,
             bool(data.get("pending_delete", False)),
             bool(data.get("robot_copy", True)),
+            CleanPhoto(**clean) if (clean := data.get("clean")) else None,
         )
     except KeyError, TypeError, ValueError:
         return None
