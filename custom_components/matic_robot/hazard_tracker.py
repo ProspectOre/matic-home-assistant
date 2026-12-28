@@ -42,8 +42,6 @@ MAX_MAPS = 8
 # MIN_HAZARD_CELLS, so an outline that changes a little from clean to clean
 # does not alert twice. Pet waste is listed at once: missing it is worse.
 _NEW_CELLS: dict[HazardKind, int] = {"pet_waste": 4, "cord": 10, "cloth": 10}
-# Items this many cells apart (15 cm) or closer are the same one, moved a bit.
-_SAME_CELLS = 10
 
 type _Page = tuple[int, int]
 
@@ -55,7 +53,7 @@ class FloorHazard:
     hazard_id: str
     kind: HazardKind
     center: tuple[int, int]
-    box: tuple[int, int, int, int]
+    squares: tuple[tuple[int, int], ...]
     found_at: str
 
     @property
@@ -206,12 +204,19 @@ def _compare(
         if item is not None:
             kept.add(item.hazard_id)
             after.append(
-                replace(item, kind=cluster.kind, center=cluster.center, box=cluster.box)
+                replace(
+                    item,
+                    kind=cluster.kind,
+                    center=cluster.center,
+                    squares=cluster.squares,
+                )
             )
             continue
         if cluster.cells < _NEW_CELLS[cluster.kind]:
             continue
-        item = FloorHazard(uuid4().hex, cluster.kind, cluster.center, cluster.box, now)
+        item = FloorHazard(
+            uuid4().hex, cluster.kind, cluster.center, cluster.squares, now
+        )
         if same:
             # Part of an item that came apart, not another one.
             item = replace(item, found_at=same[0].found_at)
@@ -229,18 +234,20 @@ def _compare(
 def _same(item: FloorHazard, cluster: HazardCluster) -> bool:
     """Return whether a cluster is an item already known.
 
-    The robot can change its mind between a cord and cloth. Pet waste where a
-    cord was is another matter.
+    It is when they share a square or have squares side by side. The robot can
+    change its mind between a cord and cloth. Pet waste where a cord was is
+    another matter.
     """
     if (item.kind == "pet_waste") != (cluster.kind == "pet_waste"):
         return False
-    left, top, right, bottom = item.box
-    return (
-        cluster.box[0] <= right + _SAME_CELLS
-        and cluster.box[2] >= left - _SAME_CELLS
-        and cluster.box[1] <= bottom + _SAME_CELLS
-        and cluster.box[3] >= top - _SAME_CELLS
-    )
+    # Its squares, not a box around it: a cable's loop has room for a sock.
+    beside = {
+        (x + dx, y + dy)
+        for x, y in item.squares
+        for dx in (-1, 0, 1)
+        for dy in (-1, 0, 1)
+    }
+    return not beside.isdisjoint(cluster.squares)
 
 
 def _decode(data: Any) -> _MapHazards | None:
@@ -256,11 +263,10 @@ def _decode_hazard(data: dict[str, Any]) -> FloorHazard:
     if data["kind"] not in HAZARD_CELLS:
         raise ValueError("not a kind of item this version knows")
     x, y = (int(value) for value in data["center"])
-    left, top, right, bottom = (int(value) for value in data["box"])
     return FloorHazard(
         str(data["hazard_id"]),
         data["kind"],
         (x, y),
-        (left, top, right, bottom),
+        tuple((int(x), int(y)) for x, y in data["squares"]),
         str(data["found_at"]),
     )

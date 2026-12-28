@@ -23,6 +23,7 @@ from custom_components.matic_robot.client import (
 )
 from custom_components.matic_robot.const import DOMAIN, EVENT_HAZARD_DETECTED
 from custom_components.matic_robot.floor_hazards import (
+    SQUARE_CELLS,
     HazardCluster,
     find_hazards,
     hazard_room,
@@ -57,7 +58,13 @@ def _page(
 
 
 def _item(kind: Any = "cord", x: int = 10, y: int = 10, cells: int = 20) -> Any:
-    return HazardCluster(kind, cells, (x, y), (x - 2, y - 2, x + 2, y + 2))
+    return HazardCluster(kind, cells, (x, y), _squares(x - 2, y - 2, x + 2, y + 2))
+
+
+def _squares(left: int, top: int, right: int, bottom: int) -> Any:
+    columns = range(left // SQUARE_CELLS, right // SQUARE_CELLS + 1)
+    rows = range(top // SQUARE_CELLS, bottom // SQUARE_CELLS + 1)
+    return tuple((x, y) for x in columns for y in rows)
 
 
 def test_marks_become_items_across_page_edges_most_urgent_first() -> None:
@@ -84,8 +91,8 @@ def test_marks_become_items_across_page_edges_most_urgent_first() -> None:
         ("cord", 32),
         ("cloth", 16),
     ]
-    assert found[1].box == (20, 4, 37, 5)
-    # The point is on the item, not merely in the middle of its box.
+    assert found[1].squares == ((2, 0), (3, 0), (4, 0))
+    # The point is on the item, not merely in its middle.
     assert found[1].center[0] in range(20, 32)
     assert found[1].center[1] in (4, 5)
 
@@ -238,7 +245,7 @@ async def test_an_item_keeps_its_id_as_its_outline_changes(
     await _observe(tracker, _item(x=10), _item(x=24))
     first, second = tracker.on_map("map")
     # The robot calls it cloth now, and it grew into the one beside it.
-    grown = HazardCluster("cloth", 60, (17, 10), (8, 8, 26, 12))
+    grown = HazardCluster("cloth", 60, (17, 10), _squares(8, 8, 26, 12))
     await _observe(tracker, grown)
     (merged,) = tracker.on_map("map")
     assert merged.hazard_id in {first.hazard_id, second.hazard_id}
@@ -251,6 +258,19 @@ async def test_an_item_keeps_its_id_as_its_outline_changes(
     assert {part.found_at for part in parts} == {first.found_at}
     await hass.async_block_till_done()
     assert events == []
+
+
+async def test_a_sock_in_the_loop_of_a_long_cable_is_news(
+    hass: HomeAssistant, tracker: HazardTracker
+) -> None:
+    events = async_capture_events(hass, EVENT_HAZARD_DETECTED)
+    corner = [(x, 0) for x in range(8)] + [(7, y) for y in range(1, 4)]
+    cable = HazardCluster("cord", 200, (30, 4), tuple(sorted(corner)))
+    await _observe(tracker, cable)
+    await _observe(tracker, cable, _item("cloth", x=20, y=26))
+    await hass.async_block_till_done()
+    assert [event.data["kind"] for event in events] == ["cloth"]
+    assert len(tracker.on_map("map")) == 2
 
 
 async def test_an_item_goes_once_the_robot_sees_a_clear_floor(

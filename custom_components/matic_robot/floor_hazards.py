@@ -32,20 +32,22 @@ MIN_HAZARD_CELLS = 4
 # A class with more cells than this (about 11 m²) is not household clutter.
 MAX_HAZARD_CELLS = 50_000
 MAX_HAZARDS = 100
+# How finely an item's place is kept from one read to the next (12 cm).
+SQUARE_CELLS = 8
 # Room outlines stop short of the wall, where cords often lie.
 _ROOM_MARGIN_METERS = 0.3
 
 
 @dataclass(frozen=True, slots=True)
 class HazardCluster:
-    """One item: its point and the box around it, in cells of the map frame."""
+    """One item: its point, in cells of the map frame, and the floor it covers."""
 
     kind: HazardKind
     cells: int
     # A cell of the item itself, the nearest to its middle.
     center: tuple[int, int]
-    # The first and last column and row: left, top, right, bottom.
-    box: tuple[int, int, int, int]
+    # Each square of SQUARE_CELLS a side that holds some of it, in order.
+    squares: tuple[tuple[int, int], ...]
 
 
 def cell_meters(cell: int) -> float:
@@ -108,14 +110,12 @@ def _items(cells: set[tuple[int, int]]) -> list[list[tuple[int, int]]]:
 
 
 def _cluster(kind: HazardKind, item: list[tuple[int, int]]) -> HazardCluster:
-    columns = [x for x, _ in item]
-    rows = [y for _, y in item]
-    middle = (sum(columns) / len(item), sum(rows) / len(item))
+    middle = (sum(x for x, _ in item) / len(item), sum(y for _, y in item) / len(item))
     return HazardCluster(
         kind,
         len(item),
         min(item, key=lambda cell: (math.dist(cell, middle), cell)),
-        (min(columns), min(rows), max(columns), max(rows)),
+        tuple(sorted({(x // SQUARE_CELLS, y // SQUARE_CELLS) for x, y in item})),
     )
 
 

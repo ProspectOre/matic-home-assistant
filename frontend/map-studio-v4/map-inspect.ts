@@ -427,14 +427,18 @@ const zoneDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   };
 };
 
-const hazardDetails = ({ t, dates }: InspectContext, { hazard }: Extract<Inspected, { kind: "hazard" }>): Details => ({
-  emoji: hazardEmoji(hazard.kind),
-  title: hazardLabel(hazard.kind, t),
-  rows: [...hazard.room ? [[t("v4_hazard_room", "Room"), hazard.room] as const] : [],
-    [t("v4_hazard_found", "First seen"), formatRelativeDate(hazard.foundAt, dates)]],
-  note: t("v4_hazard_note", "The robot marked this on its map. It goes away by itself once the robot sees a clear floor here."),
-  actions: [],
-});
+const hazardDetails = ({ state, t, dates }: InspectContext, inspected: Extract<Inspected, { kind: "hazard" }>): Details => {
+  // A later read can move it or name it differently while its card is open.
+  const hazard = visibleHazards(state).find(({ id }) => id === inspected.hazard.id) ?? inspected.hazard;
+  return {
+    emoji: hazardEmoji(hazard.kind),
+    title: hazardLabel(hazard.kind, t),
+    rows: [...hazard.room ? [[t("v4_hazard_room", "Room"), hazard.room] as const] : [],
+      [t("v4_hazard_found", "First seen"), formatRelativeDate(hazard.foundAt, dates)]],
+    note: t("v4_hazard_note", "The robot marked this on its map. It goes away by itself once the robot sees a clear floor here."),
+    actions: [],
+  };
+};
 
 const trailDetails = (context: InspectContext, inspected: Extract<Inspected, { kind: "trail" }>): Details | null => {
   const { state, t, dates, inspect } = context;

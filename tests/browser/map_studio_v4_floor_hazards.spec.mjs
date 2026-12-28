@@ -91,6 +91,21 @@ test("a tap on an item names it, its room and when it was seen, with nothing to 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
+test("an open card follows the robot's next read, and closes once the floor is clear", async ({ page }) => {
+  const panel = await openMap(page);
+  await tap(page, panel, CORD);
+  await expect(card(panel).getByRole("heading", { name: "Cord", exact: true })).toBeVisible();
+  const read = (hazards) => page.evaluate((catalog) => {
+    window.__panelFixture.setAreasCatalog(catalog);
+    window.__panelFixture.announce("areas");
+  }, { ...AREAS, hazards });
+  await read([{ ...CORD, kind: "cloth", room: "Office", room_id: "room-b" }]);
+  await expect(card(panel).getByRole("heading", { name: "Cloth", exact: true })).toBeVisible();
+  await expect(card(panel)).toContainText("Office");
+  await read([]);
+  await expect(card(panel)).toHaveCount(0);
+});
+
 test("a mouse over an item shows its details beside it, and leaving hides them", async ({ page }) => {
   const outside = hazard("cord-5", "cord", 0.4, 0.4, null);
   const panel = await openMap(page, { initialAreasCatalog: { ...AREAS, hazards: [outside, ...AREAS.hazards.slice(1)] } });
