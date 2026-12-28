@@ -252,7 +252,10 @@ async def test_holiday_music_follows_the_season(
         assert hass.states.get(MUSIC).state == option
     assert robot.received("jukebox_command") == [b"\x08\x02", b""]
 
-    # The app plays another one.
+    # The app plays another one, after news from the robot that leaves the season on.
+    robot.battery = 0.5
+    robot._refresh_state()
+    await poll(hass, loaded_entry, robot)
     robot.set_collection("jukebox_state", [(b"", b"\x08\x01")])
     await _until(hass, lambda: hass.states.get(MUSIC).state == "deck_the_halls")
 
