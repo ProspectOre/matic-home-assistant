@@ -2,15 +2,25 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
 import pytest
 
+from custom_components.matic_robot.client import send_once
+from custom_components.matic_robot.client.exceptions import RequestTimeoutError
 from custom_components.matic_robot.client.mapping import (
+    RobotMapping,
     encode_keep_mission,
     encode_label_rooms,
     mapping_stage,
 )
 from custom_components.matic_robot.client.mission import MissionGround
 from custom_components.matic_robot.client.models import RobotOperationalState
+from custom_components.matic_robot.client.operational_state import (
+    decode_operational_state,
+)
+from custom_components.matic_robot.client.proto.hermes_pb2 import KabukiOutputWire
 
 KNOWN = MissionGround(1, 1, True)
 
@@ -63,3 +73,33 @@ def test_what_the_robot_does_with_its_map(
         "returning": False,
     }
     assert mapping_stage(RobotOperationalState(**{**idle, **state}), ground) == stage
+
+
+async def test_a_parked_robot_that_ignores_the_command_did_not_start(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It still reports the drive that ended there, which is no sign of mapping."""
+    monkeypatch.setattr(send_once, "READBACK_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(send_once, "READBACK_INTERVAL_SECONDS", 0.01)
+    sent = []
+
+    async def send(channel, _payload, *, before_send, on_attempted=None) -> None:
+        await before_send()
+        sent.append(channel)
+
+    async def get_state() -> RobotOperationalState:
+        return decode_operational_state(
+            KabukiOutputWire(states=[104, 109, 212]).SerializeToString()
+        )
+
+    client = SimpleNamespace(
+        async_get_state=get_state,
+        _connection=SimpleNamespace(_async_send_channel_payload=send),
+    )
+    mapping = RobotMapping(client)
+    monkeypatch.setattr(
+        mapping, "async_get_ground", AsyncMock(return_value=MissionGround(1, 2, False))
+    )
+    with pytest.raises(RequestTimeoutError, match="did not start mapping"):
+        await mapping.async_find_itself(lambda: None)
+    assert sent == ["user_command"]

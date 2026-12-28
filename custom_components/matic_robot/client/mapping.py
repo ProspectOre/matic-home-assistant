@@ -22,9 +22,9 @@ from .send_once import (
     EXPLORING,
     IDLE_ACTIVITIES,
     LABELING_ROOMS,
-    NAVIGATING,
     async_require_idle,
     async_send_once,
+    is_driving,
 )
 from .wire_encoding import bytes_field, varint_field, wrapped_uuid
 
@@ -183,7 +183,7 @@ class RobotMapping:
 
         async def shown() -> bool:
             codes = (await self._client.async_get_state()).state_codes
-            return EXPLORING in codes or NAVIGATING in codes
+            return EXPLORING in codes or is_driving(codes)
 
         await async_send_once(
             self._client,

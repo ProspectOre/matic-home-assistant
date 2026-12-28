@@ -16,7 +16,7 @@ READBACK_TIMEOUT_SECONDS = 20.0
 READBACK_INTERVAL_SECONDS = 1.0
 
 EXPLORING: Final = 103
-NAVIGATING: Final = 104
+_NAVIGATING: Final = 104
 LABELING_ROOMS: Final = 117
 CLEARING_MAP: Final = 118
 _BUSY_CODES = frozenset({EXPLORING, LABELING_ROOMS, CLEARING_MAP})
@@ -34,18 +34,21 @@ class RobotBusyError(MaticError):
     """The robot is cleaning, driving, mapping or updating, so nothing was sent."""
 
 
+def is_driving(state_codes: tuple[int, ...]) -> bool:
+    """Say whether the robot drives; one that Go to room parked still reports 104."""
+    return _NAVIGATING in state_codes and PARKED not in state_codes
+
+
 async def async_require_idle(client: HermesCommands) -> None:
     """Refuse a robot whose work a command would interrupt.
 
     An error is no reason to refuse, because the command may be what clears it.
-    A robot that charges to go on with its clean still has that clean. One that
-    waits where Go to room parked it still reports that drive, but is idle.
+    A robot that charges to go on with its clean still has that clean.
     """
     state = await client.async_get_state()
-    driving = NAVIGATING in state.state_codes and PARKED not in state.state_codes
     if (
         state.activity not in IDLE_ACTIVITIES
-        or driving
+        or is_driving(state.state_codes)
         or state.returning
         or state.recharge_and_resume
         or not _BUSY_CODES.isdisjoint(state.state_codes)
