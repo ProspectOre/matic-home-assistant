@@ -131,6 +131,7 @@ class MaticGetSchedulesTool(MaticTool):
                         {
                             "name": schedule.name,
                             "enabled": schedule.enabled,
+                            "suggested": schedule.suggested,
                             "weekdays": list(schedule.weekdays),
                             "time": schedule.time,
                             "timezone": schedule.timezone or telemetry.timezone,

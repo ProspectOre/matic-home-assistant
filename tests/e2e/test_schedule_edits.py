@@ -94,6 +94,7 @@ async def test_the_list_shows_what_the_robot_keeps(api, floor: SimFloor) -> None
         "kind": "cleaning",
         "name": "Morning",
         "enabled": True,
+        "suggested": False,
         "editable": True,
         "weekdays": [
             "monday",
@@ -480,3 +481,30 @@ async def test_rooms_this_version_cannot_read_stay_as_they_are(
     assert await api("PUT", renamed) == (204, None)
     after = dict(robot.entries("schedule_events"))[bytes.fromhex(row["id"])]
     assert after == before.replace(b"\x07Morning", b"\x05Early")
+
+
+@pytest.mark.parametrize("moved", [False, True])
+async def test_a_suggestion_runs_once_it_is_used(
+    hass: HomeAssistant,
+    api,
+    robot: SimulatedRobot,
+    loaded_entry: MockConfigEntry,
+    quick_readback: None,
+    moved: bool,
+) -> None:
+    stored = dict(robot.entries("schedule_events"))
+    key = schedule_key(MORNING)
+    stored[key] = stored[key].replace(b"\x42\x00", b"\x52\x00")
+    robot.set_collection("schedule_events", stored.items())
+    row = await _named(api, "Morning")
+    assert (row["enabled"], row["suggested"], row["editable"]) == (False, True, True)
+
+    changes = {"weekdays": ["friday"], "minute": 60} if moved else {"enabled": True}
+    assert await api("PUT", _edit(row, **changes)) == (204, None)
+    row = await _named(api, "Morning")
+    assert (row["enabled"], row["suggested"]) == (True, False)
+    assert row["minute"] == (60 if moved else 480)
+    # A change saves the event, use alone flips it, and neither adds a second.
+    (sent,) = robot.received("edit_schedule")
+    assert sent[:1] == (b"\x12" if moved else b"\x22")
+    assert len(robot.entries("schedule_events")) == len(stored)
