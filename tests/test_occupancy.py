@@ -414,6 +414,7 @@ async def _plan_services(hass, manager):
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
             ),
+            before_after_photos=MagicMock(),
         ),
     )
     return services, ("vacuum.matic", entry, "serial", ROOM_MAP)

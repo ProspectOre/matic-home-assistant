@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from time import monotonic
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
 
 from homeassistant.components.vacuum.const import DOMAIN as VACUUM_DOMAIN
@@ -40,7 +40,7 @@ from .photo_check_result import (
     finished_event,
 )
 from .photo_links import photo_map_url, photo_preview_url, photo_url
-from .photo_records import CheckShot
+from .photo_records import CheckShot, CleanPhoto
 from .photo_tour_schedule import MAX_TOUR_SECONDS, async_check_schedule
 from .photo_tour_state import arrived_at, free, left_parked, never_left, parked
 from .plan_model import resolve_room_reference
@@ -98,6 +98,14 @@ class TourStop:
 
 
 @dataclass(frozen=True, slots=True)
+class CleanTrip:
+    """The clean a trip photographs the rooms of, before it starts or after."""
+
+    run_id: str
+    moment: Literal["before", "after"]
+
+
+@dataclass(frozen=True, slots=True)
 class _Shot:
     """Where one photo is taken, and how the robot is sent and known to be there."""
 
@@ -145,6 +153,7 @@ class PhotoTours:
             "current": tour.current,
             "next": tour.upcoming,
             "route": tour.route,
+            "clean": tour.clean and tour.clean.moment,
             "stops": tour.stop_states(),
         }
 
@@ -189,6 +198,7 @@ class PhotoTours:
         ai_task_entity_id: str | None = None,
         route: str | None = None,
         route_id: str | None = None,
+        clean: CleanTrip | None = None,
         context: Context | None = None,
     ) -> PhotoCheck:
         """Visit each stop in turn, photograph it, then dock.
@@ -200,7 +210,8 @@ class PhotoTours:
         dock after the last photo and after a failure when ownership is still
         confirmed. A check that ends early raises ``PhotoCheckFailed`` with the
         photos it took. ``route`` and ``route_id`` say which saved route the
-        stops came from.
+        stops came from. A trip before a ``clean`` leaves the robot parked,
+        since the clean starts next.
         """
         if self._closed:
             raise _error("photo_tour_stopped")
@@ -224,6 +235,7 @@ class PhotoTours:
                 deadline=monotonic() + MAX_TOUR_SECONDS,
                 route=route,
                 route_id=route_id,
+                clean=clean,
             )
             self._active_tour = tour
             try:
@@ -303,6 +315,7 @@ class _Tour:
     deadline: float
     route: str | None = None
     route_id: str | None = None
+    clean: CleanTrip | None = None
     album: str = field(default_factory=lambda: uuid4().hex)
     # The area the robot reported when the check set off.
     origin: str | None = None
@@ -400,7 +413,12 @@ class _Tour:
             self._label(shot), shot.index, len(taken), self.route, self.route_id
         )
         taken.append(photo.photo_id)
-        await self.entry.runtime_data.photos.async_file_check(photo.photo_id, check)
+        clean = None
+        if self.clean is not None:
+            clean = CleanPhoto(self.clean.run_id, self.clean.moment, shot.room)
+        await self.entry.runtime_data.photos.async_file_check(
+            photo.photo_id, check, clean
+        )
 
     def _announce(self, shot: _Shot, photo: PhotoRecord) -> dict[str, Any]:
         """Keep a saved photo for the caller and fire its event."""
@@ -455,6 +473,8 @@ class _Tour:
         """
         self.phase = "finishing"
         self.current = self.upcoming = None
+        if self.clean is not None and self.clean.moment == "before":
+            return
         self.runner.begin_finishing()
         if not self.arrivals or self.runner.stop_requested:
             return

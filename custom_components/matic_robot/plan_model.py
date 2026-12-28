@@ -41,6 +41,7 @@ class PlanSettings(TypedDict):
     finish_current_room: bool
     finish_current_room_threshold: int
     occupancy_aware: bool
+    before_after_photos: bool
     start_timeout: int
     completion_timeout: int
 
@@ -54,6 +55,7 @@ PLAN_SETTING_DEFAULTS: Final[PlanSettings] = {
     "finish_current_room": False,
     "finish_current_room_threshold": 50,
     "occupancy_aware": False,
+    "before_after_photos": False,
     "start_timeout": 120,
     "completion_timeout": 21600,
 }

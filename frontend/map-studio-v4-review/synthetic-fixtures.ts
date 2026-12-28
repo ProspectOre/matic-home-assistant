@@ -180,6 +180,7 @@ export const syntheticPlans = (): PlansCatalog => ({
     finishCurrentRoom: false,
     finishCurrentRoomThreshold: 50,
     occupancyAware: false,
+    beforeAfterPhotos: false,
     occupancySensors: {},
   }],
 });

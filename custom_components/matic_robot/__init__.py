@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 from . import session_listeners
 from .activity_events import ActivityEvents
 from .area_binding_repairs import async_delete_custom_area_issue
+from .before_after_photos import BeforeAfterPhotos
 from .blueprint_update import async_check_blueprints
 from .client import (
     CleaningMode,
@@ -152,6 +153,7 @@ class MaticRuntimeData:
     viewpoints: Viewpoints
     photo_routes: PhotoRoutes
     plan_schedules: PlanSchedules
+    before_after_photos: BeforeAfterPhotos
     cleaning_mode: CleaningMode = CleaningMode.BOTH
     coverage_setting: CoverageSetting = CoverageSetting.OPTIMAL
     photo_tours: PhotoTours = field(default_factory=PhotoTours)
@@ -326,6 +328,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
             viewpoints,
             photo_routes,
             plan_schedules,
+            BeforeAfterPhotos(hass, entry),
             room_catalog=await async_load_floor_catalogs(hass, entry),
             cleaning_mode=CleaningMode(
                 entry.options.get(CONF_CLEANING_MODE, CleaningMode.BOTH)
@@ -397,8 +400,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
 
 
 def _start_collectors(hass: HomeAssistant, entry: MaticConfigEntry) -> None:
-    """Collect Wi-Fi readings and what a clean covers."""
+    """Collect Wi-Fi readings, what a clean covers and photos of its rooms."""
     runtime = entry.runtime_data
+    runtime.before_after_photos.async_start()
     entry.async_create_background_task(
         hass,
         runtime.wifi_survey.async_collect(runtime.session),

@@ -666,6 +666,7 @@ const planSaveRequest = (draft: PlanDraft): Record<string, unknown> => ({
   ]),
   return_to_base: draft.returnToBase,
   occupancy_aware: draft.occupancyAware,
+  before_after_photos: draft.beforeAfterPhotos,
   // Overrides for rooms still in the plan; the action drops the rest anyway.
   occupancy_sensors: Object.fromEntries(Object.entries(draft.occupancySensors)
     .filter(([roomId]) => draft.rooms.some((room) => room.roomId === roomId))),

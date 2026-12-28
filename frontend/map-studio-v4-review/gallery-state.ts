@@ -976,7 +976,7 @@ export const saveGalleryPlan = (state: WorkspaceState): WorkspaceState => {
     id: draft.id ?? crypto.randomUUID(), name: draft.name.trim(), enabled: draft.enabled,
     rooms: draft.rooms, roomOrder: draft.rooms.map(room => room.roomId),
     runBehavior: draft.runBehavior, returnToBase: draft.returnToBase,
-    occupancyAware: draft.occupancyAware, occupancySensors: draft.occupancySensors,
+    occupancyAware: draft.occupancyAware, beforeAfterPhotos: draft.beforeAfterPhotos, occupancySensors: draft.occupancySensors,
     finishCurrentRoom: existing?.finishCurrentRoom, finishCurrentRoomThreshold: existing?.finishCurrentRoomThreshold ?? 50,
     nextRunEstimateSeconds: null,
     ...(draft.areas.length ? {} : { nextRunPreview: previewFor(draft.rooms) }),

@@ -511,6 +511,7 @@ def _saved_plan(
         "entries": entries,
         "return_to_base": bool(plan_setting(plan, "return_to_base")),
         "occupancy_aware": plan.get("occupancy_aware") is True,
+        "before_after_photos": plan.get("before_after_photos") is True,
         "occupancy_sensors": plan_occupancy_sensors(plan),
         "next_run_preview": preview,
         "next_run_estimate_seconds": _next_run_estimate(floor, preview),

@@ -1,7 +1,9 @@
 import { mdiImageOutline } from "@mdi/js";
 import { css, html, nothing } from "lit";
+import { cleanTripTitle } from "./clean-photos";
 import { icon, iconClose, iconDone } from "./icons";
 import { deletedPhotos } from "./photo-deletions";
+import type { CleanPhoto } from "./photo-gallery-data";
 
 /** A running tour as the photo controls report it (photo_tours.py `progress`). */
 export interface TourProgress {
@@ -14,6 +16,8 @@ export interface TourProgress {
   next: string | null;
   /** The saved trip it runs, if any. */
   route: string | null;
+  /** Whether its photos show the rooms before or after a clean. */
+  clean?: CleanPhoto["moment"] | null;
   stops: readonly LiveStop[];
 }
 
@@ -132,7 +136,7 @@ export function tourLive(t: Translate, options: {
     : p?.phase === "analyzing" ? t("v4_live_ai", "Analyzing photo")
     : p?.current || (running ? t("v4_photo_running", "Trip in progress") : t("v4_live_start", "Waiting for the robot…"));
   return html`<section class="live" aria-label=${t("v4_photo_tour", "Photo trip")}>
-    <div class="row label"><bdi>${p?.route ?? t("v4_photo_tour", "Photo trip")}</bdi>
+    <div class="row label"><bdi>${p?.route ?? (p?.clean ? cleanTripTitle(t, p.clean) : t("v4_photo_tour", "Photo trip"))}</bdi>
       ${p ? html`<span>${t("v4_live_count", "{saved} of {total} saved", {saved:p.saved, total:p.total})}</span>` : nothing}</div>
     <div class="row"><p class="destination grow" role="status" dir="auto">${title}</p>
       <button class="ms-btn ms-btn--secondary stop-tour" ?disabled=${stopping || options.offline} @click=${options.stop}>

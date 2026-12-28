@@ -283,6 +283,8 @@ export const showsLiveClean = (state: WorkspaceState): boolean => {
   return (kind === "busy" || kind === "paused") && !pausedRunEnded(state)
     // A trip home once the clean has ended is not a clean.
     && (state.activity !== "returning" || state.lastRun?.outcome === "running")
+    // Nor is a photo trip, even one before a clean.
+    && state.goingTo !== "photo"
     && hasKnownWork({ ...state, command: "idle" });
 };
 

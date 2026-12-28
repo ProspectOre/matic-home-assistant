@@ -1,6 +1,6 @@
 # Photo trips
 
-[Saved trips](photo-routes.md) · [Actions](actions.md#photo-trips) · [Privacy](privacy.md) · [Automation blueprints](automation.md)
+[Saved trips](photo-routes.md) · [Before and after a clean](before-after-photos.md) · [Actions](actions.md#photo-trips) · [Privacy](privacy.md) · [Automation blueprints](automation.md)
 
 `matic_robot.run_photo_tour` visits stops in order and returns up to 12 photos.
 

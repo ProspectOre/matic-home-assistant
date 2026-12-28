@@ -20,6 +20,13 @@ export interface CheckShot {
   readonly routeId: string | null;
 }
 
+/** The clean a photo was taken for, and which of its rooms it shows. */
+export interface CleanPhoto {
+  readonly runId: string;
+  readonly moment: "before" | "after";
+  readonly roomId: string;
+}
+
 export interface GalleryPhoto {
   readonly id: string;
   readonly capturedAt: string;
@@ -30,6 +37,7 @@ export interface GalleryPhoto {
   readonly url: string;
   readonly previewUrl: string;
   readonly check: CheckShot | null;
+  readonly clean: CleanPhoto | null;
 }
 
 export interface PhotoAlbum {
@@ -148,6 +156,16 @@ const shot = (value: unknown): CheckShot | null => {
   };
 };
 
+const clean = (value: unknown): CleanPhoto | null => {
+  if (value === null || value === undefined) return null;
+  const raw = record(value);
+  return {
+    runId: text(raw.run_id, 128),
+    moment: raw.moment === "before" || raw.moment === "after" ? raw.moment : fail("invalid-photo-gallery"),
+    roomId: text(raw.room_id),
+  };
+};
+
 const photo = (value: unknown, entryId: string): GalleryPhoto => {
   const raw = record(value);
   const id = text(raw.photo_id);
@@ -163,6 +181,7 @@ const photo = (value: unknown, entryId: string): GalleryPhoto => {
     url: photoPath(raw.url, route, id),
     previewUrl: photoPath(raw.preview_url, `${route}preview/`, id),
     check: shot(raw.check),
+    clean: clean(raw.clean),
   };
 };
 

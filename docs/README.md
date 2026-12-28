@@ -20,6 +20,7 @@
 | Build your own dashboard or use room statistics | [Entities](entities.md) |
 | Understand what actually finished | [Cleaning results](native-cleaning-results.md) |
 | Send the robot to a spot to take photos, with rooms you leave out | [Photo trips](photo-tours.md) |
+| Photograph each room of a plan before and after its clean | [Before and after photos](before-after-photos.md) |
 | Save a photo trip and run it from a button or automation | [Saved photo trips](photo-routes.md) |
 | Keep photo trips from filling the robot's storage | [Clear trip photos off the robot](clear-trip-photos.md) |
 | Clean at set times without an automation | [Schedules](schedules.md) |

@@ -33,7 +33,7 @@ const stopAction = (state: WorkspaceState): NowAction | null => {
   if (!hasStoppableWork(state)) return null;
   const enabled = canStopMotion(state);
   const label = state.smartStop ? undefined : finishLabel(state);
-  return { id: state.smartStop ? "stop-now" : "stop", enabled, mild: state.activity === "returning" && state.lastRun?.outcome !== "running",
+  return { id: state.smartStop ? "stop-now" : "stop", enabled, mild: (state.activity === "returning" || state.goingTo === "photo") && state.lastRun?.outcome !== "running",
     ...(label === undefined ? {} : { finishLabel: label }) };
 };
 

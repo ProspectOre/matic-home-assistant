@@ -922,12 +922,13 @@ async def async_execute_rooms(
     held_rooms: Sequence[Mapping[str, str]] = (),
     missing_rooms: Sequence[Mapping[str, str | None]] = (),
     on_started: Callable[[str], None] | None = None,
+    run_id: str | None = None,
 ) -> str:
     """Reserve queued cadence, execute every room and custom area, return the run_id.
 
     ``entries`` is the preview's run order when the plan has a custom area;
-    a recovered run reads it from its checkpoint instead. ``on_started``
-    receives the run_id once the first command is recorded as sent.
+    a recovered run reads it from its checkpoint instead. ``on_started`` gets
+    ``run_id``, new unless given, once the first command is recorded as sent.
     """
     control = manager.control
     control.require_command_admission(serial_number)
@@ -940,15 +941,14 @@ async def async_execute_rooms(
         raise managed_run.validation_error(
             "A managed cleaning plan is already running", "plan_already_running"
         )
-    run_id = recovery.run_id if recovery else uuid4().hex
-    saved = recovery.checkpoint if recovery else None
+    run_id = recovery.run_id if recovery else run_id or uuid4().hex
     manager.cadence.reserve_prepared_run(
         serial_number,
         str(call.data["plan_id"]),
         run_id,
         (room.room_id for room in rooms),
         cadence_by_room,
-        checkpoint=saved,
+        checkpoint=recovery.checkpoint if recovery else None,
         stop_policy=stop_policy,
     )
     try:

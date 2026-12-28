@@ -1206,6 +1206,15 @@
     "v4_coverage_vacuum": "Vacuumed",
     "v4_coverage_mop": "Mopped",
     "v4_coverage_both": "Both",
+    "v4_plan_before_after": "Before and after photos",
+    "v4_plan_before_after_hint": "The robot photographs each room before the clean, and again once it's back on its dock. Photo trips must be on in Photo privacy.",
+    "v4_photo_before": "Before",
+    "v4_photo_after": "After",
+    "v4_photos_before_clean": "Before a clean",
+    "v4_photos_after_clean": "After a clean",
+    "v4_photo_none_before": "No photo from before",
+    "v4_photo_none_after": "No photo from after",
+    "v4_run_before_after": "Before and after",
     "v4_run_photos_during": "Photos from the same time",
     "v4_run_map_picture": "The robot's map of this clean",
     "v4_runs_stale": "Showing saved cleans. Couldn't refresh history.",
@@ -2814,6 +2823,9 @@
     "photo_tour_stopped": {
       "message": "The photo trip stopped because the robot was given another command or the integration was reloaded or disabled."
     },
+    "photos_before_clean_ended": {
+      "message": "The photo trip before this clean ended because the robot was given another command, so the clean did not start."
+    },
     "photo_tour_robot_busy": {
       "message": "The robot is busy with a clean or on its way to the dock. Take photos once it has docked."
     },
@@ -3509,6 +3521,10 @@
         "occupancy_sensors": {
           "name": "Occupancy sensors",
           "description": "Room ID to binary sensor. A room listed here uses this sensor instead of the occupancy and presence sensors in its Home Assistant area."
+        },
+        "before_after_photos": {
+          "name": "Before and after photos",
+          "description": "Photograph each room before the clean starts and again once the robot is back on its dock. Photo trips must be on in Photo privacy."
         },
         "start_timeout": {
           "name": "Start timeout",

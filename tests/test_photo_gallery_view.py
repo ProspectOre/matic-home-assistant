@@ -13,8 +13,9 @@ from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.matic_robot import photo_gallery_view
 from custom_components.matic_robot.photo_gallery_view import MaticPhotoGalleryView
-from custom_components.matic_robot.photo_library import (
+from custom_components.matic_robot.photo_records import (
     CheckShot,
+    CleanPhoto,
     PhotoPlace,
     PhotoRecord,
     PhotoSource,
@@ -51,6 +52,7 @@ def _record(number: int, album: str, place: PhotoPlace) -> PhotoRecord:
         place,
         starred=number == 1,
         check=CheckShot("Stove", 0, 1, "Morning check", "r-1") if number == 2 else None,
+        clean=CleanPhoto("run-1", "before", "kitchen") if number == 2 else None,
     )
 
 
@@ -68,6 +70,7 @@ def _photo(number: int, album_place: dict, *, starred: bool = False) -> dict:
         "source": "home_assistant",
         "starred": starred,
         "check": None,
+        "clean": None,
         **album_place,
         "url": f"/api/matic_robot/photo/e/photo-{number}",
         "preview_url": f"/api/matic_robot/photo/e/preview/photo-{number}",
@@ -145,6 +148,11 @@ GALLERY = {
                             "turn": 1,
                             "route": "Morning check",
                             "route_id": "r-1",
+                        },
+                        "clean": {
+                            "run_id": "run-1",
+                            "moment": "before",
+                            "room_id": "kitchen",
                         },
                     },
                 )
