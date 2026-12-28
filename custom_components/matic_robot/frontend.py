@@ -20,7 +20,6 @@ from .cleaning_options_view import MaticCleaningOptionsView
 from .const import DOMAIN, MATIC_MAP_URL_PATH
 from .daily_limit_view import MaticDailyLimitView
 from .floor_layers import MaticFloorLayersView
-from .hazard_view import MaticFloorHazardView
 from .household_map import MaticHouseholdMapView
 from .motion_status_view import MaticMotionStatusView
 from .names_view import MaticNamesView
@@ -206,7 +205,6 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass.http.register_view(MaticPhotoStarView)
     hass.http.register_view(MaticPhotoDeleteView)
     hass.http.register_view(MaticNamesView)
-    hass.http.register_view(MaticFloorHazardView)
     hass.http.register_view(run_thumbnail_view)
     frontend.add_extra_js_url(hass, MATIC_ICONS_PATH)
     frontend.add_extra_js_url(hass, MATIC_MAP_CARD_PATH)

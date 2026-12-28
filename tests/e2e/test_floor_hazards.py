@@ -107,10 +107,15 @@ async def test_a_cord_is_announced_after_the_clean_and_goes_once_picked_up(
     assert item["x"] == pytest.approx(22 * 0.015, abs=0.03)
     assert item["y"] == pytest.approx(12 * 0.015, abs=0.03)
 
-    url = f"/api/matic_robot/floor_hazards/{plan.entry.entry_id}/{item['id']}"
-    assert (await http.delete(url)).status == 204
-    await state_becomes(hass, SENSOR, "0")
-    assert (await http.delete(url)).status == 404
+    # The next clean finds the floor clear, and nobody has to say so.
+    plan.robot.start_cleaning("Kitchen")
+    await state_becomes(hass, VACUUM, "cleaning")
+    mark(None)
+    plan.robot.finish_session()
+    plan.robot.arrive_at_dock()
+    async with asyncio.timeout(20):
+        while hass.states.get(SENSOR).state != "0":
+            await plan.poll()
     assert (await (await http.get(areas)).json())["hazards"] == []
 
 

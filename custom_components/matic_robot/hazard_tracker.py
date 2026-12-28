@@ -50,14 +50,13 @@ type _Page = tuple[int, int]
 
 @dataclass(frozen=True, slots=True)
 class FloorHazard:
-    """One item on a map. Dismissed ones stay hidden until the map drops them."""
+    """One item on a map."""
 
     hazard_id: str
     kind: HazardKind
     center: tuple[int, int]
     box: tuple[int, int, int, int]
     found_at: str
-    dismissed: bool = False
 
     @property
     def point(self) -> tuple[float, float]:
@@ -111,7 +110,7 @@ class HazardTracker:
         known = self._maps.get(map_key) if map_key is not None else None
         if known is None:
             return None
-        return tuple(item for item in known.hazards if not item.dismissed)
+        return known.hazards
 
     @serialized_write
     async def async_observe(
@@ -142,24 +141,6 @@ class HazardTracker:
             await self._async_save(self._maps)
         except HomeAssistantError:
             _LOGGER.error("Could not save the items on the floor")
-
-    @serialized_write
-    async def async_dismiss(self, map_key: str, hazard_id: str) -> bool:
-        """Hide an item someone picked up; return whether the map has it."""
-        known = self._maps.get(map_key)
-        if known is None or all(
-            item.hazard_id != hazard_id or item.dismissed for item in known.hazards
-        ):
-            return False
-        hazards = tuple(
-            replace(item, dismissed=True) if item.hazard_id == hazard_id else item
-            for item in known.hazards
-        )
-        maps = {**self._maps, map_key: replace(known, hazards=hazards)}
-        await self._async_save(maps)
-        self._maps = maps
-        self._notify()
-        return True
 
     async def _async_save(self, maps: dict[str, _MapHazards]) -> None:
         await self._store.async_save(
@@ -221,17 +202,11 @@ def _compare(
     for cluster in clusters:
         same = [item for item in known if _same(item, cluster)]
         matched.update(item.hazard_id for item in same)
-        # One still to pick up comes first when two grew together.
-        left = sorted(
-            (item for item in same if item.hazard_id not in kept),
-            key=lambda item: item.dismissed,
-        )
-        if left:
-            kept.add(left[0].hazard_id)
+        item = next((item for item in same if item.hazard_id not in kept), None)
+        if item is not None:
+            kept.add(item.hazard_id)
             after.append(
-                replace(
-                    left[0], kind=cluster.kind, center=cluster.center, box=cluster.box
-                )
+                replace(item, kind=cluster.kind, center=cluster.center, box=cluster.box)
             )
             continue
         if cluster.cells < _NEW_CELLS[cluster.kind]:
@@ -239,7 +214,7 @@ def _compare(
         item = FloorHazard(uuid4().hex, cluster.kind, cluster.center, cluster.box, now)
         if same:
             # Part of an item that came apart, not another one.
-            item = replace(item, found_at=same[0].found_at, dismissed=same[0].dismissed)
+            item = replace(item, found_at=same[0].found_at)
         elif cell_page(cluster.center) in seen_pages:
             new.append(item)
         after.append(item)
@@ -288,5 +263,4 @@ def _decode_hazard(data: dict[str, Any]) -> FloorHazard:
         (x, y),
         (left, top, right, bottom),
         str(data["found_at"]),
-        data["dismissed"] is True,
     )

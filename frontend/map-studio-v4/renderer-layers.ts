@@ -14,6 +14,7 @@ import { areaPlates, areaTap, drawAreas } from "./area-map";
 
 export { OverlayGeometry } from "./overlay-geometry";
 export { mapLegends, readsWifi, showReading } from "./map-layers";
+export { hazardTip } from "./hazard-tip";
 export { inspectAt, inspectMarker, inspectPanel, inspectRoom, stillInspectable } from "./map-inspect";
 export { replayPose } from "./trail-path";
 

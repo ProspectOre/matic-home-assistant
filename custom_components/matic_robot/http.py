@@ -41,7 +41,6 @@ QUEUE_API_URL = "/api/matic_robot/queue/{entry_id}"
 HOUSEHOLD_MAP_API_URL = "/api/matic_robot/household_map/{entry_id}"
 WIFI_HEATMAP_API_URL = "/api/matic_robot/wifi_heatmap/{entry_id}"
 FLOOR_LAYERS_API_URL = "/api/matic_robot/floor_layers/{entry_id}"
-FLOOR_HAZARD_API_URL = "/api/matic_robot/floor_hazards/{entry_id}/{hazard_id}"
 PHOTO_GALLERY_API_URL = "/api/matic_robot/photo_gallery/{entry_id}"
 VIEWPOINTS_API_URL = "/api/matic_robot/photo_gallery/{entry_id}/viewpoints"
 VIEWPOINT_API_URL = (

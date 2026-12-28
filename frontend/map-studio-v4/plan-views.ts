@@ -287,7 +287,7 @@ export class MaticPlanViewsV4 extends LitElement {
     }, this.#t, this.state.locale);
     return lines.length ? html`<section class="tidy" aria-labelledby="tidy-heading">
       <h3 id="tidy-heading">${icon(iconNoticeWarning)}${this.#t("v4_hazards_first", "Pick up first")}</h3>
-      <ul role="list" aria-labelledby="tidy-heading">${lines.map((line) => html`<li dir="auto">${line}</li>`)}</ul>
+      <ul role="list" aria-labelledby="tidy-heading">${lines.map(({ emoji, text }) => html`<li dir="auto"><span aria-hidden="true">${emoji}</span> ${text}</li>`)}</ul>
     </section>` : nothing;
   }
 

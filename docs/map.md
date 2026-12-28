@@ -74,7 +74,7 @@ The card's actions match what the robot is doing:
 - **Room**: its size, whether the robot is in it, carpet or vent under your tap
   while **Carpet** is on. Choose **Clean**, or, at the ringed point, **Go to this
   spot** or [**Clean a stain**](robot-command-actions.md#clean-a-stain). Links offer **Go to room**.
-- **Zone**: its kind, what the robot does there, size and rooms. **[Floor hazard](floor-hazards.md)**: its room, when first seen and **Picked up**.
+- **Zone**: its kind, what the robot does there, size and rooms. **[Floor hazard](floor-hazards.md)**: its room and when first seen, also shown when you point at it.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step
   along the path, which a ring marks. The trail's colour runs through the whole

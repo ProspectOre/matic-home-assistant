@@ -5,8 +5,8 @@ import { selectMapViewToTap } from "./map_studio_v4_gallery.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
-// Cords, cloth and pet waste the robot marked are pins on the live map. A tap
-// says what and where, Picked up hides one, and a plan lists those in its way.
+// Cords, cloth and pet waste the robot marked are emojis on the live map. A
+// mouse over one or a tap says what and where, and a plan lists those in its way.
 
 const ROOMS = [
   { id: "room-a", name: "Kitchen", center: [30, 40], boundary: [[0, 0], [60, 0], [60, 80], [0, 80]] },
@@ -41,22 +41,11 @@ const AREAS = {
   ],
 };
 
-const mount = async (page, statuses = [204], options = {}) => {
+const mount = async (page, options = {}) => {
   const { panelTag } = await installPanelFixture(page, { moduleSource: "packaged", sceneRooms: ROOMS, initialPlanCatalog: PLANS,
     initialAreasCatalog: AREAS, posePosition: [1.1, 0.25],
     initialRobotStates: { "vacuum.synthetic": { state: "docked", attributes: { matic_entry_id: "synthetic-entry" } } }, ...options });
-  await page.evaluate((replies) => {
-    const panel = window.__panelFixture.createPanel();
-    const { fetchWithAuth } = panel.hass;
-    window.__pickedUp = [];
-    panel.hass.fetchWithAuth = async (path, init = {}) => {
-      if (!path.startsWith("/api/matic_robot/floor_hazards/")) return fetchWithAuth(path, init);
-      window.__pickedUp.push(`${init.method} ${path}`);
-      await window.__pickUpGate;
-      return new Response(null, { status: replies.shift() });
-    };
-    document.body.append(panel);
-  }, [...statuses]);
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.value?.hazards.length)).toBe(6);
   return panel;
@@ -82,56 +71,61 @@ const tap = async (page, panel, at) => {
   await page.mouse.click(x, y);
 };
 const card = (panel) => panel.locator(".inspect");
-const pickedUp = (panel) => card(panel).getByRole("button", { name: "Picked up", exact: true });
+const tip = (panel) => panel.locator(".hazard-tip");
+const setCamera = (panel, change) => panel.locator("matic-map-canvas-v4").evaluate((element, camera) =>
+  element.rendererController.setCamera({ ...element.rendererController.camera, ...camera }), change);
 
-test("a tap on a pin names the item, its room and when it was seen, and Picked up hides it", async ({ page }) => {
+test("a tap on an item names it, its room and when it was seen, with nothing to press", async ({ page }) => {
   const panel = await openMap(page);
   await tap(page, panel, CORD);
-  await expect(card(panel).getByRole("heading", { name: "Cord" })).toBeVisible();
+  await expect(card(panel).getByRole("heading", { name: "Cord", exact: true })).toBeVisible();
+  await expect(card(panel)).toContainText("🔌");
   await expect(card(panel)).toContainText("Kitchen");
   await expect(card(panel)).toContainText("First seen");
+  await expect(card(panel).getByRole("button")).toHaveCount(1);
+  await expect(card(panel).getByRole("button", { name: "Close details" })).toBeVisible();
+  // The card says it all, so the pointer still on the item adds no tip.
+  const { x, y } = await spot(panel, CORD);
+  await page.mouse.move(x + 2, y);
+  await expect(tip(panel)).toBeHidden();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-
-  await page.evaluate(() => { window.__pickUpGate = new Promise((resolve) => { window.__saved = resolve; }); });
-  await pickedUp(panel).click();
-  await expect(pickedUp(panel)).toBeDisabled();
-  await page.evaluate(() => window.__saved());
-  await expect(card(panel)).toHaveCount(0);
-  expect(await page.evaluate(() => window.__pickedUp)).toEqual(["DELETE /api/matic_robot/floor_hazards/synthetic-entry/cord-1"]);
-  expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().notice)).toBeNull();
 });
 
-test("a failed Picked up keeps the item and says so; one already gone just closes", async ({ page }) => {
-  const panel = await openMap(page, [503, 404]);
-  await tap(page, panel, AREAS.hazards[3]);
-  await expect(card(panel).getByRole("heading", { name: "Pet waste" })).toBeVisible();
-  await pickedUp(panel).click();
-  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().notice?.key)).toBe("v4_hazard_failed");
-  await expect(pickedUp(panel)).toBeEnabled();
-  await pickedUp(panel).click();
-  await expect(card(panel)).toHaveCount(0);
-});
-
-test("an item outside every room has no room, and its card can close while it is being hidden", async ({ page }) => {
+test("a mouse over an item shows its details beside it, and leaving hides them", async ({ page }) => {
   const outside = hazard("cord-5", "cord", 0.4, 0.4, null);
-  const panel = await openMap(page, [204], { initialAreasCatalog: { ...AREAS, hazards: [outside, ...AREAS.hazards.slice(1)] } });
-  await tap(page, panel, outside);
-  await expect(card(panel).getByRole("heading", { name: "Cord" })).toBeVisible();
-  await expect(card(panel)).not.toContainText("Room");
-  await page.evaluate(() => { window.__pickUpGate = new Promise((resolve) => { window.__saved = resolve; }); });
-  await pickedUp(panel).click();
-  await tap(page, panel, AREAS.hazards[2]);
-  await expect(card(panel).getByRole("heading", { name: "Cloth" })).toBeVisible();
-  await page.evaluate(() => window.__saved());
-  await expect(card(panel).getByRole("heading", { name: "Cloth" })).toBeVisible();
+  const panel = await openMap(page, { initialAreasCatalog: { ...AREAS, hazards: [outside, ...AREAS.hazards.slice(1)] } });
+  const waste = await spot(panel, AREAS.hazards[3]);
+  await page.mouse.move(waste.x, waste.y);
+  await expect(tip(panel)).toBeVisible();
+  await expect(tip(panel)).toContainText("💩 Pet waste");
+  await expect(tip(panel)).toContainText("Office");
+  await expect(tip(panel)).toContainText("First seen");
+  await expect(card(panel)).toHaveCount(0);
+  const box = await tip(panel).boundingBox();
+  expect(Math.min(Math.abs(box.y + box.height - waste.y), Math.abs(box.y - waste.y))).toBeLessThan(30);
+
+  // The next item, which is in no room.
+  const cord = await spot(panel, outside);
+  await page.mouse.move(cord.x, cord.y);
+  await expect(tip(panel)).toContainText("🔌 Cord");
+  await expect(tip(panel)).not.toContainText("Office");
+  await page.keyboard.press("Escape");
+  await page.mouse.move(cord.x + 70, cord.y + 70);
+  await expect(tip(panel)).toBeHidden();
+
+  // A map that moves under a still mouse takes the tip with it, then away.
+  await page.mouse.move(cord.x, cord.y);
+  await expect(tip(panel)).toBeVisible();
+  await setCamera(panel, { targetX: 1 });
+  await expect(tip(panel)).toBeHidden();
 });
 
-test("the map key names each kind, and hiding zones hides the pins", async ({ page }) => {
+test("the map key names each kind, and hiding zones hides the items", async ({ page }) => {
   const panel = await openMap(page);
   const key = panel.locator(".map-key");
   if (!await key.evaluate((element) => element.open)) await key.locator("summary").click();
   for (const name of ["Pet waste", "Cord", "Cloth"]) await expect(key.getByText(name, { exact: true })).toBeVisible();
-  const amber = async () => {
+  const disc = async () => {
     const { x, y } = await spot(panel, CORD);
     return page.evaluate(async ({ image, x: left, y: top }) => {
       const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${image}`)).blob());
@@ -139,14 +133,14 @@ test("the map key names each kind, and hiding zones hides the pins", async ({ pa
       const context = canvas.getContext("2d");
       context.drawImage(bitmap, 0, 0);
       const scale = bitmap.width / innerWidth;
-      const [red, green, blue] = context.getImageData(Math.round((left - 9) * scale), Math.round(top * scale), 1, 1).data;
-      return red > 230 && green > 170 && green < 215 && blue < 90;
+      const [red, green, blue] = context.getImageData(Math.round((left - 11.5) * scale), Math.round(top * scale), 1, 1).data;
+      return red > 245 && green > 245 && blue > 245;
     }, { image: (await page.screenshot()).toString("base64"), x, y });
   };
-  await expect.poll(amber).toBe(true);
+  await expect.poll(disc).toBe(true);
   await panel.getByRole("button", { name: "Map options", exact: true }).click();
   await panel.getByRole("switch", { name: "Zones and floor hazards" }).or(panel.getByRole("button", { name: "Zones and floor hazards" })).click();
-  await expect.poll(amber).toBe(false);
+  await expect.poll(disc).toBe(false);
   await expect(key.getByText("Cord", { exact: true })).toHaveCount(0);
 });
 
@@ -155,7 +149,7 @@ test("a plan lists what to pick up where its next run cleans @mobile", async ({ 
   await spaceTab(panel, "Plans").click();
   const lines = panel.getByRole("list", { name: "Pick up first" }).getByRole("listitem");
   await panel.getByRole("button", { name: /^Whole floor/ }).first().click();
-  await expect(lines).toHaveText(["Pet waste in Office", "2 cords in Kitchen", "1 cord in Rug", "1 piece of cloth in Office"]);
+  await expect(lines).toHaveText(["💩 Pet waste in Office", "🔌 2 cords in Kitchen", "🔌 1 cord in Rug", "👕 1 piece of cloth in Office"]);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   // A room's own settings page has no list; the next run has the same one.
   await panel.getByRole("button", { name: "Settings for Kitchen" }).click();
@@ -165,7 +159,7 @@ test("a plan lists what to pick up where its next run cleans @mobile", async ({ 
   await expect(lines).toHaveCount(4);
   await spaceTab(panel, "Plans").click();
   await panel.getByRole("button", { name: /^Office only/ }).first().click();
-  await expect(lines).toHaveText(["Pet waste in Office", "1 piece of cloth in Office"]);
+  await expect(lines).toHaveText(["💩 Pet waste in Office", "👕 1 piece of cloth in Office"]);
 });
 
 test("a plan with a clear floor has no list", async ({ page }) => {

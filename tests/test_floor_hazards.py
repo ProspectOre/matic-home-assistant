@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from http import HTTPStatus
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -11,9 +10,8 @@ import numpy as np
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.http import KEY_HASS
 from pytest_homeassistant.common import MockConfigEntry, async_capture_events
 
 from custom_components.matic_robot.area_views import _project_areas
@@ -32,7 +30,8 @@ from custom_components.matic_robot.floor_hazards import (
 from custom_components.matic_robot.floor_types import SemanticKind
 from custom_components.matic_robot.hazard_sensor import MaticFloorHazardsSensor
 from custom_components.matic_robot.hazard_tracker import HazardTracker
-from custom_components.matic_robot.hazard_view import MaticFloorHazardView
+from custom_components.matic_robot.workspace_socket import WorkspaceSocket
+from tests import runtime_fakes
 
 MISSION = mission_token(7)
 KITCHEN = Room("kitchen", "Kitchen", "kitchen", b"", ((0, 0), (2, 0), (2, 2), (0, 2)))
@@ -254,33 +253,21 @@ async def test_an_item_keeps_its_id_as_its_outline_changes(
     assert events == []
 
 
-async def test_a_picked_up_item_stays_hidden_until_the_map_drops_it(
+async def test_an_item_goes_once_the_robot_sees_a_clear_floor(
     hass: HomeAssistant, entry: MockConfigEntry, tracker: HazardTracker
 ) -> None:
     events = async_capture_events(hass, EVENT_HAZARD_DETECTED)
     await _observe(tracker, _item(), _item(x=50))
-    hazard_id = tracker.on_map("map")[0].hazard_id
-    changed = MagicMock()
-    tracker.async_add_listener(changed)
-    assert not await tracker.async_dismiss("other map", hazard_id)
-    assert not await tracker.async_dismiss("map", "unknown")
-    changed.assert_not_called()
-    assert await tracker.async_dismiss("map", hazard_id)
-    changed.assert_called_once_with()
-    assert not await tracker.async_dismiss("map", hazard_id)
-
-    # Still marked after the next clean, and after a restart: still hidden.
-    await _observe(tracker, _item(x=11), _item(x=50))
     restarted = HazardTracker(hass, entry.entry_id, SERIAL)
     await restarted.async_load()
     assert restarted.on_map("map") == tracker.on_map("map")
-    assert [item.center[0] for item in restarted.on_map("map")] == [50]
 
-    # The robot saw a clear floor, so a cord there is a new one.
-    await _observe(restarted)
-    await _observe(restarted, _item())
+    await _observe(restarted, _item(x=50))
+    assert [item.center[0] for item in restarted.on_map("map")] == [50]
+    # A cord there after that is a new one.
+    await _observe(restarted, _item(), _item(x=50))
     await hass.async_block_till_done()
-    assert len(restarted.on_map("map")) == 1
+    assert len(restarted.on_map("map")) == 2
     assert [event.data["count"] for event in events] == [1]
     assert events[0].data["device_id"] is None
 
@@ -289,7 +276,7 @@ async def test_a_picked_up_item_stays_hidden_until_the_map_drops_it(
     assert tracker.on_map("map") is None
 
 
-async def test_a_failed_save_still_alerts_but_never_claims_a_dismissal(
+async def test_a_failed_save_still_alerts(
     hass: HomeAssistant, tracker: HazardTracker, caplog: pytest.LogCaptureFixture
 ) -> None:
     events = async_capture_events(hass, EVENT_HAZARD_DETECTED)
@@ -298,13 +285,10 @@ async def test_a_failed_save_still_alerts_but_never_claims_a_dismissal(
         tracker._store, "async_save", side_effect=HomeAssistantError("disk full")
     ):
         await _observe(tracker, _item())
-        (item,) = tracker.on_map("map")
-        with pytest.raises(HomeAssistantError):
-            await tracker.async_dismiss("map", item.hazard_id)
     await hass.async_block_till_done()
     assert len(events) == 1
     assert "Could not save the items on the floor" in caplog.text
-    assert tracker.on_map("map") == (item,)
+    assert len(tracker.on_map("map")) == 1
 
 
 async def test_the_oldest_map_is_forgotten_past_the_limit(
@@ -381,40 +365,26 @@ async def test_matic_map_gets_each_item_with_its_point(tracker: HazardTracker) -
     ]
 
 
-async def _dismiss(
-    *, dismissed: Any = True, loaded: bool = True, map_key: str | None = "map"
-) -> int:
-    runtime = _runtime(
-        SimpleNamespace(async_dismiss=AsyncMock(side_effect=[dismissed]))
-    )
+def test_a_change_to_the_items_redraws_the_map() -> None:
+    runtime = runtime_fakes.runtime()
     entry = SimpleNamespace(
-        domain=DOMAIN, state=ConfigEntryState.LOADED, runtime_data=runtime
+        entry_id="entry-a",
+        state=ConfigEntryState.LOADED,
+        runtime_data=runtime,
+        async_on_state_change=lambda _callback: lambda: None,
+        async_on_unload=lambda _callback: None,
     )
-    entries = SimpleNamespace(async_get_entry=lambda _id: entry if loaded else None)
-    request: Any = {"hass_user": SimpleNamespace(is_admin=True)}
-    request = type("Request", (dict,), {})(request)
-    request.app = {KEY_HASS: SimpleNamespace(config_entries=entries)}
-    with patch(
-        "custom_components.matic_robot.hazard_view.map_session_key",
-        return_value=map_key,
-    ):
-        response = await MaticFloorHazardView().delete(request, "entry", "item")
-    assert response.headers["Cache-Control"].startswith("private, no-store")
-    return response.status
-
-
-async def test_picked_up_answers_what_became_of_it() -> None:
-    assert await _dismiss() == HTTPStatus.NO_CONTENT
-    assert await _dismiss(dismissed=False) == HTTPStatus.NOT_FOUND
-    assert await _dismiss(loaded=False) == HTTPStatus.NOT_FOUND
-    assert await _dismiss(map_key=None) == HTTPStatus.NOT_FOUND
-    failed = await _dismiss(dismissed=HomeAssistantError("disk full"))
-    assert failed == HTTPStatus.SERVICE_UNAVAILABLE
-
-
-async def test_only_an_administrator_can_hide_an_item() -> None:
-    request: Any = type("Request", (dict,), {})(
-        hass_user=SimpleNamespace(is_admin=False)
+    hass: Any = SimpleNamespace(
+        config_entries=SimpleNamespace(async_entries=lambda _domain: [entry]),
+        data={},
+        bus=MagicMock(),
     )
-    with pytest.raises(Unauthorized):
-        await MaticFloorHazardView().delete(request, "entry", "item")
+    manager = WorkspaceSocket(hass)
+    connection = MagicMock(subscriptions={}, user=SimpleNamespace(is_admin=True))
+    manager.track_entry(entry)
+    manager.subscribe(connection, "entry-a", 1)
+
+    runtime.hazards.publish()
+
+    event = connection.send_event.call_args.args[1]["invalidation"]
+    assert event["resources"] == ["areas"]

@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { FloorHazard, MapZoneOverlay, SceneModel } from "./backend-contracts";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
-import { hazardLabel, pickUp, visibleHazards } from "./floor-hazards";
+import { hazardEmoji, hazardLabel, visibleHazards } from "./floor-hazards";
 import { icon, iconClose } from "./icons";
 import { formatList } from "./localize";
 import { formatDuration, formatRelativeDate } from "./time-formats";
@@ -31,7 +31,7 @@ export type Inspected =
   /** `spot` is the map key a tapped point belongs to; a room opened by a link has none. */
   | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint; readonly spot?: string; readonly stain?: StainDraft }
   | { readonly kind: "zone"; readonly zone: MapZoneOverlay; readonly at: MapPoint; readonly removal?: { readonly busy?: boolean; readonly problem?: string } }
-  | { readonly kind: "hazard"; readonly hazard: FloorHazard; readonly busy?: boolean }
+  | { readonly kind: "hazard"; readonly hazard: FloorHazard }
   | { readonly kind: "trail"; readonly point: TrailPoint };
 
 /** Taps inspect the live map on home and in Cleaning history; the other workflows use them to pick. */
@@ -40,7 +40,7 @@ const canInspect = (state: WorkspaceState): boolean =>
   && state.map.available && !state.comparisonActive && (state.workflow === "none" || state.workflow === "runs");
 
 // How far from a tap, in CSS pixels, the robot or a trail point still counts as hit.
-const REACH_PIXELS = 22;
+export const REACH_PIXELS = 22;
 
 const insideZone = (zone: MapZoneOverlay, { x, y }: MapPoint): boolean =>
   pointInPolygon(x, y, zone.outline) && !zone.holes.some((hole) => pointInPolygon(x, y, hole));
@@ -227,6 +227,7 @@ interface InspectContext {
 }
 
 interface Details {
+  readonly emoji?: string;
   readonly title: string;
   readonly rows: readonly (readonly [string, string])[];
   readonly note?: string;
@@ -378,28 +379,14 @@ const zoneDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   };
 };
 
-const hazardDetails = (context: InspectContext, inspected: Extract<Inspected, { kind: "hazard" }>): Details => {
-  const { state, t, dates, backend, inspect, current, close, intent } = context;
-  const { hazard, busy = false } = inspected;
-  const entryId = state.selection.entryId;
-  const done = async (): Promise<void> => {
-    const waiting: Inspected = { kind: "hazard", hazard, busy: true };
-    inspect(waiting);
-    const saved = await pickUp(backend!, entryId!, hazard.id);
-    if (!saved) intent({ type: "set-notice", notice: { tone: "error", key: "v4_hazard_failed", fallback: "Home Assistant couldn't save that, so the item is still on the map. Try again." } });
-    if (current() !== waiting) return;
-    if (saved) close();
-    else inspect({ kind: "hazard", hazard });
-  };
-  return {
-    title: hazardLabel(hazard.kind, t),
-    rows: [...hazard.room ? [[t("v4_hazard_room", "Room"), hazard.room] as const] : [],
-      [t("v4_hazard_found", "First seen"), formatRelativeDate(hazard.foundAt, dates)]],
-    note: t("v4_hazard_note", "The robot marked this on its map. It goes from here when you press Picked up, or once the robot sees a clear floor."),
-    actions: backend && entryId && state.host.connected
-      ? [button(t("v4_hazard_picked_up", "Picked up"), () => void done(), busy, undefined, "ms-btn--primary")] : [],
-  };
-};
+const hazardDetails = ({ t, dates }: InspectContext, { hazard }: Extract<Inspected, { kind: "hazard" }>): Details => ({
+  emoji: hazardEmoji(hazard.kind),
+  title: hazardLabel(hazard.kind, t),
+  rows: [...hazard.room ? [[t("v4_hazard_room", "Room"), hazard.room] as const] : [],
+    [t("v4_hazard_found", "First seen"), formatRelativeDate(hazard.foundAt, dates)]],
+  note: t("v4_hazard_note", "The robot marked this on its map. It goes away by itself once the robot sees a clear floor here."),
+  actions: [],
+});
 
 const trailDetails = (context: InspectContext, inspected: Extract<Inspected, { kind: "trail" }>): Details | null => {
   const { state, t, dates, inspect } = context;
@@ -480,7 +467,7 @@ export const inspectPanel = (context: InspectContext) => {
     <section ${keepInView(inspected, inspected.kind === "robot" ? null : inspected.kind === "zone" ? inspected.at : inspected.kind === "hazard" ? inspected.hazard : inspectMarker(context.state, inspected), !!details.edit)}
       class="inspect ms-surface ms-surface--floating" data-inspect=${inspected.kind} aria-labelledby="inspect-title">
       <header>
-        <h2 id="inspect-title" aria-live="polite">${details.title}</h2>
+        <h2 id="inspect-title" aria-live="polite">${details.emoji ? html`<span aria-hidden="true">${details.emoji}</span> ` : nothing}${details.title}</h2>
         ${fact ? html`<span class="ms-meta" aria-live="polite"><span class="ms-sr-only">${fact[0]} </span>${fact[1]}</span>` : nothing}
         <button class="ms-btn ms-btn--icon" type="button" aria-label=${t("v4_inspect_close", "Close details")}
           title=${t("v4_inspect_close", "Close details")} @click=${close}>${icon(iconClose)}</button>
