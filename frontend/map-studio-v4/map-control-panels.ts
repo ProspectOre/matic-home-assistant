@@ -8,7 +8,8 @@ import {
 } from "@mdi/js";
 import { MAP_ZOOM_MAX, MAP_ZOOM_MIN } from "./contracts";
 import type { LayerChoice, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
-import { icon, iconHelp } from "./icons";
+import { icon } from "./icons";
+import { iconHelp } from "./workflow-icons";
 import { cameraSteps } from "./camera-tools";
 import { DEFAULT_LAYERS, shownLayers } from "./layer-choices";
 import type { MaticMapCanvasV4 } from "./map-canvas";

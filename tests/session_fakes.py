@@ -167,6 +167,7 @@ def fake_session(
             async_add_listener=MagicMock(return_value=MagicMock()),
         ),
         heartbeat=SimpleNamespace(
+            ground=Store(None),
             interval=None,
             floor_read_generation=0,
             expected_floor_mission_id=None,

@@ -8,7 +8,7 @@ and review.
 
 - `uv run scripts/check.py` runs the formatter, linter, type checker, layer and
   size rules, privacy scan, and the tests whose imports lead to a changed
-  file. Run it before every push. CI runs it with `--all`: every test, and on
+  file. Run it before every push. CI runs every test, as `--all` does, and on
   a pull request a test must run every line and take every branch the change
   adds to `custom_components/matic_robot`. The rest has no minimum.
 - `bash scripts/check.sh` adds the delivery contract and agent-text checks to

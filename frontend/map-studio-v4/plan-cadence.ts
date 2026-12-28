@@ -14,8 +14,8 @@ import type { CadenceResetMode, WorkspaceIntent, WorkspaceState } from "./contra
 import { formatList } from "./localize";
 import { formatNumber, shortRoomList, type Translate } from "./plan-copy";
 import { roomBlockReason } from "./workflow-actions";
-import { icon, iconChevronDown, iconChevronRight, iconNoticeWarning } from "./icons";
-import { iconOverflow } from "./workflow-icons";
+import { icon, iconChevronDown, iconNoticeWarning } from "./icons";
+import { iconChevronRight, iconOverflow } from "./workflow-icons";
 import type { MenuController } from "./menu-controller";
 import { MOP_INTERVAL_MIN, snapInterval, stepper } from "./stepper";
 

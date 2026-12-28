@@ -1,7 +1,8 @@
 import { html, nothing } from "lit";
 import type { WorkspaceState } from "./contracts";
 import type { Translate } from "./plan-copy";
-import { icon, iconChevronRight, iconNoticeWarning } from "./icons";
+import { icon, iconNoticeWarning } from "./icons";
+import { iconChevronRight } from "./workflow-icons";
 import { settingSwitch } from "./setting-switch";
 import { alertCopy, robotName } from "./shell-presentation";
 

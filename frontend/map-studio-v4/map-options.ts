@@ -1,6 +1,7 @@
 import { html, nothing, type ReactiveControllerHost } from "lit";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
-import { icon, iconChevronDown, iconChevronUp, iconDone } from "./icons";
+import { icon, iconChevronDown } from "./icons";
+import { iconChevronUp, iconDone } from "./workflow-icons";
 import { MenuController } from "./menu-controller";
 import { MapZoom } from "./map-zoom";
 

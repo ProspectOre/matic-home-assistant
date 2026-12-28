@@ -9,7 +9,11 @@ import pytest
 from google.protobuf.message import DecodeError
 
 from custom_components.matic_robot.client import mission as mission_module
-from custom_components.matic_robot.client.mission import decode_mission_client_state
+from custom_components.matic_robot.client.mission import (
+    MissionGround,
+    decode_mission_client_state,
+    decode_mission_ground,
+)
 from tests.wire_builders import _bfield, _vfield
 
 
@@ -264,3 +268,72 @@ def test_decode_mission_state_bounds_nested_identity_size(monkeypatch) -> None:
     monkeypatch.setattr(mission_module, "MAX_MISSION_IDENTITY_BYTES", 4)
     with pytest.raises(DecodeError, match="invalid identity"):
         decode_mission_client_state(_state(active=floor, canonical=(floor,)))
+
+
+_ACTIVE = _bfield(4, _bfield(1, b""))
+
+
+@pytest.mark.parametrize(
+    ("payload", "ground", "unknown", "mapped"),
+    [
+        # As recorded: on a finished map it knows.
+        (
+            _vfield(3, 1) + _ACTIVE + _bfield(5, _bfield(4, _labeled(42, b"Main"))),
+            MissionGround(42, 42, True),
+            False,
+            True,
+        ),
+        # It shows a new map beside the one it works on.
+        (
+            _bfield(4, _bfield(3, _labeled(7, b"New")))
+            + _bfield(5, _bfield(4, _labeled(42, b"Main"))),
+            MissionGround(42, 7, False),
+            True,
+            False,
+        ),
+        # A new map it already works on, not driven through yet.
+        (
+            _ACTIVE + _bfield(5, _bfield(5, _labeled(7, b"New"))),
+            MissionGround(7, 7, False),
+            False,
+            False,
+        ),
+        # A robot without a map.
+        (
+            _ACTIVE + _bfield(5, _bfield(3, b"")),
+            MissionGround(None, None, False),
+            False,
+            False,
+        ),
+    ],
+)
+def test_decode_which_map_the_robot_is_on(
+    payload: bytes, ground: MissionGround, unknown: bool, mapped: bool
+) -> None:
+    assert decode_mission_ground(payload) == ground
+    assert ground.unknown is unknown
+    assert ground.mapped is mapped
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b"",
+        _ACTIVE,
+        _ACTIVE + _bfield(5, b""),
+        _ACTIVE + _bfield(5, _bfield(6, b"")),
+        _bfield(4, _bfield(2, b"")) + _bfield(5, _bfield(3, b"")),
+        _ACTIVE + _bfield(5, _vfield(4, 1)),
+        _ACTIVE + _bfield(5, _bfield(4, b"")),
+        _ACTIVE + _bfield(5, _bfield(4, _bfield(1, b"\x08\x01"))),
+    ],
+)
+def test_an_unknown_map_state_is_refused(payload: bytes) -> None:
+    with pytest.raises(DecodeError):
+        decode_mission_ground(payload)
+
+
+def test_an_oversized_map_state_is_refused(monkeypatch) -> None:
+    monkeypatch.setattr(mission_module, "MAX_MISSION_CLIENT_STATE_BYTES", 1)
+    with pytest.raises(DecodeError):
+        decode_mission_ground(_ACTIVE)

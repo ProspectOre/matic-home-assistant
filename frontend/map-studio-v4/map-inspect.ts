@@ -396,7 +396,9 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
         () => void openForm(context, async () => {
           rooms = await import("./room-editor");
           return { ...unedited, edit: { kind: "choose" } };
-        }), !enabled, reasonId, "ms-btn--secondary")] : [],
+        }), !enabled, reasonId, "ms-btn--secondary"),
+      button(t("v4_map_from_here", "Map from here"),
+        () => intent({ type: "send-to-inspected-room", service: "start_mapping", roomId, data: { ...inspected.at, map_session_key: spot! } }), !enabled, reasonId, "ms-btn--secondary")] : [],
     ] : [], ...canAct && state.resources.plans.status === "error"
       ? [button(t("v4_retry", "Try again"), () => intent({ type: "reload-plans" }), false, undefined, "ms-btn--secondary")] : [],
     ...floorZones.map((zone) => button(zoneLabel(zone.kind, t), () => inspect({ kind: "zone", zone, at: inspected.at }), false, undefined, "ms-btn--secondary"))],

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.matic_robot.client import MaticError, robot_care
+from custom_components.matic_robot.client import MaticError, send_once
 from custom_components.matic_robot.client.operational_state import (
     decode_operational_state,
 )
@@ -17,7 +17,7 @@ from custom_components.matic_robot.client.robot_care import RobotCare
 async def test_silence_shows_a_restart_only_after_a_command_that_arrived(
     monkeypatch: pytest.MonkeyPatch, taken: bool
 ) -> None:
-    monkeypatch.setattr(robot_care, "_READBACK_INTERVAL_SECONDS", 0)
+    monkeypatch.setattr(send_once, "READBACK_INTERVAL_SECONDS", 0)
     sent = False
 
     async def get_state():

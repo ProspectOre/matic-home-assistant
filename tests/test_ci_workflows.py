@@ -520,18 +520,19 @@ def test_ci_requires_every_lane_and_an_edit_run_reports_its_last_code_run() -> N
         # A title edit that adds attribution fails, whatever the code run did.
         (
             True,
-            {"build": "skipped", "browser": "skipped", "agent-text": "failure"},
+            {"build": "skipped", "pytest": "skipped", "agent-text": "failure"},
             False,
         ),
         # A title edit that removes it passes on a green code run.
         (
             True,
-            {"build": "skipped", "browser": "skipped", "agent-text": "success"},
+            {"build": "skipped", "pytest": "skipped", "agent-text": "success"},
             True,
         ),
         (True, {"build": "skipped", "test": "failure", "agent-text": "success"}, False),
         # A code run counts every lane, a skipped one included.
         (False, {"build": "success", "browser": "skipped"}, False),
+        (False, {"build": "success", "pytest": "skipped"}, False),
         (False, {"build": "success", "browser": "success"}, True),
     ],
 )
@@ -547,7 +548,7 @@ def test_ci_gate_reads_fresh_lanes_on_an_edit_run(
     env = {
         "PATH": os.environ["PATH"],
         "RESULTS": json.dumps({lane: {"result": r} for lane, r in results.items()}),
-        "SKIPPED": "build browser upgrade" if edit_run else "",
+        "SKIPPED": "build pytest browser upgrade" if edit_run else "",
     }
     run = subprocess.run(
         ["bash", "-eo", "pipefail", "-c", gate["run"]], env=env, check=False

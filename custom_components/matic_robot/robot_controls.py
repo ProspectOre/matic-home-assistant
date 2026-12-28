@@ -260,37 +260,22 @@ class RobotControls(RobotCommands):
         """Send the robot to a spot tapped on the map, facing the way it came."""
 
         async def resolve(floor_plan: FloorPlan) -> _Navigation:
-            if self._require_spot(floor_plan, room, spot, map_key)[1]:
-                raise validation_error(
-                    "The spot is in or next to a no-go zone or stairs",
-                    "viewpoint_in_no_go_zone",
-                )
+            self.require_open_spot(floor_plan, room, spot, map_key)
 
             async def send(current: FloorPlan) -> None:
-                if self._require_spot(current, room, spot, map_key)[1]:
-                    raise validation_error(
-                        "The spot is in or next to a no-go zone or stairs",
-                        "viewpoint_in_no_go_zone",
-                    )
-                pose = self._session.poses.value.get(current.mission_id)
-                x, y = spot
-                heading = math.atan2(y - pose.y, x - pose.x) if pose else 0.0
+                self.require_open_spot(current, room, spot, map_key)
 
                 async def before_send() -> None:
-                    if self._require_spot(
+                    self.require_open_spot(
                         self.current_floor_plan(plan_floor_token(current)),
                         room,
                         spot,
                         map_key,
-                    )[1]:
-                        raise validation_error(
-                            "The spot is in or next to a no-go zone or stairs",
-                            "viewpoint_in_no_go_zone",
-                        )
+                    )
 
                 await self._session.client.async_go_to_posture(
                     current,
-                    encode_posture(x=x, y=y, heading=heading),
+                    self.posture_at(current, spot),
                     before_send=before_send,
                 )
 
@@ -299,6 +284,23 @@ class RobotControls(RobotCommands):
         await self._async_navigate(
             resolve, destination="spot", task_changed=_spot_task_changed
         )
+
+    def posture_at(self, floor_plan: FloorPlan, spot: tuple[float, float]) -> bytes:
+        """Return the posture at a spot that faces the way the robot comes."""
+        pose = self._session.poses.value.get(floor_plan.mission_id)
+        x, y = spot
+        heading = math.atan2(y - pose.y, x - pose.x) if pose else 0.0
+        return encode_posture(x=x, y=y, heading=heading)
+
+    def require_open_spot(
+        self, floor_plan: FloorPlan, room: str, spot: tuple[float, float], map_key: str
+    ) -> None:
+        """Refuse a tapped spot the robot can't be sent to on this map."""
+        if self._require_spot(floor_plan, room, spot, map_key)[1]:
+            raise validation_error(
+                "The spot is in or next to a no-go zone or stairs",
+                "viewpoint_in_no_go_zone",
+            )
 
     def _require_spot(
         self,

@@ -72,6 +72,7 @@ _CUES_GESTURES_BY_FIELD = {
 _HEADING_TO_SINK = 301
 _WAITING_FOR_REFILL = 300
 _REFILLING = frozenset({_HEADING_TO_SINK, _WAITING_FOR_REFILL})
+_EXPLORING = 103
 _NAVIGATING = 104
 _CLEANING = 119
 _LOW_CHARGE = 206
@@ -116,7 +117,10 @@ def _returning(states: tuple[int, ...]) -> bool:
     had 105 beside it, or got it within 8 seconds. Drives inside a clean and to
     the sink had none. Parked, at the end of a Go to room, is no drive. No
     drive home on a low charge was recorded, so that one needs no 105.
+    Driving around to map a floor or to find itself (103) is a drive too.
     """
+    if _EXPLORING in states and _CLEANING not in states:
+        return True
     if _NAVIGATING not in states:
         return False
     if _CLEANING in states:

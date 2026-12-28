@@ -1,7 +1,8 @@
 import { mdiImageOutline } from "@mdi/js";
 import { css, html, nothing } from "lit";
 import { cleanTripTitle } from "./clean-photos";
-import { icon, iconClose, iconDone } from "./icons";
+import { icon, iconClose } from "./icons";
+import { iconDone } from "./workflow-icons";
 import { deletedPhotos } from "./photo-deletions";
 import type { CleanPhoto } from "./photo-gallery-data";
 

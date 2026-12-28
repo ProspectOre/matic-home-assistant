@@ -293,6 +293,25 @@
     "v4_recharging_detail": "Reprendra automatiquement dès que possible",
     "v4_going_to_room": "En route vers la pièce",
     "v4_going_to_spot": "En route vers l’endroit",
+    "v4_map_new_floor": "Cartographier un nouvel étage",
+    "v4_map_new_floor_detail": "Portez le robot au nouvel étage. Vous pourrez ensuite le cartographier d'ici.",
+    "v4_label_rooms": "Régénérer les étiquettes des pièces",
+    "v4_label_rooms_detail": "Laisser le robot diviser à nouveau cet étage en pièces.",
+    "v4_label_rooms_warning": "Cela réinitialise les limites et les noms des pièces de cet étage ainsi que les programmations de l'application Matic. Vous devrez aussi choisir à nouveau les pièces dans vos plans. Cette action est irréversible.",
+    "v4_label_rooms_held": "Le robot doit être au repos, avec sa carte en direct affichée.",
+    "v4_map_new_area": "Le robot ne reconnaît pas cet étage. Cartographiez-le s'il est nouveau. Si vous l'avez déjà cartographié, laissez le robot retrouver sa position.",
+    "v4_map_unmapped": "Cet étage n'est pas encore entièrement cartographié. Ouvrez d'abord les portes et ramassez les câbles et les petits objets.",
+    "v4_map_this_floor": "Cartographier cet étage",
+    "v4_start_mapping": "Démarrer la cartographie",
+    "v4_find_on_map": "Retrouver sa position",
+    "v4_notice_robot_busy": "Le robot est occupé, donc rien n'a été envoyé. Réessayez quand il aura terminé.",
+    "v4_notice_floor_known": "Le robot a déjà une carte de cet étage, donc rien n'a été envoyé.",
+    "v4_notice_floor_changed": "Le robot a changé d'étage, donc rien n'a été envoyé.",
+    "v4_labels_failed": "Home Assistant ne peut pas confirmer que le robot étiquette à nouveau les pièces. Vérifiez la carte dans une minute, puis réessayez.",
+    "v4_exploring": "Exploration de l'étage",
+    "v4_labeling_rooms": "Étiquetage des pièces",
+    "v4_clearing_map": "Effacement de la carte",
+    "v4_map_from_here": "Cartographier d'ici",
     "v4_heading_to_sink": "En route vers l’évier",
     "v4_heading_to_sink_detail": "Plus d’eau. Le nettoyage continue après le remplissage.",
     "v4_waiting_for_refill": "En attente d’un remplissage d’eau",
@@ -2994,6 +3013,15 @@
     "spot_task_changed": {
       "message": "Le nettoyage s’est terminé avant que le robot puisse être envoyé à ce point. Réessayez."
     },
+    "mapping_floor_known": {
+      "message": "Le robot est à un étage qu'il a déjà cartographié. Portez-le d'abord au nouvel étage ou à la nouvelle zone."
+    },
+    "mapping_floor_changed": {
+      "message": "Le robot n'est plus à cet étage, donc rien n'a été envoyé."
+    },
+    "mapping_place_known": {
+      "message": "Le robot sait déjà à quel étage il se trouve."
+    },
     "viewpoint_task_changed": {
       "message": "Le nettoyage s’est terminé avant que le robot puisse être envoyé au point. Réessayez."
     },
@@ -3233,6 +3261,36 @@
           "description": "La carte sur laquelle le point a été choisi. Le robot n’est pas envoyé si sa carte a changé depuis."
         }
       }
+    },
+    "start_mapping": {
+      "name": "Démarrer la cartographie",
+      "description": "Fait parcourir et cartographier au robot l'étage où il se trouve, s'il ne le connaît pas encore. Avec un point de sa carte actuelle, il s'y rend et poursuit la cartographie pour ajouter une pièce.",
+      "fields": {
+        "room": {
+          "name": "Pièce",
+          "description": "Nom ou ID de la pièce où se trouve le point. Laissez les quatre champs vides pour cartographier un nouvel étage."
+        },
+        "x": {
+          "name": "X",
+          "description": "Mètres le long de l’axe x de la carte."
+        },
+        "y": {
+          "name": "Y",
+          "description": "Mètres le long de l’axe y de la carte."
+        },
+        "map_session_key": {
+          "name": "Clé de la carte",
+          "description": "La carte sur laquelle le point a été choisi. Le robot n’est pas envoyé si sa carte a changé depuis."
+        }
+      }
+    },
+    "find_on_map": {
+      "name": "Se retrouver sur la carte",
+      "description": "Fait circuler le robot jusqu'à ce qu'il reconnaisse l'étage où il se trouve comme déjà cartographié."
+    },
+    "regenerate_room_labels": {
+      "name": "Régénérer les étiquettes des pièces",
+      "description": "Fait diviser à nouveau par le robot son étage actuel en pièces. Cela réinitialise les limites et les noms des pièces ainsi que les programmations du robot, et les pièces des plans de nettoyage doivent être choisies à nouveau."
     },
     "clean_stain": {
       "name": "Nettoyer une tache",

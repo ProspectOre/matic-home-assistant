@@ -15,7 +15,7 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.matic_robot import update
-from custom_components.matic_robot.client import robot_care
+from custom_components.matic_robot.client import send_once
 from custom_components.matic_robot.const import DOMAIN
 
 from .hermes_sim import Phase, RunningSimulator, SimulatedRobot
@@ -32,8 +32,8 @@ MUSIC = "select.simulated_matic_holiday_music"
 
 @pytest.fixture
 def quick_readback(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(robot_care, "_READBACK_TIMEOUT_SECONDS", 1.5)
-    monkeypatch.setattr(robot_care, "_READBACK_INTERVAL_SECONDS", 0.05)
+    monkeypatch.setattr(send_once, "READBACK_TIMEOUT_SECONDS", 1.5)
+    monkeypatch.setattr(send_once, "READBACK_INTERVAL_SECONDS", 0.05)
     monkeypatch.setattr(update, "FOLLOW_INTERVAL_SECONDS", 0.05)
 
 
@@ -205,10 +205,14 @@ async def test_a_photo_trip_between_stops_is_not_interrupted(
     await _assert_both_refused(hass, robot)
 
 
-async def test_a_restart_waits_for_a_running_update(
-    hass: HomeAssistant, loaded_entry: MockConfigEntry, robot: SimulatedRobot
+@pytest.mark.parametrize("updater", [update_progress(200, 50), b"\x12\x00"])
+async def test_a_restart_waits_for_a_working_updater(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    robot: SimulatedRobot,
+    updater: bytes,
 ) -> None:
-    robot.set_property("update_state", update_progress(200, 50))
+    robot.set_property("update_state", updater)
     with pytest.raises(HomeAssistantError) as refused:
         await _press_restart(hass)
     assert refused.value.translation_key == "robot_busy"
@@ -258,6 +262,18 @@ async def test_holiday_music_follows_the_season(
     await poll(hass, loaded_entry, robot)
     robot.set_collection("jukebox_state", [(b"", b"\x08\x01")])
     await _until(hass, lambda: hass.states.get(MUSIC).state == "deck_the_halls")
+
+    # Any other report of that season leaves the songs being read as they are.
+    robot.battery = 0.41
+    robot._refresh_state()
+    await _until(
+        hass,
+        lambda: (
+            loaded_entry.runtime_data.session.state.value.operational.battery_percentage
+            == 41
+        ),
+    )
+    assert hass.states.get(MUSIC).state != "unavailable"
 
     robot.care.holiday = False
     robot._refresh_state()

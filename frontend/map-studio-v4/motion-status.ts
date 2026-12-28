@@ -1,7 +1,7 @@
 import { notice, type HassProjection, type WorkspaceNotice } from "./contracts";
 import type { WorkspaceStore } from "./state";
 import { auxiliaryFences, fenceTime, readMotionStatus, rememberQuiet, type ReadMotionStatus } from "./motion-recovery-evidence";
-import { STOP_UNCONFIRMED, unconfirmed, type MotionCallbacks, type RobotMotionController, type SentCommand } from "./robot-motion-controller";
+import { STOP_UNCONFIRMED, isDrive, unconfirmed, type MotionCallbacks, type RobotMotionController, type SentCommand } from "./robot-motion-controller";
 
 const SETTLEMENT_MS = 20_000;
 /** Why the hold goes on, as the status line says it. */
@@ -132,7 +132,7 @@ export function settleAccepted(store: WorkspaceStore, motion: RobotMotionControl
   const entry = before.entryKey;
   if (!entry) return;
   const goal = service === "pause" ? "paused" : service === "send_command" ? "cleaning" : null;
-  const visiting = service.startsWith("go_to_");
+  const visiting = isDrive(service);
   let accepted = false;
   let drove = false;
   const effect = (p: HassProjection): "ended" | "under-way" | "replaced" | null => {

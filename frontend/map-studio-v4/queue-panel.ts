@@ -16,7 +16,8 @@ import { canReadFloorResources, roomKey } from "./state";
 import { canChangeQueue, queueMotionHeld, queueTargetName } from "./queue-policy";
 import { translate } from "./localize";
 import { showsOnRow } from "./shell-presentation";
-import { icon, iconChevronDown, iconChevronUp, iconDone, iconNewArea, iconNoticeWarning } from "./icons";
+import { icon, iconChevronDown, iconNewArea, iconNoticeWarning } from "./icons";
+import { iconChevronUp, iconDone } from "./workflow-icons";
 import { messageText } from "./message-text";
 
 type TargetKind = QueueChangeAction["kind"];

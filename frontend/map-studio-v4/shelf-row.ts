@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import type { Workflow } from "./contracts";
-import { icon, iconChevronRight } from "./icons";
+import { icon } from "./icons";
+import { iconChevronRight } from "./workflow-icons";
 
 /** A home shelf row that opens one workflow. `described` links a held row to the home reason. */
 export const shelfRow = (
