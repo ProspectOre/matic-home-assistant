@@ -48,7 +48,8 @@ export const visibleHazards = (state: WorkspaceState): readonly FloorHazard[] =>
 
 /** Each item as its emoji on a white disc, above everything the robot can drive over. */
 export const drawHazards = (context: CanvasRenderingContext2D, state: WorkspaceState, project: (x: number, y: number) => MapPoint | null): void => {
-  for (const { kind, x, y } of visibleHazards(state)) {
+  // The most urgent, first in the list, goes on top where two overlap.
+  for (const { kind, x, y } of [...visibleHazards(state)].reverse()) {
     const at = project(x, y);
     if (!at) continue;
     context.save();

@@ -184,5 +184,6 @@ test("a plan with a clear floor has no list", async ({ page }) => {
   await spaceTab(panel, "Plans").click();
   await panel.getByRole("button", { name: /^Whole floor/ }).first().click();
   await expect(panel.getByRole("button", { name: "Next run" })).toBeVisible();
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.value?.hazards)).toEqual([]);
   await expect(panel.getByRole("list", { name: "Pick up first" })).toHaveCount(0);
 });
