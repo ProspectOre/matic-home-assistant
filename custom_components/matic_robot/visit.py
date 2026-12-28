@@ -11,7 +11,7 @@ from time import monotonic
 
 from homeassistant.core import callback
 
-from .client import RobotOperationalState
+from .client import RobotOperationalState, mapping_stage
 from .outing import Outing
 from .photo_tour_state import parked
 from .stores import Store
@@ -77,8 +77,10 @@ class Visit:
         self._outing.observe(state)
 
     def _driving(self) -> bool:
+        # A robot that maps drives around, but no longer to a place.
         state = self._state()
-        return state.returning and not parked(state)
+        mapping = mapping_stage(state, None) == "mapping"
+        return state.returning and not parked(state) and not mapping
 
 
 def _arrived(state: RobotOperationalState) -> bool:
