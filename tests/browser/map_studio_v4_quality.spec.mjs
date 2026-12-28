@@ -554,6 +554,23 @@ test("a changed live floor clears drafts and retains the previous map read only 
 });
 
 
+for (const [pendingAction, command] of [["label-rooms", "pending"], ["setting:water_flow", "pending"], ["save-plan", "idle"]]) test(`a changed live floor leaves ${pendingAction} ${command}`, async ({ page }) => {
+  await loadQualityModules(page);
+  expect(await page.evaluate(async (pendingAction) => {
+    const { EffectController, WorkspaceStore, createGalleryState } = await import("/quality-modules.js");
+    const initial = createGalleryState("ready");
+    const store = new WorkspaceStore({ ...initial, command: "pending", pendingAction });
+    const next = { ...initial.resources.entry, mapSessionKey: "relabeled" };
+    const aborted = async () => { throw new DOMException("Aborted", "AbortError"); };
+    const effects = new EffectController(store, { catalog: async () => [next], scene: aborted, pose: aborted, history: aborted, plans: aborted, dispose() {} });
+    effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "one", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
+    await effects.refreshCatalog(true);
+    const { command, resources } = store.value;
+    effects.dispose();
+    return { command, session: resources.entry.mapSessionKey };
+  }, pendingAction)).toEqual({ command, session: "relabeled" });
+});
+
 test("a newly rendered narrow floor selector matches the saved map", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/map-studio-v4-audit");

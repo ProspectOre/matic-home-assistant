@@ -544,7 +544,7 @@ export class SpatialResources {
     this.#store.dispatch({
       type: "transition",
       ...(resetDrafts ? {
-        command: stopping || state.pendingAction?.startsWith("setting:") ? state.command : "idle" as const,
+        command: stopping || state.pendingAction === "label-rooms" || state.pendingAction?.startsWith("setting:") ? state.command : "idle" as const,
         workflow: "none" as const,
         dialog: null,
         precisionOpen: false,
