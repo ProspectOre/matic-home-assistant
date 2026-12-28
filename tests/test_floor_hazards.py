@@ -273,6 +273,26 @@ async def test_a_sock_in_the_loop_of_a_long_cable_is_news(
     assert len(tracker.on_map("map")) == 2
 
 
+async def test_a_new_item_beside_a_known_one_is_news(
+    hass: HomeAssistant, tracker: HazardTracker
+) -> None:
+    events = async_capture_events(hass, EVENT_HAZARD_DETECTED)
+    await _observe(tracker, _item(x=11))
+    (known,) = tracker.on_map("map")
+    # The new one is larger, so the read lists it first.
+    await _observe(tracker, _item(x=19, cells=60), _item(x=11))
+    await hass.async_block_till_done()
+    assert [event.data["count"] for event in events] == [1]
+    assert tracker.on_map("map")[1] == known
+
+    # Both moved a little: neither is new.
+    ids = {item.hazard_id for item in tracker.on_map("map")}
+    await _observe(tracker, _item(x=11, y=18), _item(x=19, y=18))
+    await hass.async_block_till_done()
+    assert {item.hazard_id for item in tracker.on_map("map")} == ids
+    assert len(events) == 1
+
+
 async def test_an_item_goes_once_the_robot_sees_a_clear_floor(
     hass: HomeAssistant, entry: MockConfigEntry, tracker: HazardTracker
 ) -> None:

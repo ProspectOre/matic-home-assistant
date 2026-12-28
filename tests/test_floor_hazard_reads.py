@@ -5,14 +5,22 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers.http import KEY_HASS
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.matic_robot.client import CannotConnectError
+from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.floor_layers import MaticFloorLayersView
 from custom_components.matic_robot.floor_types import SemanticKind
+from custom_components.matic_robot.frontend import (
+    DATA_FLOOR_LAYERS_VIEW,
+    track_floor_layers,
+)
 
 from .test_floor_types import _blank, _request, _runtime, _semantic_entry
 
@@ -143,3 +151,19 @@ async def test_failed_reads_after_a_clean_stop_until_the_next(robot: _Robot) -> 
             await robot.settle()
     assert client.await_count == 3
     assert robot.compared == 1
+
+
+async def test_the_first_read_waits_until_home_assistant_has_started(
+    hass: HomeAssistant,
+) -> None:
+    view = MagicMock()
+    hass.data[DATA_FLOOR_LAYERS_VIEW] = view
+    entry = MockConfigEntry(domain=DOMAIN)
+    hass.set_state(CoreState.starting)
+    track_floor_layers(hass, entry)
+    view.async_track_entry.assert_not_called()
+
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done()
+    view.async_track_entry.assert_called_once_with(hass, entry)

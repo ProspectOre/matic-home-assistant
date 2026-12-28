@@ -197,8 +197,18 @@ def _compare(
     new: list[FloorHazard] = []
     matched: set[str] = set()
     kept: set[str] = set()
+    in_place = {
+        item.hazard_id
+        for item in known
+        if any(_covers(item, cluster) for cluster in clusters)
+    }
     for cluster in clusters:
-        same = [item for item in known if _same(item, cluster)]
+        same = [item for item in known if _covers(item, cluster)] or [
+            # One that moved a little, unless it is still marked where it was.
+            item
+            for item in known
+            if item.hazard_id not in in_place | kept and _covers(item, cluster, 1)
+        ]
         matched.update(item.hazard_id for item in same)
         item = next((item for item in same if item.hazard_id not in kept), None)
         if item is not None:
@@ -231,23 +241,20 @@ def _compare(
     return _MapHazards(seen_pages | pages, tuple(after[:MAX_HAZARDS])), new
 
 
-def _same(item: FloorHazard, cluster: HazardCluster) -> bool:
-    """Return whether a cluster is an item already known.
+def _covers(item: FloorHazard, cluster: HazardCluster, reach: int = 0) -> bool:
+    """Return whether a cluster lies on a known item's squares, or so near them.
 
-    It is when they share a square or have squares side by side. The robot can
-    change its mind between a cord and cloth. Pet waste where a cord was is
-    another matter.
+    The robot can change its mind between a cord and cloth. Pet waste where a
+    cord was is another matter.
     """
     if (item.kind == "pet_waste") != (cluster.kind == "pet_waste"):
         return False
     # Its squares, not a box around it: a cable's loop has room for a sock.
-    beside = {
-        (x + dx, y + dy)
-        for x, y in item.squares
-        for dx in (-1, 0, 1)
-        for dy in (-1, 0, 1)
+    steps = range(-reach, reach + 1)
+    squares = {
+        (x + dx, y + dy) for x, y in item.squares for dx in steps for dy in steps
     }
-    return not beside.isdisjoint(cluster.squares)
+    return not squares.isdisjoint(cluster.squares)
 
 
 def _decode(data: Any) -> _MapHazards | None:
