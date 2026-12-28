@@ -26,6 +26,7 @@ import asyncio
 import hashlib
 import io
 import json
+import os
 import socket
 import sys
 import tempfile
@@ -245,10 +246,11 @@ def write_config(
     port: int,
 ) -> str:
     """Write a configuration that is onboarded and has the robot paired."""
+    time_zone = os.environ.get("MATIC_LIVE_TIME_ZONE", "UTC")
     (directory / "configuration.yaml").write_text(
         "homeassistant:\n"
         "  name: Matic simulation\n"
-        "  time_zone: UTC\n"
+        f"  time_zone: {json.dumps(time_zone)}\n"
         "  auth_providers:\n"
         "    - type: trusted_networks\n"
         "      trusted_networks: [127.0.0.1/32]\n"

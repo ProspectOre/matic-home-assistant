@@ -25,6 +25,8 @@ from .wire import (
     uuid_string,
 )
 
+# The empty message that marks a schedule as on, off or only suggested.
+ENABLED, DISABLED, SUGGESTED = 8, 9, 10
 _SCHEDULE_MAX_BYTES = 64 * 1024
 _SCHEDULE_MAX_FIELDS = 1024
 _SCHEDULE_MAX_UUIDS = 256
@@ -90,16 +92,20 @@ def decode_schedule(payload: bytes) -> CleaningSchedule | None:
         enabled=enabled,
         room_ids=room_ids,
         cleaning_mode=_schedule_cleaning_mode(name_fields),
+        suggested=enabled is False
+        and any(field.number == SUGGESTED for field in name_fields),
     )
 
 
 def _schedule_enabled(fields: tuple[WireField, ...]) -> bool | None:
     """Decode the native enabled-state oneof and only then its legacy bool."""
-    markers = [field for field in fields if field.number in (8, 9, 10)]
+    markers = [
+        field for field in fields if field.number in (ENABLED, DISABLED, SUGGESTED)
+    ]
     if markers:
         if len(markers) != 1 or markers[0].wire_type != 2 or markers[0].value != b"":
             return None
-        return {8: True, 9: False, 10: None}[markers[0].number]
+        return markers[0].number == ENABLED
     legacy = [field for field in fields if field.number == 3]
     if len(legacy) == 1 and legacy[0].wire_type == 0 and legacy[0].value in (0, 1):
         return bool(legacy[0].value)

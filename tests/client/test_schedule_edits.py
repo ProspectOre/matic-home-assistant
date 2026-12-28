@@ -35,6 +35,7 @@ from custom_components.matic_robot.client.schedule_messages import (
     with_cleaning,
     with_name,
     with_refill_enabled,
+    with_suggestion_used,
     with_weekly_time,
 )
 from custom_components.matic_robot.client.wire_encoding import fixed64_field
@@ -333,13 +334,13 @@ def test_an_unknown_key_is_never_sent(key: bytes) -> None:
 
 async def test_only_nameable_schedules_with_a_known_state_change() -> None:
     weekly = _bfield(1, _vfield(1, 1)) + _bfield(3, _vfield(1, 480))
-    suggested = _bfield(1, weekly) + _bfield(10, b"")
+    unknown = _bfield(1, weekly) + _bfield(8, b"") + _bfield(9, b"")
     client = MaticHermesClient("robot.invalid", 16320)
     client.async_get_tracked_collection_entries = AsyncMock(
         return_value=(
-            HermesCollectionEntry(b"other", suggested),
+            HermesCollectionEntry(b"other", unknown),
             HermesCollectionEntry(b"garbled", b"\xff"),
-            HermesCollectionEntry(KEY, suggested),
+            HermesCollectionEntry(KEY, unknown),
         )
     )
     # One the robot can't be asked for by name is still listed.
@@ -370,3 +371,58 @@ async def test_an_event_written_another_way_is_left_alone() -> None:
     # One holding a field this version doesn't know.
     await refused(event + _vfield(7, 1), ScheduleChangedError)
     client._connection._async_send_channel_payload.assert_not_awaited()
+
+
+async def test_a_suggestion_is_used_by_the_flip_or_a_changed_save() -> None:
+    """The app flips one on. A change saves it as a schedule added switched on."""
+    added = encode_cleaning_event(
+        name="Morning",
+        weekly=MONDAY_AT_8,
+        zone=PACIFIC,
+        partition_id=str(UUID(int=1)),
+        region_ids=[str(UUID(int=7))],
+        cleaning_mode=CleaningMode.VACUUM,
+        coverage_setting=CoverageSetting.QUICK,
+    )
+    # The older flag (field 3) is left out while a schedule is off. Field 11 is
+    # one this version doesn't read.
+    state = _vfield(3, 1)
+    head, tail = added.split(state, 1)
+    suggested = head + tail.removesuffix(b"\x42\x00") + _bfield(10, b"") + b"\x58\x01"
+    client = MaticHermesClient("robot.invalid", 16320)
+    held = {KEY: suggested}
+    sent = []
+
+    async def entries(_name: str, **_kwargs: object) -> tuple[object, ...]:
+        return tuple(HermesCollectionEntry(*item) for item in held.items())
+
+    async def send(channel: str, payload: bytes, *, before_send) -> None:
+        await before_send()
+        sent.append((channel, payload))
+        held[KEY] = added + b"\x58\x01"
+
+    client.async_get_tracked_collection_entries = entries
+    client._connection._async_send_channel_payload = AsyncMock(side_effect=send)
+    (stored,) = await client.schedules.async_read(ScheduleKind.CLEANING)
+    assert (stored.enabled, stored.suggested, stored.editable) == (False, True, True)
+
+    # It is off already.
+    await client.schedules.async_set_enabled(KEY, stored.revision, False)
+    assert sent == []
+
+    await client.schedules.async_set_enabled(KEY, stored.revision, True)
+    assert sent.pop() == ("edit_schedule", _bfield(4, KEY))
+    (used,) = await client.schedules.async_read(ScheduleKind.CLEANING)
+    assert (used.enabled, used.suggested) == (True, False)
+
+    held[KEY] = suggested
+    await client.schedules.async_change(KEY, stored.revision, lambda event: event)
+    save = ScheduleKind.CLEANING.encode_save(KEY, added + b"\x58\x01")
+    assert sent == [("edit_schedule", save)]
+
+
+def test_only_one_suggestion_marker_is_used() -> None:
+    marker = _bfield(10, b"")
+    for event in (_bfield(8, b""), marker + marker):
+        with pytest.raises(DecodeError, match="not a suggestion"):
+            with_suggestion_used(event)

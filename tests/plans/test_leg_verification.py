@@ -376,6 +376,7 @@ async def test_leg_waits_for_native_session_end_before_history(hass, monkeypatch
     assert manager.history.snapshot("serial")["active_plan"] is None
 
 
+@pytest.mark.usefixtures("midday")
 async def test_leg_retries_matching_history_until_room_evidence_arrives(monkeypatch):
     """A matching but incomplete record is not the end of verification."""
     robot = FakeRobot()
@@ -493,6 +494,7 @@ async def test_leg_resumes_native_session_after_handoff(hass, monkeypatch):
     assert manager.history.snapshot("serial")["active_plan"] is None
 
 
+@pytest.mark.usefixtures("midday")
 async def test_leg_accepts_native_history_after_three_minutes(monkeypatch):
     """The default budget covers delayed native publication, without motion."""
     robot = FakeRobot()
