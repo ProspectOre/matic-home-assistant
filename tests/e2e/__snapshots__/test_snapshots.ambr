@@ -631,7 +631,7 @@
       'device_class': 'restart',
       'disabled_by': None,
       'entity_category': 'config',
-      'name': 'Restart',
+      'name': None,
       'options': None,
       'state': 'unknown',
       'supported_features': 0,

@@ -102,11 +102,21 @@ async def test_entities_match_snapshot(
     for entry in sorted(entries, key=lambda entry: entry.entity_id):
         entity = added.get(entry.entity_id)
         state = hass.states.get(entry.entity_id)
+        name = entry.original_name
+        if entry.entity_id == "button.simulated_matic_restart":
+            # Home Assistant names this button from its device class. Git
+            # checkouts lack the compiled translations in the release package.
+            assert entity is not None
+            translations = entity.platform_data.component_translations
+            assert name == translations.get(
+                "component.button.entity_component.restart.name"
+            )
+            name = None  # The integration supplies no name of its own.
         exposed[entry.entity_id] = _plain(
             {
                 "unique_id": entry.unique_id,
                 "translation_key": entry.translation_key,
-                "name": entry.original_name,
+                "name": name,
                 "device_class": entry.original_device_class,
                 "entity_category": entry.entity_category,
                 "disabled_by": entry.disabled_by,
