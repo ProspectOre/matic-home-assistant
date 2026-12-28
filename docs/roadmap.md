@@ -41,6 +41,5 @@ list what has run on the
 | Before and after photos for each room of a plan (PRO-119) | Whether the robot can take a photo during a clean |
 | Follow-me and point-to-go (PRO-123) | The exact commands. A recording of the Matic app doesn't show them, and this project doesn't guess what to send a robot |
 | Changing the room order of a Matic schedule, or cleaning its rooms in different ways (PRO-111) | A recording of such a schedule from the Matic app; everything else about a schedule changes from Matic Map |
-| Splitting or merging rooms (PRO-111) | The same. Until then, do it in the Matic app |
 | Pairing through a Bluetooth proxy (PRO-44) | Proxy software that passes the pairing code along |
 | The protocol client published as its own library | A decision to publish; the integration already uses only its public names |

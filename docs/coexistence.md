@@ -7,12 +7,11 @@ command follows them, and its pull request says which rules it touches.
 
 ## The robot holds the truth
 
-Rooms, zones, schedules, settings and maps are read from the robot, as it
-pushes them or on a heartbeat. Home Assistant keeps no copy that could
-override them. When the
-floor plan or room set changes in the app, saved plans follow a room that came
-back under a new ID with the same name. Rooms with no clear replacement are
-reported, as custom areas already are.
+Rooms, zones, schedules, settings and maps are read from the robot, as it pushes
+them or on a heartbeat. Home Assistant keeps no copy that could override them.
+When the floor plan or room set changes in the app, saved plans follow a room
+that came back under a new ID with the same name. Rooms with no clear
+replacement are reported, as custom areas already are.
 
 ## Who started or stopped a clean
 
@@ -80,15 +79,14 @@ physical-test limits.
 
 ## Writes are explicit, checked and reversible
 
-An administrator can rename the robot, a floor or a room, delete a photo, add and
-remove no-go, pass-through, carpet and hard-floor zones, and add, change, turn on
-or off or remove a cleaning or refill schedule, from Matic Map. Home Assistant
-writes these only from that direct action, never from an automation, with one
-exception an administrator turns on: clearing trip photos, below. None of the
-app's write commands carries a revision or confirmation, so after each write Home
-Assistant reads the data back, for up to 45 seconds with photos, and reports a
-write that does not show up as not confirmed. It never sends one twice. Deleting a
-map, deleting a floor and factory reset stay in the app.
+An administrator can rename the robot, a floor or a room, edit rooms, delete a photo,
+add and remove no-go, pass-through, carpet and hard-floor zones, and add, change, turn
+on or off or remove a schedule, from Matic Map. Home Assistant writes these only from
+that direct action, never from an automation, with one exception an administrator turns
+on: clearing trip photos, below. None of the app's write commands carries a revision or
+confirmation, so after each write Home Assistant reads the data back, for up to 45
+seconds with photos, and reports a write that does not show up as not confirmed. It
+never sends one twice. Deleting a map or floor and factory reset stay in the app.
 
 - **Names.** To undo a new name, rename it back. A floor that used one of the
   Matic app's preset names gets the same words as a custom name instead; pick
@@ -98,6 +96,7 @@ map, deleting a floor and factory reset stay in the app.
   the robot is cleaning or a plan or photo trip runs, or for up to 12 minutes
   after a clean whose result has not arrived, because the robot reports by room
   name. The app can still rename it then.
+- **[Rooms](rooms.md).** Edits need a quiet robot, as names do. A deletion can't be undone.
 - **Photos.** Deleting one can't be undone, so Matic Map asks first. It counts
   as deleted only when the robot no longer lists that photo and still lists
   every other one, which takes up to a minute with many photos. Until then Home
@@ -107,10 +106,11 @@ map, deleting a floor and factory reset stay in the app.
   [old trip photos](clear-trip-photos.md) from the docked robot, confirmed as above.
 - **Schedules.** One that changed after the person saw it is left alone, and
   removing one asks first, because it can't be undone. A change keeps everything
-  else the app stored in the schedule. Its rooms and cleaning mode can change only
-  when encoding them again gives the stored bytes; otherwise they stay as they
-  are, and Matic Map says so. A schedule whose state or key this version doesn't
-  know is listed but not changed.
+  else the app stored in the schedule. Using a suggested schedule turns on the
+  one the robot holds instead of adding a copy. Its rooms and cleaning mode can
+  change only when encoding them again gives the stored bytes; otherwise they
+  stay as they are, and Matic Map says so. A schedule whose state or key this
+  version doesn't know is listed but not changed.
 - **Zones.** An edit checks the map, the robot's state and that no command is
   under way, sends once, and waits until two reads in a row show it with every
   other zone as it was. A zone that changed in the app since Matic Map showed it

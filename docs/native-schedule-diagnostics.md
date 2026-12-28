@@ -10,8 +10,10 @@ turn on or off or remove either kind under
 **Plans > Schedules** in Matic Map.
 
 - Weekdays run Monday to Sunday.
-- A schedule the app only suggests, or one whose enabled marker is missing or
-  contradictory, shows its enabled state as unknown.
+- A schedule that is only suggested counts as off, so the calendar leaves it out.
+  Matic Map lists it under **Suggested**.
+- One whose enabled marker is missing or contradictory shows its enabled state
+  as unknown.
 - Room order is unknown when the robot's two room lists are missing or mixed.
   It is never guessed from the enabled state.
 

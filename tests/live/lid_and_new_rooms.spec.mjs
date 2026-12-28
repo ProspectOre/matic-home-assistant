@@ -80,8 +80,9 @@ test("a room drawn again keeps today's reached limit and is skipped", async ({ p
   try {
     await choice("1").click({ timeout: 20_000 });
     await expect(choice("1")).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+    // The clean's own report can reach the page after the limit does.
+    await expect(limit.getByRole("listitem")).not.toHaveCount(0, { timeout: 20_000 });
     const counted = await limit.getByRole("listitem").allTextContents();
-    expect(counted.length).toBeGreaterThan(0);
 
     await robot.step("recreate_study");
     // A page that read the map less than 10 seconds ago leaves it for the next opening.

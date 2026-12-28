@@ -20,6 +20,8 @@ interface Common extends WeeklyRun {
 export interface RobotSchedule extends Common {
   readonly kind: "cleaning" | "refill";
   readonly editable: boolean;
+  /** Only proposed: it is off, and using it makes it a schedule like the others. */
+  readonly suggested?: boolean;
   // Only a cleaning schedule has these.
   readonly cleaning_mode?: CleaningMode | null;
   readonly rooms?: readonly string[];
@@ -74,6 +76,8 @@ export const planList = (reply: unknown): PlanList => {
 
 export const scheduleIcon = (kind: ScheduleKind): string =>
   kind === "plan" ? iconPlan : kind === "refill" ? mdiFaucet : mdiBroom;
+
+export const isSuggested = (schedule: Schedule): boolean => schedule.kind !== "plan" && schedule.suggested === true;
 
 /** Whether it starts anything. One whose state is unknown counts, as in the calendar. */
 export const runs = (schedule: Schedule): boolean =>

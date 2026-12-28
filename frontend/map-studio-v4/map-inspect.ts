@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { MapZoneOverlay, SceneModel } from "./backend-contracts";
-import type { DateFormat, Localize, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
+import type { DateFormat, Localize, NoticePlaceholders, WorkspaceIntent, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { icon, iconClose } from "./icons";
 import { formatList } from "./localize";
 import { formatDuration, formatRelativeDate } from "./time-formats";
@@ -19,6 +19,7 @@ import { isFloorZone, zoneLabel, zoneNote, ZONE_FILL_ALPHA } from "./zone-style"
 import type { MaticBackend } from "./backend";
 import type { CircleDraft } from "./circle-form";
 import type { StainDraft } from "./stain-form";
+import type { RoomDraft } from "./room-editor";
 import type { ZoneEdit } from "./zone-editor";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
@@ -28,7 +29,7 @@ type Polygon = readonly (readonly [number, number])[];
 export type Inspected =
   | { readonly kind: "robot" }
   /** `spot` is the map key a tapped point belongs to; a room opened by a link has none. */
-  | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint; readonly spot?: string; readonly stain?: StainDraft }
+  | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint; readonly spot?: string; readonly stain?: StainDraft; readonly edit?: RoomDraft }
   | { readonly kind: "zone"; readonly zone: MapZoneOverlay; readonly at: MapPoint; readonly removal?: { readonly busy?: boolean; readonly problem?: string } }
   | { readonly kind: "trail"; readonly point: TrailPoint };
 
@@ -134,9 +135,17 @@ const canGoToSpot = (state: WorkspaceState, { spot }: Extract<Inspected, { kind:
 // The overlay repaints when its marker is another object, so a trail point keeps one.
 const trailMarks = new WeakMap<TrailPoint, MapPoint>();
 
-/** The map point the inspect marker rings: a trail point, or the spot the robot can be sent to or clean. */
-export const inspectMarker = (state: WorkspaceState, inspected: Inspected | null): MapPoint | CircleDraft | null => {
-  if (inspected?.kind === "room") return canGoToSpot(state, inspected) ? inspected.stain ?? inspected.at : null;
+/** Where a room would be cut in two; `x` and `y` are its middle. */
+export interface CutLine extends MapPoint {
+  readonly start: MapPoint;
+  readonly end: MapPoint;
+}
+
+/** The map point the inspect marker rings: a trail point, or the spot the robot can be sent to or clean. A cut shows its line instead. */
+export const inspectMarker = (state: WorkspaceState, inspected: Inspected | null): MapPoint | CircleDraft | CutLine | null => {
+  if (inspected?.kind === "room") {
+    return canGoToSpot(state, inspected) ? inspected.stain ?? (inspected.edit?.kind === "split" ? inspected.edit.line : null) ?? inspected.at : null;
+  }
   if (inspected?.kind !== "trail" || !trailPlace(state, inspected)) return null;
   const { point } = inspected;
   if (!trailMarks.has(point)) trailMarks.set(point, { x: point[0], y: point[1] });
@@ -178,13 +187,33 @@ const drawDraft = (
   context.stroke();
 };
 
-/** A ring around the inspected point, or a stain's edge, on the 2D overlay above the trail. */
+/** The line a room would be cut along. */
+const drawCut = (
+  context: CanvasRenderingContext2D, { start, end }: CutLine, palette: CanvasPalette,
+  project: (x: number, y: number) => MapPoint | null,
+): void => {
+  const from = project(start.x, start.y);
+  const to = project(end.x, end.y);
+  if (!from || !to) return;
+  context.beginPath();
+  context.moveTo(from.x, from.y);
+  context.lineTo(to.x, to.y);
+  context.lineWidth = 7;
+  context.strokeStyle = rgba(palette.onAccent, 1);
+  context.stroke();
+  context.lineWidth = 3;
+  context.strokeStyle = rgba(palette.text, 1);
+  context.stroke();
+};
+
+/** A ring around the inspected point, a stain's edge or a cut, on the 2D overlay above the trail. */
 export const drawInspectMarker = (
   context: CanvasRenderingContext2D,
-  point: MapPoint | CircleDraft,
+  point: MapPoint | CircleDraft | CutLine,
   palette: CanvasPalette,
   project: (x: number, y: number) => MapPoint | null,
 ): void => {
+  if ("start" in point) return drawCut(context, point, palette, project);
   if ("radius" in point) return drawDraft(context, point, palette, project);
   const at = project(point.x, point.y);
   if (!at) return;
@@ -205,7 +234,7 @@ const ringArea = (ring: Polygon): number =>
     return sum + x * nextY - nextX * y;
   }, 0)) / 2;
 
-interface InspectContext {
+export interface InspectContext {
   readonly state: WorkspaceState;
   readonly scene: SceneModel;
   readonly inspected: Inspected;
@@ -233,6 +262,7 @@ interface Details {
 // Each form loads the first time someone opens it.
 let editor: typeof import("./zone-editor") | undefined;
 let stains: typeof import("./stain-form") | undefined;
+let rooms: typeof import("./room-editor") | undefined;
 const openForm = async ({ inspected, inspect, current, intent }: InspectContext, load: () => Promise<Inspected>): Promise<void> => {
   try {
     const next = await load();
@@ -249,13 +279,15 @@ const openEditor = (context: InspectContext, next: (module: typeof import("./zon
 // alone, and a refusal becomes a notice.
 const whileBusy = async (
   { inspect, current, close, intent, t }: InspectContext, busy: Inspected, edit: Promise<ZoneEdit>, refused: (problem: string) => Inspected,
+  late = (reason: string): WorkspaceNotice => (
+    { tone: "error", key: "v4_zone_refused", fallback: "Your last zone edit didn't go through. {reason}", placeholders: { reason } }),
 ): Promise<void> => {
   inspect(busy);
   const outcome = await edit;
   if ("notice" in outcome) intent({ type: "set-notice", notice: outcome.notice });
   const problem = "refused" in outcome ? t(...outcome.refused) : null;
   if (current() !== busy) {
-    if (problem) intent({ type: "set-notice", notice: { tone: "error", key: "v4_zone_refused", fallback: "Your last zone edit didn't go through. {reason}", placeholders: { reason: problem } } });
+    if (problem) intent({ type: "set-notice", notice: late(problem) });
   } else if (problem) inspect(refused(problem));
   else close();
 };
@@ -304,11 +336,11 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   const enabled = canStartMotion(state) && canSelectRooms(state);
   const blocked = canAct && roomId && !busy && !enabled ? heldReasonKey(state) ?? motionBlockReason(state) : null;
   const actionReason = blocked ? t(blocked.reasonKey, blocked.reason) : undefined;
+  const replaced = spot === state.resources.entry?.mapSessionKey ? null
+    : t("v4_zone_map_changed", "The map changed, so nothing was sent. Close this and tap the spot again.");
   if (stain && stains && roomId) {
-    const replaced = spot !== state.resources.entry?.mapSessionKey;
     return { title: t("v4_stain_title", "Clean a stain"), rows: [], actions: [], edit: stains.stainForm(state, t, stain,
-      replaced ? t("v4_zone_map_changed", "The map changed, so nothing was sent. Close this and tap the spot again.")
-        : canAct && enabled ? null : actionReason ?? t("v4_stain_not_ready", "The robot can't start a clean right now."), {
+      replaced ?? (canAct && enabled ? null : actionReason ?? t("v4_stain_not_ready", "The robot can't start a clean right now.")), {
         change: (next) => inspect({ ...inspected, stain: next }),
         cancel: () => inspect(unedited),
         add: () => {
@@ -317,6 +349,17 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
           inspect(unedited);
         },
       }) };
+  }
+  if (inspected.edit && rooms && roomId) {
+    const edit = inspected.edit;
+    const show = (next: RoomDraft): Inspected => ({ ...inspected, edit: next });
+    return { title: t("v4_room_edit", "Edit room"), rows: [], actions: [], edit: rooms.roomForm({ state, scene, t, room, at: inspected.at, draft: edit,
+      blocked: replaced ?? (canAct && enabled ? null : actionReason ?? t("v4_room_edit_busy", "Can't edit rooms until the robot is connected and ready.")),
+      change: (next) => inspect(show(next)),
+      cancel: () => inspect(unedited),
+      send: (body, done) => void whileBusy(context, show({ ...edit, busy: true }), rooms!.sendRoomEdit(context, { ...body, map_session_key: spot! }, done),
+        (problem) => show({ ...edit, busy: false, problem }), (reason) => ({ tone: "error", key: "v4_room_edit_refused", fallback: "Your last room edit didn't go through. {reason}", placeholders: { reason } })),
+    }) };
   }
   const reasonId = actionReason ? "inspect-action-reason" : undefined;
   return {
@@ -341,6 +384,11 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
             drawZone(intent, spot!);
           }
           return inspected;
+        }), !enabled, reasonId, "ms-btn--secondary"),
+      button(t("v4_room_edit", "Edit room"),
+        () => void openForm(context, async () => {
+          rooms = await import("./room-editor");
+          return { ...unedited, edit: { kind: "choose" } };
         }), !enabled, reasonId, "ms-btn--secondary")] : [],
     ] : [], ...canAct && state.resources.plans.status === "error"
       ? [button(t("v4_retry", "Try again"), () => intent({ type: "reload-plans" }), false, undefined, "ms-btn--secondary")] : [],

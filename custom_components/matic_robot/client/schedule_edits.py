@@ -28,6 +28,7 @@ from .schedule_messages import (
     decode_refill_timing,
     schedule_kind,
     with_refill_enabled,
+    with_suggestion_used,
 )
 from .telemetry_fields import decode_text_field, telemetry_bytes
 from .wire_encoding import bytes_field
@@ -80,6 +81,11 @@ class StoredSchedule:
     def enabled(self) -> bool | None:
         """Whether the schedule is on, or None when that can't be told."""
         return self.schedule.enabled if self.schedule else None
+
+    @property
+    def suggested(self) -> bool:
+        """Whether this is only a proposal, which runs once someone uses it."""
+        return isinstance(self.schedule, CleaningSchedule) and self.schedule.suggested
 
     @property
     def editable(self) -> bool:
@@ -241,7 +247,10 @@ class ScheduleEditor:
     async def async_change(
         self, key: bytes, revision: str, change: Callable[[bytes], bytes]
     ) -> None:
-        """Send the stored event back as ``change`` returns it."""
+        """Send the stored event back as ``change`` returns it.
+
+        Changing a suggestion also uses it.
+        """
         kind = schedule_kind(key)
         unchanged = _Unchanged(key, revision)
         async with self._lock:
@@ -250,11 +259,14 @@ class ScheduleEditor:
             await self._async_require_settled(current)
             if not current.editable:
                 raise ScheduleChangedError("The schedule can't be read in full")
+            stored = entries[key]
             try:
-                event = change(entries[key])
+                event = change(
+                    with_suggestion_used(stored) if current.suggested else stored
+                )
             except DecodeError as err:
                 raise ScheduleAppOnlyError("Change it in the Matic app") from err
-            if event != entries[key]:
+            if event != stored:
                 await self._async_save(
                     kind, key, event, lambda now: unchanged.require(kind, now)
                 )
