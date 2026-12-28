@@ -295,7 +295,7 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
     const settled = editing === "new"
       ? await this.#change(kind, "POST", fields, this.#t("v4_schedule_added", "The schedule was added."))
       : await this.#change(kind, "PUT", { ...this.#key(editing), ...fields },
-        isSuggested(editing) ? this.#used(editing) : this.#t("v4_schedule_saved", "The schedule was changed."));
+        isSuggested(editing) ? this.#used({ ...editing, ...fields }) : this.#t("v4_schedule_saved", "The schedule was changed."));
     this.#finish(editing, settled, "[data-save]");
   }
 

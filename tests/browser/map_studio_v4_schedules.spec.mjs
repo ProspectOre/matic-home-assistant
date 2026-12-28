@@ -434,11 +434,12 @@ test("a suggested schedule runs only once someone uses it @mobile", async ({ pag
   await section.locator("[data-remove]").click();
   await section.getByRole("group", { name: /^Remove the suggestion Hall/ }).getByRole("button", { name: "Keep schedule" }).click();
   await section.getByLabel("Time").fill("09:30");
+  await section.getByLabel("Name", { exact: true }).fill("Morning");
   await section.getByRole("button", { name: "Back to Schedules" }).click();
   await section.getByRole("group", { name: "This schedule has unsaved changes." }).getByRole("button", { name: "Save and turn on" }).click();
-  await expect(section.getByRole("status")).toHaveText("Hall is now on.");
+  await expect(section.getByRole("status")).toHaveText("Morning is now on.");
   await expect(suggested).toHaveCount(0);
-  await expect(section.getByRole("switch", { name: "Hall" })).toHaveAttribute("aria-checked", "true");
+  await expect(section.getByRole("switch", { name: "Morning" })).toHaveAttribute("aria-checked", "true");
   expect(await edits(page)).toEqual([
     ["PUT", { id: "0b", revision: "1", enabled: true }],
     ["PUT", expect.objectContaining({ id: "0c", revision: "1", weekdays: ["saturday"], minute: 570 })],
