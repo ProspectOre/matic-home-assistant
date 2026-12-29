@@ -211,8 +211,9 @@ async def test_a_skipped_room_keeps_its_rotation_turn(hass) -> None:
     await manager.ledger.async_mark_resumed(SERIAL, "plan", ROOM)
     assert record["last_opportunity"] != "2026-10-01T00:00:00+00:00"
 
-    assert await manager.ledger.async_note_room_skipped(SERIAL, "run-1", "room-2")
-    assert await manager.ledger.async_note_room_skipped(SERIAL, "run-1", "room-2")
+    note = manager.ledger.async_note_queue_change
+    assert await note(SERIAL, "run-1", "room-2", skipped=True)
+    assert not await note(SERIAL, "run-1", "room-2", skipped=True)
     assert manager.ledger.skipped_room_ids(SERIAL, "run-1") == {"room-2"}
     await manager.ledger.async_mark_settled(
         SERIAL,
@@ -238,13 +239,17 @@ async def test_a_skipped_room_keeps_its_rotation_turn(hass) -> None:
 async def test_a_skip_from_another_run_is_not_kept(hass) -> None:
     manager = memory_manager(hass)
 
-    assert not await manager.ledger.async_note_room_skipped(SERIAL, "run-1", "room-2")
+    assert not await manager.ledger.async_note_queue_change(
+        SERIAL, "run-1", "room-2", skipped=True
+    )
     assert manager.ledger.skipped_room_ids(SERIAL, "run-1") == frozenset()
 
     await manager.ledger.async_begin_run(
         SERIAL, "plan", "run-1", 1, trigger="user", service="run_selected_plan"
     )
-    assert not await manager.ledger.async_note_room_skipped(SERIAL, "run-2", "room-2")
+    assert not await manager.ledger.async_note_queue_change(
+        SERIAL, "run-2", "room-2", skipped=True
+    )
     assert manager.ledger.skipped_room_ids(SERIAL, "run-2") == frozenset()
     manager.repository.robot(SERIAL)["last_run"]["skipped_room_ids"] = "damaged"
     assert manager.ledger.skipped_room_ids(SERIAL, "run-1") == frozenset()
@@ -283,8 +288,8 @@ async def test_plan_run_settles_a_skipped_room_as_skipped(hass) -> None:
             return
         run_id = manager.ledger.active_run_id(serial_number)
         assert run_id is not None
-        await manager.ledger.async_note_room_skipped(
-            serial_number, run_id, "room-kitchen"
+        await manager.ledger.async_note_queue_change(
+            serial_number, run_id, "room-kitchen", skipped=True
         )
         manager.control.cancel(serial_number)
 

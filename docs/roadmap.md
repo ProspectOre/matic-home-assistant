@@ -29,9 +29,9 @@ list what has run on the
 | What the beta notes list as tried on the simulated robot only | Shows that it works on a real robot |
 | [Upgrade drill](upgrade-drill.md) on the final commit, and a backup restored on a real host (PRO-75) | 0.6 changes the saved-map store, and 0.5 can't read the new one |
 | [Installed check](installed-check.md) on the candidate (PRO-74) | Shows what a real host installed and loaded |
-| Before and after photos of a plan's rooms on a real robot (PRO-119) | Tested on the simulated robot only: the clean starting from a parked photo spot, and the trip after docking |
+| Before and after photos of a plan with several rooms, on a floor that was just mopped, and with **Stop** pressed during the photos (PRO-119) | Tried on a real robot in a plan with one room; the rest has run on the simulated robot only |
 | Live updates when messages are lost, or from a robot that never serves the state subscription (PRO-130, PRO-131) | Tested on the simulated robot only. Reconnects have been seen on a real robot |
-| [Floor hazards](floor-hazards.md) after a clean that meets a cable on a real floor: its 🔌 sits where the cable is, and goes once it is picked up and the floor cleaned again (PRO-118) | Read from real maps, but the alert and the map have only run on the simulated robot |
+| [Floor hazards](floor-hazards.md): the mark goes once the item is picked up and the floor cleaned again, and the pet waste alert with its photo (PRO-118) | Tried on a real robot: the alert for a cable left on the floor. The rest has run on the simulated robot only |
 | Matic Map on real phones and tablets, with a screen reader and at high zoom (PRO-144) | Browser tests emulate devices |
 | A home with several floors or several robots (PRO-138) | The [capacity lab](performance-map-lab.md) uses synthetic homes |
 

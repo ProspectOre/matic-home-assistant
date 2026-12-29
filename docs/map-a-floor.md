@@ -4,8 +4,8 @@
 
 An administrator can have the robot map a floor, map on from a spot, find its
 place and divide a floor into rooms again. These send what the Matic app
-sends. **Map from here** has been tried on a robot; the others have run on the
-simulated robot only.
+sends. **Map from here** has been tried on a robot, but not yet to map a whole new
+room; the others have run on the simulated robot only.
 
 ## A new floor
 
