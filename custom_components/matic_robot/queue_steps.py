@@ -115,6 +115,17 @@ def unqueued_rooms(
     return past, waiting
 
 
+def left_rooms(
+    steps: RunSteps, left: Collection[str], room_names: Mapping[str, str]
+) -> list[QueuePast]:
+    """Return the current leg's rooms in ``left``, which still wait for a result."""
+    return [
+        _past_room(room, room_names, confirmed=False)
+        for room in steps.rooms
+        if room.room_id in left
+    ]
+
+
 def queue_settings(
     cleaning_mode: str, coverage_setting: str
 ) -> tuple[CleaningMode | None, CoverageSetting | None]:

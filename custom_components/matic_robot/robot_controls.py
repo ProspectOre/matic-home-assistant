@@ -600,9 +600,9 @@ class RobotControls(RobotCommands):
                     translation_key="queue_change_failed",
                     translation_placeholders={"room": target.name},
                 ) from err
-        if action is QueueAction.SKIP and run_id is not None:
-            await self._plans.ledger.async_note_room_skipped(
-                serial_number, run_id, target.id
+        if run_id is not None:
+            await self._plans.ledger.async_note_queue_change(
+                serial_number, run_id, target.id, skipped=action is QueueAction.SKIP
             )
         self._fire_queue_changed(
             action, QueueTarget("room", target.id, target.name), run_id

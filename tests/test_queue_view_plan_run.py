@@ -10,6 +10,7 @@ from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.matic_robot.client import CleaningMode, CoverageSetting
 from custom_components.matic_robot.client.models import Room
+from custom_components.matic_robot.client.queue_progress import RoomsLeft
 from custom_components.matic_robot.client.queue_snapshot import QueueRoom, QueueSnapshot
 from custom_components.matic_robot.plan_records import RecoveryCheckpoint
 from custom_components.matic_robot.queue_steps import run_steps
@@ -72,7 +73,7 @@ def _floor_room(protocol_id, name, room_id):
     )
 
 
-def _runtime(checkpoint, *, current_area="Rug", queue=None, skipped=()):
+def _runtime(checkpoint, *, current_area="Rug", queue=None, skipped=(), left=()):
     floor = SimpleNamespace(
         mission_id=1,
         partition_id_wire=b"floor",
@@ -89,7 +90,10 @@ def _runtime(checkpoint, *, current_area="Rug", queue=None, skipped=()):
         native_session_activity=lambda: True,
     )
     run = SimpleNamespace(
-        run_id="run-1", live_checkpoint=checkpoint, skipped_room_ids=frozenset(skipped)
+        run_id="run-1",
+        live_checkpoint=checkpoint,
+        skipped_room_ids=frozenset(skipped),
+        rooms_left=RoomsLeft("session", dict.fromkeys(left)) if left else None,
     )
     history = SimpleNamespace(running_run=lambda _serial: run)
     editor = SimpleNamespace(
@@ -420,6 +424,38 @@ async def test_an_unread_robot_queue_reports_no_room_as_left(monkeypatch):
 
     assert body["source"] == "current_room"
     assert _past(body) == [("room", "room-kitchen", True)]
+
+
+@pytest.mark.parametrize(
+    ("current_area", "source"), [("Hall", "current_room"), ("Porch", "unavailable")]
+)
+async def test_an_unread_robot_queue_keeps_the_rooms_the_run_saw_it_leave(
+    monkeypatch, current_area, source
+):
+    checkpoint = _checkpoint(
+        [_room("room-kitchen"), _room("room-study"), _room("room-hall"), RUG],
+        leg_index=0,
+    )
+    left = ["Kitchen", "Study", "Gone", *(["Hall"] if current_area == "Hall" else [])]
+    runtime = _runtime(
+        checkpoint, current_area=current_area, skipped=["room-study"], left=left
+    )
+
+    body = await _read(monkeypatch, runtime)
+
+    # Study was skipped, "Gone" isn't on this map, and Hall is being cleaned again.
+    assert body["source"] == source
+    assert _past(body) == [("room", "room-kitchen", False)]
+
+
+async def test_a_current_room_outside_the_part_keeps_the_rooms_left(monkeypatch):
+    checkpoint = _checkpoint([_room("room-kitchen"), _room("room-hall")], leg_index=0)
+    runtime = _runtime(checkpoint, current_area="Study", left=["Kitchen"])
+
+    body = await _read(monkeypatch, runtime)
+
+    assert [step["id"] for step in body["steps"]] == ["room-study"]
+    assert _past(body) == [("room", "room-kitchen", False)]
 
 
 def test_later_rooms_keep_their_plan_name_and_known_settings_only():

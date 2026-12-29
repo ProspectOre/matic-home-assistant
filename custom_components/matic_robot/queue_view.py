@@ -23,7 +23,13 @@ from .map_schema import QueueSnapshot as QueueProjection
 from .plan_model import CleaningRoom
 from .plan_records import LastRun, RecoveryCheckpoint
 from .queue_revision import queue_revision
-from .queue_steps import RunSteps, queue_settings, run_steps, unqueued_rooms
+from .queue_steps import (
+    RunSteps,
+    left_rooms,
+    queue_settings,
+    run_steps,
+    unqueued_rooms,
+)
 
 QUEUE_READ_SECONDS = 12
 
@@ -109,8 +115,13 @@ class MaticQueueView(HomeAssistantView):
         if snapshot is not None:
             current = rooms.get(snapshot.current_region_id)
         # What the run is past stays known while what the robot is on does not.
-        if current is None or (steps is not None and steps.on_area):
+        if steps is not None and steps.on_area:
             return _response(entry_id, run_id, "unavailable", None, [], steps)
+        left = _left_rooms(current_run, steps, floor.rooms, current)
+        if current is None:
+            return _response(
+                entry_id, run_id, "unavailable", None, [], steps, unconfirmed=left
+            )
         later = list(steps.later) if steps is not None else []
         if snapshot is not None:
             rows = _robot_rows(snapshot.rooms, rooms, current.id)
@@ -149,7 +160,13 @@ class MaticQueueView(HomeAssistantView):
         )
         if fallback:
             return _response(
-                entry_id, run_id, "current_room", current.id, fallback + later, steps
+                entry_id,
+                run_id,
+                "current_room",
+                current.id,
+                fallback + later,
+                steps,
+                unconfirmed=left,
             )
         row: QueueStep = {
             "kind": "room",
@@ -161,12 +178,35 @@ class MaticQueueView(HomeAssistantView):
             "coverage_setting": None,
         }
         return _response(
-            entry_id, run_id, "current_room", current.id, [row, *later], steps
+            entry_id,
+            run_id,
+            "current_room",
+            current.id,
+            [row, *later],
+            steps,
+            unconfirmed=left,
         )
 
 
 def _checkpoint(run: LastRun | None) -> RecoveryCheckpoint | None:
     return run.live_checkpoint if run is not None else None
+
+
+def _left_rooms(
+    run: LastRun | None,
+    steps: RunSteps | None,
+    rooms: Sequence[Room],
+    current: Room | None,
+) -> list[QueuePast]:
+    """Return the rooms the run saw the robot clean and leave, without its queue."""
+    if run is None or run.rooms_left is None or steps is None:
+        return []
+    left = {resolve_current_queue_room(rooms, area) for area in run.rooms_left.areas}
+    return left_rooms(
+        steps,
+        {room.id for room in left - {current} if room is not None},
+        {room.id: room.name for room in rooms},
+    )
 
 
 def _robot_rows(

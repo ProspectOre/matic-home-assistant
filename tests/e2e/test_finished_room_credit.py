@@ -96,6 +96,35 @@ async def test_skipping_the_current_room_keeps_the_room_before(
     assert results == {"Kitchen": SEEN, "Study": SKIPPED, "Hall": RECORDED}
 
 
+@pytest.mark.parametrize("restart", [False, True], ids=["running", "restarted"])
+async def test_a_room_skipped_and_then_added_back_is_credited(
+    plan: PlanRun, robot: CrossingRobot, results: dict[str, Any], restart: bool
+) -> None:
+    await plan.start("Kitchen", "Study", "Hall")
+    await plan.call(DOMAIN, "skip_room", room="Study")
+    assert _room_names(robot) == ["Kitchen", "Hall"]
+    await plan.call(
+        DOMAIN,
+        "clean_room_again",
+        room="Study",
+        cleaning_mode="vacuum_and_mop",
+        coverage_setting="standard",
+    )
+    assert _room_names(robot) == ["Kitchen", "Hall", "Study"]
+    if restart:
+        assert await plan.hass.config_entries.async_reload(plan.entry.entry_id)
+        await plan.wait_for_recovery()
+        robot.reach("Kitchen")
+        await plan.poll()
+    await _next_room(plan, robot)
+    await _next_room(plan, robot)
+
+    finished = await _end(plan, robot)
+
+    expect_finished(finished, "completed", "all_rooms_verified", 3, "docked", rooms=3)
+    assert results["Study"] == RECORDED
+
+
 async def test_clean_next_keeps_the_room_before(
     plan: PlanRun, robot: CrossingRobot, results: dict[str, Any]
 ) -> None:

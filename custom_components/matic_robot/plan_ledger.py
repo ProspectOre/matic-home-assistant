@@ -1522,20 +1522,20 @@ class PlanLedger:
 
         await self.repository.async_mutate_and_save(serial_number, mutate)
 
-    async def async_note_room_skipped(
-        self, serial_number: str, run_id: str, room_id: str
+    async def async_note_queue_change(
+        self, serial_number: str, run_id: str, room_id: str, *, skipped: bool
     ) -> bool:
-        """Remember a room the owner skipped while this run was cleaning."""
+        """Remember a room the owner skipped in this run, until it is added back."""
 
-        def mutate() -> bool:
+        def mutate() -> bool | None:
             run = self.repository.run_record(serial_number, run_id)
             if run is None or not run.running:
-                return False
-            skipped = self.repository.draft_run(serial_number).setdefault(
-                "skipped_room_ids", []
+                return None
+            if skipped is (room_id in run.skipped_room_ids):
+                return None
+            self.repository.draft_run(serial_number)["skipped_room_ids"] = sorted(
+                run.skipped_room_ids ^ {room_id}
             )
-            if room_id not in skipped:
-                skipped.append(room_id)
             return True
 
         return bool(await self.repository.async_mutate_and_save(serial_number, mutate))

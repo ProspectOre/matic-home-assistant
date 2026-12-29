@@ -49,9 +49,9 @@ the selected robot and is polled only during a live clean.
   custom areas, each with its mode and coverage.
 - During a plan run, a room or custom area stays in the list with a tick once
   the run confirms it. The robot can drop a room from its queue before the run
-  has a result, and then the room says **Waiting for its result**. Skipped
-  rooms and areas are left out. A clean started in the Matic app has no such
-  record, so its finished rooms leave the list.
+  has a result, and then the room says **Waiting for its result**. Skipped rooms
+  and areas are left out. A clean started in the Matic app has no such record, so
+  its finished rooms leave the list.
 
 The list never changes order before Home Assistant confirms a change. While
 a change is pending, another change cannot be sent. After a timeout, check
@@ -77,10 +77,10 @@ then a notice says what changed.
 ## Plan runs
 
 A plan run keeps ownership of the clean. A room skipped during a plan run is
-recorded as skipped: it gets no completion credit, fires
-`matic_robot_room_skipped` with the run's `run_id` when the run settles, and
-keeps its place in the plan's rotation, so the next run still treats it as
-due. Run history shows it as **Skipped**.
+recorded as skipped: it gets no completion credit, fires `matic_robot_room_skipped`
+with the run's `run_id` when the run settles, and stays due for the next run. Run
+history shows it as **Skipped**. **Clean room again** in the same clean undoes the
+skip once the robot confirms it, and the room counts if cleaned in the plan's mode.
 
 After any change, the robot's record of the clean lists only the rooms on the
 new list, so the run counts the rooms finished before it [from what Home Assistant saw](native-cleaning-results.md#rooms-finished-before-a-queue-change).
