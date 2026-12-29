@@ -1,7 +1,7 @@
 # Roadmap
 
 [Releases](https://github.com/ProspectOre/matic-home-assistant/releases) ·
-[0.6 beta 2 notes](release-notes-0.6.0-beta2.md) · [Compatibility](firmware-compatibility.md)
+[0.6 beta 4 notes](release-notes-0.6.0-beta4.md) · [Compatibility](firmware-compatibility.md)
 
 What is planned, with what each item waits on. Nothing here is a promise or a
 date. 0.6 is built and tested on `release/0.6`; `main` holds the 0.5 stable
