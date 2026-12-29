@@ -64,7 +64,9 @@ The beta notes describe each change in full:
 1. **Be on 0.5.4 or later.** From anything older, install 0.5.4 and restart once first.
 2. **Back up Home Assistant** and check that the backup completed. It is the way back to 0.5,
    which can't read the maps 0.6 saves.
-3. **Let the robot finish and dock.** A plan that the update cuts off isn't carried on.
+3. **Let the robot finish and dock.** A plan that the update interrupts carries on where it
+   can, or ends without credit for rooms Home Assistant can't confirm.
+   [Restart recovery](restart-recovery.md)
 4. **Update Matic (Unofficial) in HACS**, then restart Home Assistant. For a manual install,
    unpack `matic_robot.zip` from the release into `custom_components/matic_robot`.
 5. **Open Matic Map** and check that the live map loads.
