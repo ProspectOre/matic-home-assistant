@@ -31,14 +31,12 @@ def _workflow(name: str) -> dict[Any, Any]:
 @pytest.mark.parametrize(
     "name", [name for name, kind in CONTRACT["workflows"].items() if kind == "ci"]
 )
-def test_ci_runs_for_every_merge_into_main_and_release_branches(name: str) -> None:
+def test_ci_runs_for_every_merge_into_main(name: str) -> None:
     """A shared push group would drop the queued run of an earlier merge."""
     workflow = _workflow(name)
-    assert workflow[True]["push"]["branches"] == ["main", "release/**"]
-    assert (
-        "github.event_name == 'push' && github.sha || github.ref"
-        in workflow["concurrency"]["group"]
-    )
+    assert workflow[True]["push"]["branches"] == ["main"]
+    group = workflow["concurrency"]["group"]
+    assert "github.event_name == 'push' && github.sha ||" in group
 
 
 def test_browser_shards_keep_the_traces_of_retried_tests() -> None:

@@ -448,7 +448,7 @@ def test_release_takes_the_newest_passing_test_run_that_kept_the_zip(
     ]
 
     kept.clear()
-    with pytest.raises(release.ReleaseError, match="run Test on this branch"):
+    with pytest.raises(release.ReleaseError, match="re-run all jobs"):
         release.built_by_test("c" * 40)
 
 
@@ -465,11 +465,10 @@ def test_release_takes_the_newest_passing_test_run_that_kept_the_zip(
             {
                 "workflow_runs": [
                     {"id": 3, "event": "pull_request"},
-                    {"id": 2, "event": "workflow_dispatch"},
                     {"id": 1, "event": "push"},
                 ]
             },
-            ["2", "1"],
+            ["1"],
         ),
         # An expired zip cannot be downloaded, so its run is passed over.
         (

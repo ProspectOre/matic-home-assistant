@@ -4,7 +4,7 @@
 Usage: agent-text-check.py [REPO_ROOT]
 One canonical copy is kept by the repository owner. A repository that uses it
 vendors it byte-identical at .github/scripts/agent-text-check.py and runs it in
-`ci`; nothing verifies that the copy matches.
+`ci`; the owner's daily check reports copies that differ.
 Optional REPO_ROOT/.github/agent-text.json:
   {"agent_docs": ["docs/agent-*.md"], "line_limits": {"docs/big.md": 300},
    "secret_allow": ["App/fixture.pem"], "reference_skip": ["projects/*.md"],
@@ -162,7 +162,8 @@ def commits_to_check(root, pr):
     if found is None or len(found) < count:
         return [("pull request commits", "", None)]
     landed = default_tip(root, pr)
-    return pr_log(root, base, head, landed) if landed else found
+    found = pr_log(root, base, head, landed) if landed else found
+    return [("pull request commits", "", None)] if found is None else found
 
 
 def default_tip(root, pr):

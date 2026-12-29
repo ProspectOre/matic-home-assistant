@@ -4,8 +4,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
   push:
-    branches: [main, "release/**"]
-  workflow_dispatch:
+    branches: [main]
 
 permissions:
   contents: read
@@ -19,11 +18,7 @@ env:
 # A push gets its own group: a shared one drops the queued run when another
 # merge lands behind it.
 concurrency:
-  group: >-
-    ${{ github.workflow }}-${{
-    github.event_name == 'push' && github.sha || github.ref }}-${{
-    github.event.action == 'edited' && !github.event.changes.base
-    && github.run_id || 'code' }}
+  group: "${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || github.event.action == 'edited' && !github.event.changes.base && github.run_id || 'code' }}"
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

@@ -74,6 +74,7 @@ line-length = 88
 # Vendored byte-identical from the shared contract checks; linted at their source.
 extend-exclude = [
   ".github/scripts/agent-text-check.py",
+  ".github/scripts/delivery-contract.py",
   ".github/scripts/test_agent_text_check.py",
 ]
 

@@ -29,9 +29,7 @@ INTEGRATION = Path("custom_components/matic_robot")
 PANEL = (INTEGRATION / "matic_icons.js", INTEGRATION / "map_studio_v4")
 ARCHIVE = Path("dist/matic_robot.zip")
 # A pull request run builds the merge into its base, not the commit itself.
-BUILT_ITSELF = (
-    '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")'
-)
+BUILT_ITSELF = '.workflow_runs[] | select(.event == "push")'
 # Artifacts GitHub still keeps; it deletes them after their retention.
 KEPT = ".artifacts[] | select(.expired | not) | .id"
 TAG = re.compile(
@@ -134,7 +132,7 @@ def built_by_test(sha: str) -> str:
             return run
     raise ReleaseError(
         f"no passing Test run of {sha} kept {ARCHIVE.name}; "
-        "run Test on this branch, then release"
+        "re-run all jobs of its Test run on main, then release"
     )
 
 

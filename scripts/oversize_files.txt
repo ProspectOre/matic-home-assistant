@@ -1,3 +1,4 @@
+.github/scripts/delivery-contract.py 1459
 custom_components/matic_robot/area_binding_geometry.py 1629
 custom_components/matic_robot/config_flow.py 1598
 custom_components/matic_robot/managed_observation.py 1030

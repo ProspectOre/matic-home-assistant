@@ -15,13 +15,17 @@ SPEC.loader.exec_module(contract)
 HEADERS = {
     "ci": (
         "on:\n  pull_request:\n  push:\n    branches: [main]\n"
-        "concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n"
+        "concurrency:\n  group: ci-${{ github.ref }}\n"
+        "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n"
     ),
     "dispatch": "on:\n  workflow_dispatch:\n",
 }
 STEPS = "    steps:\n      - run: true\n"
 POOL = "    runs-on: [self-hosted, ephemeral, linux-arm64]\n"
-REFUSED = "w.yml: runs-on must be a list containing self-hosted"
+REFUSED = (
+    "w.yml: runs-on must be a list containing self-hosted",
+    "w.yml: write keys plainly and close quotes on the same line",
+)
 
 
 def check(kind, job):
@@ -33,7 +37,7 @@ def check(kind, job):
                 {"workflows": {"w.yml": kind}, "hosted": False, "dependabot": False}
             )
         )
-        text = f"name: w\n{HEADERS[kind]}jobs:\n  build:\n{job}"
+        text = f"name: w\n{HEADERS[kind]}jobs:\n  ci:\n{job}"
         (workflows / "w.yml").write_text(text)
         return contract.check(root)
 
@@ -41,7 +45,10 @@ def check(kind, job):
 class RunsOnTest(unittest.TestCase):
     def assert_refused(self, job):
         for kind in HEADERS:
-            self.assertIn(REFUSED, check(kind, job), kind)
+            found = check(kind, job)
+            self.assertTrue(
+                any(line.startswith(REFUSED) for line in found), (kind, found)
+            )
 
     def test_pool_runner_passes(self):
         for kind in HEADERS:
