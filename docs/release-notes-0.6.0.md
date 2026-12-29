@@ -85,10 +85,14 @@ afterwards:
   0.5 used vacuum and mop with standard coverage.
 - **Automations that start a plan at set times** keep working. If you add a schedule for the
   same plan and time, turn the automation off, or the plan can run twice.
-- **Who can do what.** Saving or deleting a plan needs an administrator. Everyone in the
-  household can open Matic Map; to keep it to administrators, disable the robot's `Map`
-  camera. [Privacy](privacy.md#map-access)
-- **Custom areas saved before 0.5** that 0.5 never updated must be redrawn. A Repair lists them.
+- **Scripts and dashboards for people who aren't administrators.** Saving or deleting a plan,
+  resetting its history or room schedules, and the firmware research actions now refuse them,
+  also through a script they run. For other actions they need control of every entity the
+  target names, not only the vacuum. Automations with no user behind them still work.
+- **Who sees the map.** Everyone in the household can open Matic Map. To keep it to
+  administrators, disable the robot's `Map` camera. [Privacy](privacy.md#map-access)
+- **Custom areas saved before 0.5** that 0.5 never updated must be redrawn. A
+  Repair lists them, and plans that use them won't run until they are.
 - **Assistant tools** see only a robot whose vacuum is exposed under **Settings > Voice
   assistants > Expose**.
 
