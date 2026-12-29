@@ -679,6 +679,7 @@ _HOUSEHOLD_DOCS = (
     "docs/queue-changes.md",
     "docs/release-notes-0.5.0.md",
     "docs/release-notes-0.6.0-beta1.md",
+    "docs/release-notes-0.6.0.md",
     "docs/room-schedules.md",
     "docs/troubleshooting.md",
 )
