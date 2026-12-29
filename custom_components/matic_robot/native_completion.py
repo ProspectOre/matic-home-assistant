@@ -141,6 +141,20 @@ def records_for_dispatch(
     return owned
 
 
+def _names_mission_room(
+    session: CleaningSession, target: str, session_hash: str | None
+) -> bool:
+    """Whether a record is of a one-room mission for ``target``.
+
+    The mission's own record, known by ``session_hash``, also names the rooms
+    the owner added to the robot's queue. Another record has to name one room.
+    """
+    names = tuple(native_room_key(name) for name in session.rooms)
+    if session_hash is None:
+        return names == (target,)
+    return len(names) == len(set(names)) and target in names
+
+
 def match_single_room_completions(
     records: Iterable[CleaningSessionRecord],
     *,
@@ -160,7 +174,7 @@ def match_single_room_completions(
         if not session_overlaps_dispatch(session, dispatched_at, now):
             continue
         # The ordering checks rule out future starts because ended <= now.
-        if tuple(native_room_key(name) for name in session.rooms) != (target,):
+        if not _names_mission_room(session, target, session_hash):
             continue
         duration = room_completion_duration(
             session,
@@ -304,6 +318,67 @@ def leg_room_results(
     return evidence, robot_ended
 
 
+def names_leg_rooms(
+    session: CleaningSession, targets: Collection[str], session_hash: str | None
+) -> bool:
+    """Whether a record names rooms as the record of a leg over ``targets`` would.
+
+    Native names are exact strings; normalized aliases must not collapse
+    distinct rooms into one completion credit. The mission's own record can
+    also name rooms the owner added.
+    """
+    names = [name.strip().casefold() for name in session.rooms]
+    if not names or len(names) != len(set(names)):
+        return False
+    return session_hash is not None or all(name in targets for name in names)
+
+
+def match_ended_room(
+    records: Iterable[CleaningSessionRecord],
+    *,
+    room_name: str,
+    cleaning_mode: str | None,
+    dispatched_at: datetime,
+    now: datetime,
+    baseline: Collection[bytes] | None,
+    session_hash: str | None,
+    observed_at: str | None,
+) -> list[tuple[CleaningSessionRecord, tuple[str | UnknownFinish, int | None]]]:
+    """Return the records, at most two, that credit an ended one-room mission.
+
+    A room added later can drop a room the run saw finished from the mission's
+    own record, which then gives no duration for it.
+    """
+    records = tuple(records)
+    matches: list[tuple[CleaningSessionRecord, int | None]] = [
+        (match.record, match.duration_seconds)
+        for match in match_single_room_completions(
+            records,
+            baseline=baseline,
+            session_hash=session_hash,
+            room_name=room_name,
+            cleaning_mode=cleaning_mode,
+            dispatched_at=dispatched_at,
+            now=now,
+        )
+    ]
+    if not matches and observed_at is not None and session_hash is not None:
+        matches = [
+            (record, None)
+            for record in records_after_queue_change(
+                records,
+                room_name=room_name,
+                dispatched_at=dispatched_at,
+                now=now,
+                session_hash=session_hash,
+            )
+        ]
+    return [
+        (record, (room_finish_time(record.session, observed_at), duration))
+        for record, duration in matches
+    ]
+
+
 def match_single_room_robot_ended(
     records: Iterable[CleaningSessionRecord],
     *,
@@ -321,7 +396,7 @@ def match_single_room_robot_ended(
         session = record.session
         if not session_overlaps_dispatch(session, dispatched_at, now):
             continue
-        if tuple(native_room_key(name) for name in session.rooms) != (target,):
+        if not _names_mission_room(session, target, session_hash):
             continue
         if not (ended := room_robot_ended(session, room_name, cleaning_mode)):
             continue
@@ -375,7 +450,7 @@ def has_cancelled_single_room_record(
     return any(
         record.session.stop_reason in _CANCELLED_STOP_REASONS
         and session_overlaps_dispatch(record.session, dispatched_at, now)
-        and tuple(native_room_key(name) for name in record.session.rooms) == (target,)
+        and _names_mission_room(record.session, target, session_hash)
         for record in records_for_dispatch(records, baseline, session_hash) or ()
     )
 
@@ -398,8 +473,7 @@ def match_session_room_completions(
         session = record.session
         if not session_overlaps_dispatch(session, dispatched_at, now):
             continue
-        room_keys = tuple(native_room_key(name) for name in session.rooms)
-        if len(room_keys) != len(set(room_keys)) or target not in room_keys:
+        if not _names_mission_room(session, target, session_hash):
             continue
         duration = room_completion_duration(
             session,

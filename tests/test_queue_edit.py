@@ -117,6 +117,19 @@ def _events(hass, *names: str) -> list[Any]:
     return record_events(hass, *(f"matic_robot_{name}" for name in names))
 
 
+async def test_a_room_skipped_from_a_later_leg_stays_skipped_when_added_back(
+    hass,
+) -> None:
+    manager, _run, editor = await _running_plan(hass)
+    await editor.async_edit(QueueAction.SKIP, QueueTarget("room", "room-2", "Study"))
+
+    assert not await manager.ledger.async_note_queue_change(
+        SERIAL, "run-1", STUDY.room_id, skipped=False
+    )
+
+    assert manager.ledger.skipped_room_ids(SERIAL, "run-1") == {"room-2"}
+
+
 async def test_skipping_a_room_in_a_later_leg_settles_it(hass) -> None:
     manager, run, editor = await _running_plan(hass)
     events = _events(hass, "room_skipped")

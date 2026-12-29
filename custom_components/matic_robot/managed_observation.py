@@ -37,12 +37,12 @@ from .native_completion import (
     UnknownFinish,
     has_cancelled_single_room_record,
     leg_room_results,
-    match_single_room_completions,
+    match_ended_room,
     match_single_room_robot_ended,
+    names_leg_rooms,
     native_room_key,
     records_for_dispatch,
     report_verified_session,
-    room_finish_time,
     session_overlaps_dispatch,
 )
 from .native_history import OEM_STOP_RECONCILIATION_SECONDS
@@ -138,14 +138,7 @@ async def async_verify_leg_completion(
                     session = record.session
                     if not session_overlaps_dispatch(session, dispatched_at, now):
                         continue
-                    names = [name.strip().casefold() for name in session.rooms]
-                    if (
-                        not names
-                        or len(names) != len(set(names))
-                        or any(name not in targets for name in names)
-                    ):
-                        # Native names are exact strings; normalized aliases must
-                        # not collapse distinct rooms into one completion credit.
+                    if not names_leg_rooms(session, targets, session_hash):
                         continue
                     matches.append(record)
                 if len(matches) == 1:
@@ -423,7 +416,8 @@ async def async_adjudicate_room_end(
     attempts: int | None = None,
     allow_active_cleaning: bool = False,
     on_verified_session: Callable[[str], None] | None = None,
-    on_verified_completion: Callable[[str | UnknownFinish, int], None] | None = None,
+    on_verified_completion: Callable[[str | UnknownFinish, int | None], None]
+    | None = None,
     observed_at: str | None = None,
     session_hash: str | None = None,
 ) -> NativeRoomVerdict | RobotEnded:
@@ -457,7 +451,7 @@ async def async_adjudicate_room_end(
                     robot, cancel_event, allow_active_cleaning, session_hash
                 )
                 now = dt_util.utcnow()
-                matches = match_single_room_completions(
+                matches = match_ended_room(
                     records,
                     baseline=baseline,
                     session_hash=session_hash,
@@ -465,6 +459,7 @@ async def async_adjudicate_room_end(
                     cleaning_mode=room.cleaning_mode,
                     dispatched_at=dispatched_at,
                     now=now,
+                    observed_at=observed_at,
                 )
                 robot_ended = match_single_room_robot_ended(
                     records,
@@ -478,13 +473,10 @@ async def async_adjudicate_room_end(
                 if len(matches) + len(robot_ended) > 1:
                     return NativeRoomVerdict.UNVERIFIED
                 if matches:
-                    match = matches[0]
+                    record, credit = matches[0]
                     if on_verified_completion is not None:
-                        on_verified_completion(
-                            room_finish_time(match.record.session, observed_at),
-                            match.duration_seconds,
-                        )
-                    report_verified_session(match.record.key, on_verified_session)
+                        on_verified_completion(*credit)
+                    report_verified_session(record.key, on_verified_session)
                     return NativeRoomVerdict.COMPLETED
                 if robot_ended:
                     return robot_ended[0][1]

@@ -1,6 +1,7 @@
 """Synthetic command-specific native completion evidence."""
 
 import asyncio
+from dataclasses import replace
 from datetime import timedelta
 from unittest.mock import AsyncMock
 
@@ -719,3 +720,42 @@ async def test_stale_pause_without_a_session_hash_is_still_a_takeover():
             attempts=1,
         )
     session_identity.assert_not_awaited()
+
+
+@pytest.mark.parametrize("own_record", [True, False])
+@pytest.mark.parametrize("name", ["Study", "Den"])
+async def test_only_the_missions_own_record_may_name_other_rooms(own_record, name):
+    """Rooms the owner added join the mission's record, or replace a finished one."""
+    key = bytes.fromhex("1214121209010203040506070811090a0b0c0d0e0f10")
+    session = decode_cleaning_session(_session_payload(_vfield(5, 2) + _vfield(6, 1)))
+    assert session is not None
+    session = replace(session, rooms=(name, "Hall"))
+    reader = AsyncMock(return_value=(CleaningSessionRecord(key, session),))
+    room = CleaningRoom("study", "Study", "vacuum", "standard")
+    dispatched = dt_util.utcnow() - timedelta(seconds=90)
+    credits: list[object] = []
+    arguments = {
+        "robot": FakeRobot().port(),
+        "attempts": 1,
+        "session_hash": native_session_hash(key) if own_record else None,
+    }
+
+    for report in (None, lambda ended, seconds: credits.append(seconds)):
+        verdict = await async_adjudicate_room_end(
+            reader,
+            frozenset(),
+            room,
+            dispatched,
+            observed_at=dt_util.utcnow().isoformat(),
+            on_verified_completion=report,
+            **arguments,
+        )
+        assert verdict is (
+            NativeRoomVerdict.COMPLETED if own_record else NativeRoomVerdict.UNVERIFIED
+        )
+    assert credits == ([30 if name == "Study" else None] if own_record else [])
+    if name == "Study":
+        leg = await async_verify_leg_completion(
+            reader, frozenset(), [room], dispatched, **arguments
+        )
+        assert leg == ({"study": (session.ended_at, 30)} if own_record else None)

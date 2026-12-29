@@ -355,3 +355,52 @@ async def test_a_room_before_a_skip_shows_when_it_was_finished(
     latest = history.snapshot(robot.serial_number)["last_completed_by_room"][kitchen.id]
     assert dt_util.parse_datetime(latest["at"]) > dt_util.parse_datetime(before[0])
     assert latest["duration_seconds"] is None
+
+
+@pytest.mark.parametrize("rooms", [("Kitchen",), ("Kitchen", "Study")])
+async def test_an_added_room_keeps_the_credit_of_the_plans_own(
+    plan: PlanRun,
+    robot: CrossingRobot,
+    results: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    rooms: tuple[str, ...],
+) -> None:
+    """The robot's record of the clean then names a room the plan doesn't."""
+    monkeypatch.setattr(
+        managed_observation_module, "SESSION_HISTORY_TIMEOUT_SECONDS", 2
+    )
+    await plan.start(*rooms)
+    await plan.call(
+        DOMAIN,
+        "clean_room_again",
+        room="Den",
+        cleaning_mode="vacuum",
+        coverage_setting="standard",
+    )
+    assert _room_names(robot) == [*rooms, "Den"]
+    for _ in rooms:
+        await _next_room(plan, robot)
+
+    finished = await _end(plan, robot)
+
+    count = len(rooms)
+    expect_finished(
+        finished, "completed", "all_rooms_verified", count, "docked", rooms=count
+    )
+    assert results == dict.fromkeys(rooms, RECORDED)
+
+
+async def test_a_one_room_plan_keeps_its_credit_after_two_added_rooms(
+    plan: PlanRun, robot: CrossingRobot, results: dict[str, Any]
+) -> None:
+    """The second change drops the plan's finished room from the robot's record."""
+    settings = {"cleaning_mode": "vacuum", "coverage_setting": "standard"}
+    await plan.start("Kitchen")
+    await plan.call(DOMAIN, "clean_room_again", room="Den", **settings)
+    await _next_room(plan, robot)
+    await plan.call(DOMAIN, "clean_room_again", room="Hall", **settings)
+    await _next_room(plan, robot)
+
+    await _end(plan, robot)
+
+    assert results == {"Kitchen": SEEN}

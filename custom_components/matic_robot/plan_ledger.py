@@ -1525,13 +1525,19 @@ class PlanLedger:
     async def async_note_queue_change(
         self, serial_number: str, run_id: str, room_id: str, *, skipped: bool
     ) -> bool:
-        """Remember a room the owner skipped in this run, until it is added back."""
+        """Remember a room the owner skipped in this run, until it is added back.
+
+        A room already settled has left the run's parts, so its skip stays.
+        """
 
         def mutate() -> bool | None:
             run = self.repository.run_record(serial_number, run_id)
             if run is None or not run.running:
                 return None
             if skipped is (room_id in run.skipped_room_ids):
+                return None
+            checkpoint = run.live_checkpoint
+            if checkpoint is not None and room_id in checkpoint.settled_room_ids:
                 return None
             self.repository.draft_run(serial_number)["skipped_room_ids"] = sorted(
                 run.skipped_room_ids ^ {room_id}
