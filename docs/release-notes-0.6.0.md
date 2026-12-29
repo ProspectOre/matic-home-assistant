@@ -90,12 +90,15 @@ afterwards:
   also through a script they run. For other actions they need control of every entity the
   target names, not only the vacuum. Automations with no user behind them still work.
 - **Who sees the map.** Everyone in the household can open Matic Map. To keep it to
-  administrators, disable the robot's `Map` camera. [Privacy](privacy.md#map-access)
+  administrators, disable the robot's `Map` camera. [Privacy](privacy.md#map-access) Someone
+  who isn't an administrator can open a saved photo only while they can see the
+  **Latest photo** image.
 - **Custom areas saved before 0.5** that 0.5 never updated must be redrawn. A
   Repair lists them, and plans that use them won't run until they are.
 - **Assistant tools** see only a robot whose vacuum is exposed under **Settings > Voice
   assistants > Expose**.
 
+The beta 1 notes have [the full list](release-notes-0.6.0-beta1.md#before-you-update).
 Some `vacuum.send_command` commands still work but go away in 0.7.
 [Deprecated commands](release-notes-0.6.0-beta1.md#deprecated-removed-in-07)
 
