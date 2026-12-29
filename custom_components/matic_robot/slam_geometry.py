@@ -9,9 +9,7 @@ def mask_contours(mask: np.ndarray) -> tuple[tuple[tuple[int, int], ...], ...]:
     """Trace closed pixel-edge contours with occupied cells on the right."""
     height, width = mask.shape
     edges: set[tuple[tuple[int, int], tuple[int, int]]] = set()
-    for y, x in np.argwhere(mask):
-        x = int(x)
-        y = int(y)
+    for y, x in np.argwhere(mask).tolist():
         if y == 0 or not mask[y - 1, x]:
             edges.add(((x, y), (x + 1, y)))
         if x == width - 1 or not mask[y, x + 1]:
