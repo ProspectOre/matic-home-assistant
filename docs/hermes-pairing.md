@@ -2,22 +2,20 @@
 
 [Documentation](README.md) · [Install](../README.md#install)
 
-Pairing gives Home Assistant its own local robot credential. Use the host's
-Bluetooth adapter; proxies cannot complete it. Normal use is over the LAN.
-A host without an adapter can [paste a pairing made on another
-device](#pair-on-another-device) (experimental).
+Pair with a Bluetooth adapter on the Home Assistant host. A proxy cannot
+pair the robot. After pairing, Home Assistant connects over your local network.
+Without an adapter, try [pairing on another device](#pair-on-another-device) (experimental).
 
 ## Setup
 
 1. Place the local Bluetooth adapter within a few feet of the robot.
 2. In the Matic app, open **Settings > Connectivity > Add another user** and turn on Pairing mode.
 3. Choose **Start pairing** in Home Assistant.
-4. Enter the six-digit code shown on the robot as soon as Home Assistant asks.
+4. Enter the six-digit code from the robot. Choose **Check code** and keep the window open until setup finishes.
 
-The code lasts roughly 20 seconds. If it expires or is rejected, turn Pairing
-mode off and on before retrying. The robot may stay on its idle screen until
-the Bluetooth exchange starts. Home Assistant saves the credential only after
-a successful authenticated connection; the displayed code is never stored.
+The code lasts about 20 seconds. It appears once Bluetooth connects.
+Home Assistant saves a credential after it connects to the robot and verifies
+the pairing. It never stores the displayed code.
 
 ## Home Assistant Container
 
@@ -42,7 +40,8 @@ Home Assistant OS configures these requirements automatically.
 | --- | --- |
 | No local Matic found | Move the local adapter closer, reopen Pairing mode, and retry promptly. |
 | Visible only through a proxy | Temporarily disable proxies and move the host's adapter closer. |
-| Code expired or rejected | Turn Pairing mode off and on; use the new code. |
+| Code expired or rejected | Turn Pairing mode off and on. Use the new code. |
+| Setup window closed after you entered the code | Open **Settings > Devices & services > Matic (Unofficial)**. If the robot appears under **Needs attention**, open its menu and choose **Reload** before trying to pair again. |
 | Bluetooth connection fails | Check distance and obstructions. A proxy detecting Matic does not prove the local adapter can connect. |
 | Local adapter sees no nearby devices | Reload Bluetooth or replug the adapter. Reboot the host if scanning still fails. |
 | Pairing hangs or times out | Setup gives up after 5 minutes. Read the `matic_robot` warning in **Settings > System > Logs**; it identifies the failing stage. |

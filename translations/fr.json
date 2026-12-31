@@ -1740,7 +1740,7 @@
   "Enter the robot's code": "Saisissez le code du robot",
   "Type the six-digit code from the robot's screen now. It expires after about 20 seconds.": "Saisissez maintenant le code à six chiffres affiché sur l’écran du robot. Il expire après environ 20 secondes.",
   "Six-digit code": "Code à six chiffres",
-  "Home Assistant never saves the code.": "Home Assistant n’enregistre jamais le code.",
+  "Home Assistant never saves the code. Keep this window open until setup finishes.": "Home Assistant n’enregistre jamais le code. Gardez cette fenêtre ouverte jusqu’à la fin de la configuration.",
   "Check code": "Vérifier le code",
   "Paste the saved pairing": "Collez le jumelage enregistré",
   "Experimental: use a pairing made on another device with the community pairing tool ([how it works]({import_help_url})). Run the tool there while the robot shows its code, then copy what it saves. Home Assistant checks it against the robot over the network before saving anything. Treat it like a password: anyone holding it can control the robot.": "Expérimental : utilisez un jumelage créé sur un autre appareil avec l’outil de la communauté ([fonctionnement]({import_help_url})). Lancez-y l’outil pendant que le robot affiche son code, puis copiez ce qu’il enregistre. Home Assistant le vérifie auprès du robot par le réseau avant d’enregistrer quoi que ce soit. Traitez-le comme un mot de passe : quiconque le possède peut contrôler le robot.",

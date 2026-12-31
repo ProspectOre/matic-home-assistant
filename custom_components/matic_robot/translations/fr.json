@@ -1825,7 +1825,7 @@
           "passkey": "Code à six chiffres"
         },
         "data_description": {
-          "passkey": "Home Assistant n’enregistre jamais le code."
+          "passkey": "Home Assistant n’enregistre jamais le code. Gardez cette fenêtre ouverte jusqu’à la fin de la configuration."
         },
         "submit": "Vérifier le code"
       },

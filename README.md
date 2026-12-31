@@ -59,8 +59,9 @@ Set the robot up and map your home in the Matic app first.
 4. Place the robot near Home Assistant's Bluetooth adapter. In the Matic app,
    open **Settings > Connectivity > Add another user** and turn on Pairing mode.
 5. Choose **Start pairing** in Home Assistant. When prompted, enter the six-digit
-   code from the robot's screen. If the code expires after about 20 seconds,
-   turn Pairing mode off and back on, then choose **Start pairing** again.
+   code from the robot's screen and choose **Check code**. Keep the window
+   open until setup finishes. If the code expires after about 20 seconds, turn
+   Pairing mode off and back on, then choose **Start pairing** again.
 
 To install without HACS, download `matic_robot.zip` from a
 [release](https://github.com/ProspectOre/matic-home-assistant/releases),

@@ -1825,7 +1825,7 @@
           "passkey": "Six-digit code"
         },
         "data_description": {
-          "passkey": "Home Assistant never saves the code."
+          "passkey": "Home Assistant never saves the code. Keep this window open until setup finishes."
         },
         "submit": "Check code"
       },

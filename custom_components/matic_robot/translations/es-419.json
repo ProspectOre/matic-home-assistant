@@ -1825,7 +1825,7 @@
           "passkey": "Código de seis dígitos"
         },
         "data_description": {
-          "passkey": "Home Assistant nunca guarda el código."
+          "passkey": "Home Assistant nunca guarda el código. Mantén esta ventana abierta hasta que termine la configuración."
         },
         "submit": "Comprobar código"
       },

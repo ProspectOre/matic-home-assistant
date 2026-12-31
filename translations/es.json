@@ -1744,7 +1744,7 @@
   "Enter the robot's code": "Escribe el código del robot",
   "Type the six-digit code from the robot's screen now. It expires after about 20 seconds.": "Escribe ahora el código de seis dígitos de la pantalla del robot. Caduca a los 20 segundos, más o menos.",
   "Six-digit code": "Código de seis dígitos",
-  "Home Assistant never saves the code.": "Home Assistant nunca guarda el código.",
+  "Home Assistant never saves the code. Keep this window open until setup finishes.": "Home Assistant nunca guarda el código. Mantén esta ventana abierta hasta que termine la configuración.",
   "Check code": "Comprobar código",
   "Paste the saved pairing": "Pega la vinculación guardada",
   "Experimental: use a pairing made on another device with the community pairing tool ([how it works]({import_help_url})). Run the tool there while the robot shows its code, then copy what it saves. Home Assistant checks it against the robot over the network before saving anything. Treat it like a password: anyone holding it can control the robot.": "Experimental: usa una vinculación creada en otro dispositivo con la herramienta de la comunidad ([cómo funciona]({import_help_url})). Ejecuta allí la herramienta mientras el robot muestra su código y copia lo que guarda. Home Assistant la comprueba con el robot por la red antes de guardar nada. Trátala como una contraseña: quien la tenga puede controlar el robot.",
