@@ -96,7 +96,7 @@ export const statusCopy = (
       ? t("v4_room_estimate", "About {percent}% of this room", { percent: timing.percent }) : undefined;
   };
   if (!state.host.connected) return { title: t("v4_reconnecting", "Reconnecting to Home Assistant"), detail: canShowLiveMap(state) ? t("v4_last_map_read_only", "Last known map · read only") : "" };
-  if (state.host.robotCount === 0) return { title: t("v4_no_robot_short", "Connect a robot"), detail: t("v4_no_robot_body", "Add a robot or check its connection.") };
+  if (state.host.robotCount === 0) return { title: t("v4_no_robot_short", "Connect a robot"), detail: t("v4_no_robot_body", "Add a robot you’ve set up in the Matic app or check its connection.") };
   if (isSelectedRobotUnavailable(state)) return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
   if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state)
     ? t("v4_offline_map", "Showing the last map. Check power and Wi-Fi.")

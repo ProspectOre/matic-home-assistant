@@ -319,8 +319,9 @@ test("first setup leads to the live map without a clean @mobile", async ({ page 
   await expect(link).toBeInViewport({ ratio: 1 });
   await expect(gallery.locator(".robot-name, .workspace-toggle")).toHaveCount(0);
   await expect(gallery.locator(".now-title")).toHaveText("Connect a robot");
-  await expect(gallery.locator(".now-detail")).toHaveText("Add a robot or check its connection.");
+  await expect(gallery.locator(".now-detail")).toHaveText("Add a robot you’ve set up in the Matic app or check its connection.");
   await expect(gallery.locator(".map-message")).toHaveText("Your map will appear here");
+  await expect(gallery.locator('[part="map-message-text"]')).toBeInViewport({ ratio: 1 });
   await expect(clean).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("first-setup.png"), scale: "css", animations: "disabled" });
   await gallery.evaluate((element) => element.setScenario("map-unavailable"));

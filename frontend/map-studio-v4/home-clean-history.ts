@@ -175,6 +175,25 @@ export const cleanBarStyles = css`
   }
 `;
 
+// Setup has a caption. During recovery the status card already explains the problem.
+const emptyMap = (setup: boolean) => html`<style>
+  .map-canvas::part(missing-map) {
+    background: transparent; box-shadow: none; border: 0; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80' fill='none' stroke='%237b8c99' stroke-width='2.5' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M8 20 29 12 51 20 72 12V60L51 68 29 60 8 68Z M29 12V60 M51 20V68'/%3E%3Cpath d='M17 44Q22 24 36 39T63 32' stroke-dasharray='3 6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: center top; min-height: 80px;
+    padding: 0; font: var(--ms-t-head); color: var(--ms-text);
+  }
+  ${setup ? `
+    .map-canvas::part(missing-map) {
+      --illustration: clamp(0px, 100cqh - var(--map-sheet-offset, 0px) - 5rem, 80px);
+      min-height: 0; padding-block-start: calc(var(--illustration) * 1.1);
+      background-size: var(--illustration);
+    }
+    @media (forced-colors: active) {
+      .map-canvas::part(missing-map) { background-image: none; padding: 0; }
+    }` : ".map-canvas::part(map-message-text) { display: none; }"}
+</style>`;
+
 export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: boolean) => {
   const { state, t, dates } = host;
   const history = state.resources.runs.value;
@@ -233,19 +252,14 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       </div>`);
   }
   const kind = homeState(state);
+  if (kind === "setup") return emptyMap(true);
   const failed = liveMapFailed(state);
   const offer = mappingOffer(state, t, (id) => host.dispatchAction(id));
   if (kind === "map-unavailable" || kind === "map-limited" || kind === "locating") return html`
     <style>
       .home-actions.map-recovery { padding-block-end: var(--ms-space-2); }
-      ${kind === "map-unavailable" || (kind === "locating" && !state.fullMap) ? `
-      .map-canvas::part(map-message-text) { display:none; }
-      .map-canvas::part(missing-map) {
-        background: transparent; box-shadow: none; border: 0; pointer-events:none;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80' fill='none' stroke='%237b8c99' stroke-width='2.5' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M8 20 29 12 51 20 72 12V60L51 68 29 60 8 68Z M29 12V60 M51 20V68'/%3E%3Cpath d='M17 44Q22 24 36 39T63 32' stroke-dasharray='3 6'/%3E%3C/svg%3E");
-        background-repeat:no-repeat; background-position:center; min-height:80px;
-      }` : ""}
     </style>
+    ${kind === "map-unavailable" || (kind === "locating" && !state.fullMap) ? emptyMap(false) : nothing}
     ${cleansWithoutMap(state) ? html`<div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
       <button class="ms-btn ms-btn--primary" type="button" @click=${() => host.dispatchAction("clean-everything")}>
         ${icon(iconHome)}<span>${t("v4_clean_everything", "Clean everything")}</span></button>

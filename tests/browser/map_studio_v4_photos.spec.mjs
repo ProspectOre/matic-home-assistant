@@ -114,6 +114,7 @@ test("Photos explains an empty library and offers Try again after a failed read"
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
   await expect(gallery).toContainText("No photos yet.");
+  await expect(gallery.locator(".empty-library")).toContainText("choose a spot on the map for a photo trip");
   await expect(gallery.locator("h3")).toHaveCount(0);
 
   // A photo link outside this robot's photo route fails the whole read, and nothing is fetched.

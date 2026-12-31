@@ -101,6 +101,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .link-notice button { flex:none; inline-size:var(--ms-control); min-block-size:var(--ms-control); padding:0; border:none; background:transparent; }
 .empty-library { display:grid; justify-items:center; text-align:center; gap:.5rem; padding:2rem 1rem; }
 .empty-library p { margin:0; max-inline-size:32ch; }
+.empty-library [role=status] { font:var(--ms-t-head); }
 .empty-library button { min-block-size:var(--ms-control); }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ms-space-2); }
 .filters label { min-inline-size:0; display: grid; flex: 1 1 9rem; gap: var(--ms-space-1); }
@@ -967,7 +968,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
           this.#filterChanged(null, false);
           void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLButtonElement>(".shot")?.focus());
         }}>${this.#t("v4_photos_show_all", "Show all photos")}</button>`
-          : html`<p class="ms-meta">${this.#t("v4_photos_first", "Your photos will appear here.")}</p>`}
+          : html`<p class="ms-meta">${this.#t("v4_photos_first", "Take a photo where the robot is, or choose a spot on the map for a photo trip.")}</p>`}
       </div>` : nothing}
       ${older.length > this._shown ? html`<div><button class="ms-btn ms-btn--secondary" type="button" @click=${() => void this.#more()}>${this.#t("v4_photos_more", "Show older photos")}</button></div>` : nothing}
       ${this._open ? this.#viewer(this._open) : nothing}

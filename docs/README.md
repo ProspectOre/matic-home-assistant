@@ -14,7 +14,7 @@
 | Finish the current room before docking | [Smart Stop](cleaning.md#stopping-a-plan) |
 | Skip a room, clean one next or clean one again mid-clean | [Changing a running clean](queue-changes.md) |
 | Draw reusable areas | [Custom areas](cleaning.md#custom-areas) |
-| Find your way around Home, Plans and Activity, the map and its layers | [Matic Map](map.md) |
+| Explore the map, its layers and all four tabs | [Matic Map](map.md) |
 | Put the live map and controls on a dashboard | [Dashboard card](dashboard-card.md) |
 | Merge, split or delete a room | [Edit rooms](rooms.md) |
 | Map a new floor or room, or divide a floor into rooms again | [Map a floor](map-a-floor.md) |
