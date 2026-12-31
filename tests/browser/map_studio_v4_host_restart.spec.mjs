@@ -173,3 +173,22 @@ test("a page opened while Home Assistant starts waits for the robot, and a remov
   await expect(status(panel)).toHaveText("Connect a robot");
   await expect(panel.getByRole("link", { name: "Open integration settings" })).toBeVisible();
 });
+
+test("one changed battery report scans the household only once", async ({ page }) => {
+  const app = await open(page);
+  await expect(app.getByRole("button", { name: "Map options" })).toBeVisible();
+  const scans = await app.evaluate(async panel => {
+    const id = "vacuum.synthetic";
+    const robot = panel.hass.states[id];
+    let scans = 0;
+    const states = new Proxy({
+      ...panel.hass.states,
+      [id]: { ...robot, attributes: { ...robot.attributes, battery_level: 63 } },
+    }, { ownKeys(target) { scans++; return Reflect.ownKeys(target); } });
+    panel.hass = { ...panel.hass, states };
+    await panel.updateComplete;
+    return scans;
+  });
+  await expect(app.getByText("63% battery", { exact: true })).toBeVisible();
+  expect(scans).toBe(1);
+});

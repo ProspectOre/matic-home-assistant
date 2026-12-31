@@ -5,7 +5,7 @@ import { CommonTranslations } from "./common-translations";
 import type { HassLike, HassProjection, Localize, WorkspaceState } from "./contracts";
 import { controls } from "./controls";
 import { MAP_CANVAS_TAG, PANEL_TAG } from "./element-tags";
-import { HassAdapter } from "./hass-adapter";
+import { HassAdapter, hostScheme } from "./hass-adapter";
 import { hostTransition } from "./host-transition";
 import { householdControlStyles, HouseholdControls, householdWork, savedPlans, underway } from "./household-controls";
 import { HouseholdMapFeed, householdMapState } from "./household-map";
@@ -100,8 +100,8 @@ class MaticMapCardBody extends LitElement {
     // The map offers nothing to do here, whoever looks.
     this.#shown = householdMapState({ ...state, host: { ...state.host, administrator: false } },
       this.#feed, null, this.#shown, underway(state, hass));
-    const dark = hass?.themes?.darkMode;
-    this.style.colorScheme = dark === true ? "dark" : dark === false ? "light" : "";
+    const scheme = hostScheme(hass);
+    if (this.style.colorScheme !== scheme) this.style.colorScheme = scheme;
   }
 
   protected override updated(changed: PropertyValues<this>): void {

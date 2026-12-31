@@ -17,7 +17,7 @@ import type {
 import { isWorkspaceIntent } from "./contracts";
 import { PANEL_TAG, SHELL_TAG } from "./element-tags";
 import { CommonTranslations } from "./common-translations";
-import { HassAdapter, needsDrawer } from "./hass-adapter";
+import { HassAdapter, hostScheme, needsDrawer } from "./hass-adapter";
 import { MaticBackend } from "./backend";
 import { EffectController } from "./effects";
 import { LayerHistoryController, LINK_HASH } from "./layer-history";
@@ -71,6 +71,8 @@ class MaticMapPanelV4 extends LitElement {
   #observedGeneration = this.#store.value.generation;
   #observedEntryId = this.#store.value.selection.entryId;
   #projection: HassProjection | null = null;
+  // A changed HA snapshot only needs one scan during this Lit update.
+  #nextProjection: HassProjection | null = null;
   #unsubscribe: (() => void) | null = null;
   #backend: MaticBackend | null = null;
   #effects: EffectController | null = null;
@@ -119,11 +121,15 @@ class MaticMapPanelV4 extends LitElement {
     // Connection replacement requires new HA subscriptions even when the
     // visible projection is unchanged. Localization can also change while the
     // selected language string remains stable.
-    if (needsDrawer(previousHass, this.narrow) !== needsDrawer(this.hass, this.narrow)
+    if (hostScheme(this.hass) !== this.#scheme
+      || needsDrawer(previousHass, this.narrow) !== needsDrawer(this.hass, this.narrow)
       || previousHass?.connection !== this.hass?.connection
       || previousHass?.localize !== this.hass?.localize) return true;
     // The household view reads plan options and the camera picture directly.
-    return this.#project() !== this.#projection || this.hass?.user?.is_admin === false;
+    const next = this.#project();
+    if (next === this.#projection && this.hass?.user?.is_admin !== false) return false;
+    this.#nextProjection = next;
+    return true;
   }
 
   override connectedCallback(): void {
@@ -258,14 +264,17 @@ class MaticMapPanelV4 extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>): void {
     // Light or dark follows Home Assistant's theme; the device only when HA
     // gives no answer. Every shadow root inherits it.
-    const dark = this.hass?.themes?.darkMode;
-    this.#scheme = dark === true ? "dark" : dark === false ? "light" : "";
-    this.style.colorScheme = this.#scheme;
+    const scheme = hostScheme(this.hass);
+    if (scheme !== this.#scheme) {
+      this.#scheme = scheme;
+      this.style.colorScheme = scheme;
+    }
     if (changed.has("hass") || changed.has("panel")) {
       const previousHass = changed.get("hass") as HassLike | undefined;
       const connectionChanged = changed.has("hass")
         && previousHass?.connection !== this.hass?.connection;
-      const projection = this.#project();
+      const projection = this.#nextProjection ?? this.#project();
+      this.#nextProjection = null;
       const projectionChanged = projection !== this.#projection;
       if (projectionChanged) {
         this.#projection = projection;

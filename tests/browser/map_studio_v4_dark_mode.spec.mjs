@@ -97,3 +97,20 @@ test("switching Home Assistant's theme switches the panel", async ({ page }) => 
   expect(dark.indicator).not.toBe(light.indicator);
   await expect.poll(painted, "the canvas repaints with the dark palette").toContain(dark.indicator);
 });
+
+test("a theme-only update reaches an idle panel immediately, including a return to device mode", async ({ page }) => {
+  const app = await mount(page, "light", { darkMode: false });
+  await expect.poll(() => background(app)).toBe(LIGHT_APP);
+  const modes = await page.evaluate(async () => {
+    const panel = window.__darkPanel;
+    const modes = [];
+    // No map events or unrelated renders should be needed to apply a theme.
+    for (const darkMode of [true, false, true, undefined]) {
+      panel.hass = { ...panel.hass, themes: { darkMode } };
+      await panel.updateComplete;
+      modes.push(panel.style.colorScheme);
+    }
+    return modes;
+  });
+  expect(modes).toEqual(["dark", "light", "dark", ""]);
+});
