@@ -87,9 +87,11 @@ even when the integration fails to start.
 
 ## Use it
 
-Open **Matic Map** from the sidebar. For a first clean as an administrator,
-go to **Home > Choose rooms**. Select one room on the map or in the list,
-check **Cleaning settings** and review the route above **Clean 1 room**.
+Open **Matic Map** from the sidebar. To open a particular robot, choose
+**Visit** under **Device info** on its Home Assistant device page.
+
+For a first clean as an administrator, go to **Home > Choose rooms**. Select one
+room on the map or in the list, check **Cleaning settings** and review the route above **Clean 1 room**.
 That button starts the robot. **Save as plan** opens a draft you can reuse.
 
 **Home** also offers **Clean everything**, which uses the robot’s defaults and

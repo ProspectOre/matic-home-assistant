@@ -111,7 +111,8 @@ Some `vacuum.send_command` commands still work but go away in 0.7.
 
 ## Changes since beta 5
 
-- A new map becomes usable as soon as Home Assistant verifies both layers, even if a docked robot sends no further updates.
+- **Visit** on the device page opens that robot in Matic Map, even if you haven't set a Home Assistant URL.
+- You can choose rooms as soon as both map layers are ready, even if a docked robot sends no more updates.
 - Enlarged text on a small screen leaves room to select a room, scroll the panel and reach Pause and Stop.
 - Moving the map reuses room labels and the positions of the controls. Ride along stops updating the compass when the robot stops.
 - Reconnecting to a robot skips duplicate map updates. Switching users cancels the remaining work from the previous connection.
