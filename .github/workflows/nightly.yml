@@ -110,4 +110,5 @@ jobs:
       - if: matrix.suite == 'live'
         run: |
           npx playwright install --with-deps chromium
+          npx playwright test --config playwright.pairing.config.mjs
           npx playwright test --config playwright.live.config.mjs

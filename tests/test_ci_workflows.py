@@ -143,6 +143,31 @@ def test_live_browser_accepts_an_isolated_server_and_control_port() -> None:
     assert "new URL(baseURL).port) + 1" not in live_robot
 
 
+@pytest.mark.parametrize(
+    ("workflow", "job", "condition"),
+    [
+        ("test.yml", "live", "${{ !fromJSON(env.RECHECK) }}"),
+        ("nightly.yml", "nightly", "matrix.suite == 'live'"),
+    ],
+)
+def test_live_lanes_cover_fresh_and_paired_homes(
+    workflow: str, job: str, condition: str
+) -> None:
+    """The pre-paired suite cannot catch a broken setup or device link."""
+    steps = _workflow(workflow)["jobs"][job]["steps"]
+    commands = [
+        line.strip()
+        for step in steps
+        if step.get("if") == condition and not step.get("continue-on-error")
+        for line in step.get("run", "").splitlines()
+    ]
+    install = commands.index("npx playwright install --with-deps chromium")
+    for suite in ("pairing", "live"):
+        run = f"npx playwright test --config playwright.{suite}.config.mjs"
+        assert commands.count(run) == 1
+        assert commands.index(run) > install
+
+
 def test_live_server_imports_without_pytest() -> None:
     """The live lane starts without pytest or its Home Assistant plugin."""
     script = "\n".join(
@@ -152,6 +177,7 @@ def test_live_server_imports_without_pytest() -> None:
             "sys.modules['pytest'] = None",
             "sys.modules['pytest_homeassistant'] = None",
             "importlib.import_module('tests.live.server')",
+            "importlib.import_module('tests.e2e.sim_pairing')",
         )
     )
     subprocess.run(

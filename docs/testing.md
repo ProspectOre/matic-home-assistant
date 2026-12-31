@@ -16,6 +16,7 @@ real home.
 | Simulated robot | `tests/e2e` | Home Assistant, the config entry and the real client against [a simulated robot](e2e-harness.md), with nothing between them mocked. The [plan run contract](e2e-contract.md) lists the outcomes these tests hold. `test_snapshots.py` pins what the integration decides for every entity of a configured robot, and its redacted diagnostics, as plain data that reads the same on every supported Home Assistant; after an intended change, rerun it with `--snapshot-update` and review the diff. |
 | Frontend modules | `tests/node` | The build tools and the Matic Map modules that need no browser (`npm run test:build`). |
 | Browser | `tests/browser` | Matic Map, built by `npm run build:map-studio-v4`, on synthetic fixtures in Chromium, Firefox and WebKit, with emulated phone sizes (`npm run test:browser`). The shared panel fixture answers with the catalog, history, area, plan, workspace and pose messages in `tests/browser/fixtures/backend_wire.json`, which `tests/e2e/test_browser_wire.py` records from the integration on the simulated robot and fails on when they drift; `--snapshot-update` rewrites it. Tests tagged `@household` cover a home with more than one robot; `npm run test:browser:household` runs just those. |
+| [First pairing](e2e-harness.md) | `tests/live/first_setup.mjs` | Fresh setup through room selection on a phone-sized screen with a simulated robot (`npx playwright test --config playwright.pairing.config.mjs`). |
 | Live browser | `tests/live` | Matic Map and its dashboard card inside a real Home Assistant frontend paired to the simulated robot (`npx playwright test --config playwright.live.config.mjs`). |
 | Public tree | `scripts/check_public_tree.py` | No private file type, address or identifier is committed. |
 
@@ -28,7 +29,6 @@ person can use the page on a real phone.
 | Check | What it adds |
 | --- | --- |
 | [Installed check](installed-check.md) | Which files a real Home Assistant host installed and loaded, and optionally one real room clean. Needs the owner's go. |
-| [First pairing](e2e-harness.md) | Fresh setup through room selection on a phone-sized screen with a simulated robot (`npx playwright test --config playwright.pairing.config.mjs`). |
 | [Upgrade drill](upgrade-drill.md) | Upgrading from an older release and rolling back, on the simulated robot with real store files. |
 | [Map capacity lab](performance-map-lab.md) | Size and memory limits of Matic Map on synthetic homes. |
 | Interface stage (below) | Any Matic Map state at any screen size, for looking at a layout or reading its copy. |

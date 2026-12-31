@@ -16,11 +16,16 @@ covers them on hosted `ubuntu-latest`.
 http://127.0.0.1:8123. On port 8124, `POST /step/<name>` runs a step from
 `STEPS` and `GET /state` returns the phase, queued rooms and commands.
 
-After `npm ci`, `pip install -e '.[test]'` and building Matic Map, run
-`npx playwright test --config playwright.live.config.mjs`. CI runs this on
-the locked Core and the latest stable one. Run
-`npx playwright test --config playwright.pairing.config.mjs` separately
-to pair from scratch. The test corrects a missing digit, follows **Visit** from
+After `npm ci`, `pip install -e '.[test]'` and building Matic Map, run both suites.
+Each starts Core with a fresh configuration. Test runs both on the locked and
+latest stable Core. Nightly adds the oldest supported, beta and development versions.
+
+```sh
+npx playwright test --config playwright.pairing.config.mjs
+npx playwright test --config playwright.live.config.mjs
+```
+
+The first suite pairs from scratch, corrects a missing digit, follows **Visit** from
 the new device and selects a room without sending a command. It checks that
 the link opens the right robot and that the map is ready before the next
 30-second refresh.
