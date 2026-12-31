@@ -214,14 +214,7 @@ def _robot_rows(
 ) -> list[QueueStep]:
     rows: list[QueueStep] = []
     for visit in visits:
-        room = next(
-            (
-                candidate
-                for candidate in rooms.values()
-                if candidate.protocol_id == visit.region_id
-            ),
-            None,
-        )
+        room = rooms.get(visit.region_id)
         if room is None:
             return []
         row: QueueStep = {
