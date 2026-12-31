@@ -55,7 +55,7 @@ async def test_a_plan_never_credits_an_area_it_gave_up(
         # The plan goes on with its next room.
         await _poll_until(plan, lambda: robot.current_area == "Study")
         # A room that ends before the plan saw it start isn't this case.
-        await plan.wait_for_room_start()
+        await plan.wait_for_room_start(room="Study")
         robot.finish_room()
         robot.finish_session()
         robot.arrive_at_dock()
