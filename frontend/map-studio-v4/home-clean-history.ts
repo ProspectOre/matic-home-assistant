@@ -1,5 +1,5 @@
 import { css, html, nothing } from "lit";
-import { ref } from "lit/directives/ref.js";
+import { AsyncDirective, directive } from "lit/async-directive.js";
 import { keyed } from "lit/directives/keyed.js";
 import type { HomeRootHost } from "./home-root";
 import { liveMapFailed } from "./home-map-status";
@@ -17,7 +17,7 @@ import { formatDateTime } from "./localize";
 import { formatRelativeDate } from "./time-formats";
 import { formatClock, tiptoeState } from "./robot-setting-values";
 
-// Measure the trigger in the moving sheet, including before the first tap.
+// Measure the trigger before the picker opens and while the sheet moves.
 const placeRecentCleans = (menu: HTMLElement) => {
   const trigger = menu.previousElementSibling as HTMLElement | null;
   if (!trigger) return;
@@ -36,29 +36,43 @@ const placeRecentCleans = (menu: HTMLElement) => {
   menu.style.maxHeight = Math.max(80, (above ? anchor.top : window.innerHeight - anchor.bottom) - 12) + "px";
 };
 
-const trackRecentCleans = () => {
-  let cleanup: (() => void) | undefined;
-  return (element?: Element) => {
-    cleanup?.();
-    if (!(element instanceof HTMLElement)) return;
-    const menu = element;
+// The picker is usually closed. Its listeners belong to an open popover,
+// even when new robot status arrives or the panel is removed mid-clean.
+const trackRecentCleans = directive(class extends AsyncDirective {
+  #cleanup: (() => void) | null = null;
+
+  render() {
+    return this.#toggle;
+  }
+
+  protected override disconnected(): void {
+    this.#cleanup?.();
+    this.#cleanup = null;
+  }
+
+  readonly #toggle = (event: ToggleEvent) => {
+    this.#cleanup?.();
+    this.#cleanup = null;
+    if (event.newState !== "open" || !this.isConnected) return;
+    const menu = event.currentTarget as HTMLElement;
     const root = menu.getRootNode();
     const update = () => placeRecentCleans(menu);
     const observer = new ResizeObserver(update);
     if (menu.parentElement) observer.observe(menu.parentElement);
+    if (menu.previousElementSibling) observer.observe(menu.previousElementSibling);
     const sheet = menu.closest(".mobile-sheet");
     if (sheet) observer.observe(sheet);
     root.addEventListener("scroll", update, true);
     root.addEventListener("transitionend", update, true);
     window.addEventListener("resize", update);
-    cleanup = () => {
+    this.#cleanup = () => {
       observer.disconnect();
       root.removeEventListener("scroll", update, true);
       root.removeEventListener("transitionend", update, true);
       window.removeEventListener("resize", update);
     };
   };
-};
+});
 
 /** Opens a clean in Activity; null reads the cleaning history again. */
 type OpenLastClean = (runId: string | null) => void;
@@ -232,7 +246,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
         @keydown=${dismiss} popovertarget=${disabled ? nothing : "recent-cleans"}>
         ${icon(iconHistory)}<span>${label}${last ? html`<small><bdi>${roomsSummary(first.rooms, t)}</bdi></small>` : nothing}</span><span class="ms-sr-only" id="home-repeat-description">${date}</span>
       </button>
-      <div ${ref(trackRecentCleans())} id="recent-cleans" @keydown=${dismiss} popover="auto" role="group" aria-label=${title}
+      <div id="recent-cleans" @toggle=${trackRecentCleans()} @keydown=${dismiss} popover="auto" role="group" aria-label=${title}
         @beforetoggle=${(event: ToggleEvent) => {
           if (event.newState !== "open") return;
           placeRecentCleans(event.currentTarget as HTMLElement);
