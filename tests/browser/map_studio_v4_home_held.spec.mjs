@@ -5,9 +5,30 @@ import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { loadGallery } from "./map_studio_v4_notice_gallery.mjs";
 import { catalogEntry, installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const WIRE = JSON.parse(readFileSync(new URL("./fixtures/backend_wire.json", import.meta.url), "utf8"));
 const bar = (root) => root.getByRole("group", { name: "Ways to clean" });
+
+test("@safety a docked robot waiting for a clean result explains the hold on Home and Plans", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, {
+    moduleSource: "packaged",
+    initialPlanCatalog: WIRE.plans,
+    initialCatalogEntries: [{ ...catalogEntry(), native_reconciliation_pending: true }],
+    initialRobotStates: {
+      "vacuum.synthetic": { state: "docked", attributes: { matic_entry_id: "synthetic-entry" } },
+    },
+  });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag);
+  const hold = panel.getByText("Checking the last clean with the robot. New cleans are on hold.", { exact: true });
+  await expect(hold.first()).toBeVisible();
+  await expect(bar(panel).getByRole("button", { name: "Clean everything" })).toBeDisabled();
+  await spaceTab(page, "Plans").click();
+  await expect(panel.getByRole("button", { name: /^Run /u }).first()).toBeDisabled();
+  await expect(hold.first()).toBeVisible();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
 
 for (const narrow of [true, false]) {
   test(`a map this page can't confirm still offers Clean everything (${narrow ? "phone" : "wide"})${narrow ? " @mobile" : ""}`, async ({ page }) => {

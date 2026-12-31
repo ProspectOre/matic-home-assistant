@@ -1077,6 +1077,13 @@ export const roomKey = (name: string | null): string => name?.toLowerCase().repl
 
 type Reason = { readonly reason: string; readonly reasonKey: string };
 
+// A robot can be docked while its last room result is outstanding. This
+// holds new cleans, separate from the edit and command locks.
+export const lastCleanCheck = (state: WorkspaceState): Reason | null =>
+  state.resources.entry?.nativeReconciliationPending
+    ? { reasonKey: "v4_reason_checking_clean", reason: "Checking the last clean with the robot. New cleans are on hold." }
+    : null;
+
 // While a command runs, the edits that would race it are held and say why;
 // choosing a tool stays open, since painting is refused anyway.
 export const heldReasonKey = (state: WorkspaceState): Reason | null =>

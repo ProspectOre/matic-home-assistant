@@ -266,6 +266,7 @@
   "Waiting for the map to be ready.": "En attente de la carte.",
   "Confirming the current floor": "Confirmation de l’étage actuel",
   "Waiting for the robot to finish what it's doing.": "En attente que le robot termine ce qu’il fait.",
+  "Checking the last clean with the robot. New cleans are on hold.": "Vérification du dernier nettoyage auprès du robot. Les nouveaux nettoyages sont en attente.",
   "Can't clean this area until you redraw it.": "Impossible de nettoyer cette zone tant que vous ne l’avez pas redessinée.",
   "Draw an area to clean it.": "Dessinez une zone pour la nettoyer.",
   "Can't clean this area until the map and robot are ready.": "Impossible de nettoyer cette zone tant que la carte et le robot ne sont pas prêts.",

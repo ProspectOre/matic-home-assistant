@@ -263,6 +263,7 @@
     "v4_reason_clean_rooms_verification": "Esperando a que el mapa esté listo.",
     "v4_reason_locating": "Confirmando el piso actual",
     "v4_reason_robot_operation_waiting": "Esperando a que el robot termine lo que está haciendo.",
+    "v4_reason_checking_clean": "Verificando la última limpieza con el robot. Las nuevas limpiezas están en espera.",
     "v4_reason_run_area": "Esta área no se puede limpiar hasta que vuelvas a dibujarla.",
     "v4_reason_run_area_draw": "Dibuja un área para limpiarla.",
     "v4_reason_run_area_unavailable": "Esta área no se puede limpiar hasta que el mapa y el robot estén listos.",

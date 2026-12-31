@@ -263,6 +263,7 @@
     "v4_reason_clean_rooms_verification": "En attente de la carte.",
     "v4_reason_locating": "Confirmation de l’étage actuel",
     "v4_reason_robot_operation_waiting": "En attente que le robot termine ce qu’il fait.",
+    "v4_reason_checking_clean": "Vérification du dernier nettoyage auprès du robot. Les nouveaux nettoyages sont en attente.",
     "v4_reason_run_area": "Impossible de nettoyer cette zone tant que vous ne l’avez pas redessinée.",
     "v4_reason_run_area_draw": "Dessinez une zone pour la nettoyer.",
     "v4_reason_run_area_unavailable": "Impossible de nettoyer cette zone tant que la carte et le robot ne sont pas prêts.",

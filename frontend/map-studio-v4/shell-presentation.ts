@@ -4,7 +4,7 @@ import { smartStopEnding, stopInFlight } from "./stop-phase";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
 import { liveMapFailed } from "./home-map-status";
-import { canEditCoordinates, canShowLiveMap, canStartMotion, hasKnownWork, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, roomKey, savedMapPosition } from "./state";
+import { canEditCoordinates, canShowLiveMap, canStartMotion, hasKnownWork, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, lastCleanCheck, pausedRunEnded, roomKey, savedMapPosition } from "./state";
 
 export interface StatusPresentation {
   readonly batteryPercent?: number | null;
@@ -303,7 +303,7 @@ export const motionOnly = (state: WorkspaceState): boolean =>
 
 const heldLine = (state: WorkspaceState, t: (key: string, fallback: string) => string): string => {
   if (heldAtRest(state)) return t("v4_check_matic", "Waiting for the robot to answer.");
-  const held = heldReasonKey(state);
+  const held = heldReasonKey(state) ?? lastCleanCheck(state);
   return held ? t(held.reasonKey, held.reason)
     : canEditCoordinates(state) ? t("v4_reason_robot_operation_waiting", "Waiting for the robot to finish what it's doing.")
       : t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.");

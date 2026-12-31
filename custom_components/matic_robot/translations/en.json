@@ -263,6 +263,7 @@
     "v4_reason_clean_rooms_verification": "Waiting for the map to be ready.",
     "v4_reason_locating": "Confirming the current floor",
     "v4_reason_robot_operation_waiting": "Waiting for the robot to finish what it's doing.",
+    "v4_reason_checking_clean": "Checking the last clean with the robot. New cleans are on hold.",
     "v4_reason_run_area": "Can't clean this area until you redraw it.",
     "v4_reason_run_area_draw": "Draw an area to clean it.",
     "v4_reason_run_area_unavailable": "Can't clean this area until the map and robot are ready.",
