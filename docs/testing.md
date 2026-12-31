@@ -28,6 +28,7 @@ person can use the page on a real phone.
 | Check | What it adds |
 | --- | --- |
 | [Installed check](installed-check.md) | Which files a real Home Assistant host installed and loaded, and optionally one real room clean. Needs the owner's go. |
+| [First pairing](e2e-harness.md) | Fresh setup through room selection on a phone-sized screen with a simulated robot (`npx playwright test --config playwright.pairing.config.mjs`). |
 | [Upgrade drill](upgrade-drill.md) | Upgrading from an older release and rolling back, on the simulated robot with real store files. |
 | [Map capacity lab](performance-map-lab.md) | Size and memory limits of Matic Map on synthetic homes. |
 | Interface stage (below) | Any Matic Map state at any screen size, for looking at a layout or reading its copy. |

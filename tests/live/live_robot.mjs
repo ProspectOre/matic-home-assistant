@@ -55,9 +55,13 @@ export const cleaningPanel = (page) => page.getByRole("complementary", { name: "
 export const statusBar = (page) => page.getByRole("region", { name: "Robot status and action", exact: true });
 
 /** Opens Matic Map, at `hash`, and waits until the docked robot can be sent out. */
-export async function openMaticMap(page, hash = "", { readyTimeout = 60_000 } = {}) {
+export async function openMaticMap(page, hash = "") {
   // An editor closes by going back in history, which can cancel this load.
   await expect(async () => { await page.goto(`/matic-map${hash}`); }).toPass({ timeout: 30_000 });
+  await waitForMaticMap(page);
+}
+
+export async function waitForMaticMap(page, readyTimeout = 60_000) {
   await expect(page.getByRole("heading", { name: "Matic Map", exact: true })).toBeVisible({ timeout: 30_000 });
   await expect.poll(async () => {
     const state = await workspaceState(page);

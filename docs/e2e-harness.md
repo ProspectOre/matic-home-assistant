@@ -20,7 +20,10 @@ After `npm ci`, `pip install -e '.[test]'` and building Matic Map, run
 `npx playwright test --config playwright.live.config.mjs`. CI runs this on
 the locked Core and the latest stable one. Run
 `npx playwright test --config playwright.pairing.config.mjs` separately
-to pair from scratch in the browser and select a room without sending a command.
+to pair from scratch. The test corrects a missing digit, follows **Visit** from
+the new device and selects a room without sending a command. It checks that
+the link opens the right robot and that the map is ready before the next
+30-second refresh.
 
 ## What is simulated
 
