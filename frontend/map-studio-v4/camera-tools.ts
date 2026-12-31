@@ -35,7 +35,27 @@ const isTilted = ({ pitch, orthographic }: CameraState): boolean =>
   !orthographic && Math.abs(pitch - LEVEL_PITCH) > NEAR;
 
 const styles = html`<style>
-  .camera-tools-float { position: absolute; --step: calc(var(--ms-control) + var(--ms-space-2) + 2px); inset-block-start: var(--camera-row, var(--step)); inset-inline-end: 0; display: grid; gap: var(--ms-space-2); }
+  .map-rail > .camera-slot {
+    --step: calc(var(--ms-control) + var(--ms-space-2) + 2px);
+    position: absolute;
+    inset-block: var(--camera-row, var(--step)) var(--map-sheet-offset, 0px);
+    inset-inline-end: 0;
+    inline-size: calc(var(--ms-control) + 2px);
+    container: camera / size;
+    pointer-events: none;
+  }
+  .camera-tools-float { display: grid; gap: var(--ms-space-2); pointer-events: auto; }
+  /* Never leave part of a button poking out from under the sheet. Map
+     options keeps the view presets and rotation controls at every height. */
+  @container camera (height < clamp(46px, 2.75rem + 2px, 58px)) { .camera-tools-float { display: none; } }
+  @container camera (height < calc(2 * clamp(46px, 2.75rem + 2px, 58px) + .5rem)) {
+    .camera-tools-float > :nth-child(2) { display: none; }
+  }
+  .map-rail { --ms-control: clamp(44px, 2.75rem, 56px); }
+  @container (max-height: 36rem) {
+    .map-root .map-rail { inset-block-start: max(8px, var(--ms-map-top, 0px)); inset-block-end: 8px; }
+    .map-rail ::slotted(select) { min-block-size: var(--ms-control); }
+  }
   .camera-tools-float .ms-btn { font: var(--ms-t-meta); font-weight: var(--ms-w-medium); color: var(--ms-text); }
   .camera-tools-float .ms-btn[aria-disabled="true"] { border-color: transparent; }
   .compass { inline-size: 1.875rem; block-size: 1.875rem; }
@@ -44,11 +64,11 @@ const styles = html`<style>
   .compass .down { fill: none; stroke: var(--ms-text-quiet); }
   :host([data-sheet-full]) .camera-tools-float { display: none; }
   /* Messages and help keep to the side of the buttons. */
-  .map-rail:has(> .camera-tools-float) ~ .renderer-status { inset-inline-end: calc(1.5rem + var(--ms-control)); }
-  .map-rail:has(> .camera-tools-float) > .navigation-help { inset-inline-end: calc(var(--ms-control) + var(--ms-space-2)); max-inline-size: calc(100% - var(--ms-control) - var(--ms-space-2)); }
-  @container (max-width: 36rem) { .map-rail:has(> .ms-chip) > .camera-tools-float { --camera-row: calc(2 * var(--step)); } }
+  .map-rail:has(> .camera-slot) ~ .renderer-status { inset-inline-end: calc(1.5rem + var(--ms-control)); }
+  .map-rail:has(> .camera-slot) > .navigation-help { inset-inline-end: calc(var(--ms-control) + var(--ms-space-2)); max-inline-size: calc(100% - var(--ms-control) - var(--ms-space-2)); }
+  @container (max-width: 36rem) { .map-rail:has(> .ms-chip) > .camera-slot { --camera-row: calc(2 * var(--step)); } }
   /* Large text puts Ride along under Map options. */
-  @container (max-width: 20rem) { .map-rail:has([data-follow-map]) > .camera-tools-float { --camera-row: calc(2 * var(--step)); } }
+  @container (max-width: 20rem) { .map-rail:has([data-follow-map]) > .camera-slot { --camera-row: calc(2 * var(--step)); } }
   @media (forced-colors: active) {
     .compass { forced-color-adjust: none; }
     .compass .up { fill: Highlight; }
@@ -63,21 +83,14 @@ const styles = html`<style>
  * and zoom. The other button only changes the view, and keeps the turn.
  */
 export const cameraTools = (canvas: MaticMapCanvasV4): (t: Translate) => TemplateResult | typeof nothing => {
-  let drawn = "";
-  let frame = 0;
+  let drawn: CameraState | null = null;
   const camera = (): CameraState | null => canvas.rendererController?.camera ?? null;
-  const pose = (current: CameraState | null): string => current ? `${current.yaw.toFixed(2)} ${current.pitch.toFixed(2)}` : "";
-  // The renderer moves the camera after the canvas has rendered, and Ride
-  // along moves it without telling the store.
-  const watch = (): void => {
-    frame ||= requestAnimationFrame(() => {
-      frame = 0;
-      if (!canvas.isConnected) return;
-      if (pose(camera()) !== drawn) canvas.requestUpdate();
-      else if (canvas.state.followMode !== "off") watch();
-    });
+  // A follow frame reports its camera without writing it to the store.
+  // A stationary robot therefore needs no animation loop for the compass.
+  canvas.syncCompass = () => {
+    const current = camera();
+    if (current && (drawn?.yaw !== current.yaw || drawn.pitch !== current.pitch)) canvas.requestUpdate();
   };
-  canvas.addController({ hostUpdated: watch });
 
   const straighten = (stays: boolean): void => {
     const renderer = canvas.rendererController;
@@ -118,21 +131,21 @@ export const cameraTools = (canvas: MaticMapCanvasV4): (t: Translate) => Templat
   return (t) => {
     const { state } = canvas;
     const current = camera();
-    drawn = pose(current);
+    drawn = current;
     if (!current) return nothing;
     const turned = isTurned(current);
     // A phone's map beside a task is a small preview, and a drawing needs the
     // room: there the compass shows only while there is a turn to undo.
     const roomy = !forcesTop(state) && (!canvas.narrow || state.fullMap
       || (state.workflow === "none" && state.dataMode !== "history"));
-    if (!roomy && !turned) return nothing;
+    if (!roomy && !turned) return styles;
     const straight = !turned && !isTilted(current);
     const straightenLabel = t("v4_straighten_map", "Straighten map");
     const next: MapView = topView(state) === "three" ? "top" : "three";
     const nextLabel = next === "top" ? t("v4_switch_to_2d", "Switch to 2D") : t("v4_switch_to_3d", "Switch to 3D");
     // The dial lies as flat as the map does.
     const lean = Math.max(0.5, Math.sin(current.pitch));
-    return html`${styles}<div class="camera-tools-float">
+    return html`${styles}<div class="camera-slot"><div class="camera-tools-float">
       <div class="ms-surface ms-surface--floating"><button class="ms-btn ms-btn--icon" type="button" data-compass
         aria-label=${straightenLabel} title=${straight ? t("v4_map_is_straight", "The map is straight") : straightenLabel}
         aria-disabled=${String(straight)} @click=${() => { if (!straight) straighten(roomy); }}>
@@ -144,6 +157,6 @@ export const cameraTools = (canvas: MaticMapCanvasV4): (t: Translate) => Templat
       ${roomy ? html`<div class="ms-surface ms-surface--floating"><button class="ms-btn ms-btn--icon" type="button" data-view-switch
         aria-label=${nextLabel} title=${nextLabel}
         @click=${() => switchView(next)}>${next === "top" ? t("v4_comparison_2d", "2D") : t("map_view_3d", "3D")}</button></div>` : nothing}
-    </div>`;
+    </div></div>`;
   };
 };
