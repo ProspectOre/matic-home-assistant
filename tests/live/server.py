@@ -360,13 +360,33 @@ def write_config(
 
 def _offer_pairing(simulator: RunningSimulator) -> None:
     """Stand in for network discovery and the Bluetooth bond in this process."""
+    from homeassistant import bootstrap
+    from homeassistant.core import HomeAssistant, callback
     from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+    from homeassistant.helpers.start import async_at_started
+    from homeassistant.runner import RuntimeConfig
 
     from custom_components.matic_robot import config_flow
     from custom_components.matic_robot.config_flow_discovery import (
         MANUAL_DISCOVERY_SECONDS,
     )
     from tests.e2e.sim_pairing import PairingWindow, discovery_record
+
+    # The login page can respond while Core is still installing requirements.
+    # Opening the setup flow then can fail the frontend's first get_services.
+    setup_hass = bootstrap.async_setup_hass
+
+    @callback
+    def ready(_hass: HomeAssistant) -> None:
+        print("Matic pairing server ready", flush=True)
+
+    async def setup(runtime_config: RuntimeConfig) -> HomeAssistant | None:
+        hass = await setup_hass(runtime_config)
+        if hass is not None:
+            async_at_started(hass, ready)
+        return hass
+
+    bootstrap.async_setup_hass = setup
 
     async def discover(_hass: Any) -> list[ZeroconfServiceInfo]:
         # Mirror the real browse interval so Core delivers a progress step.

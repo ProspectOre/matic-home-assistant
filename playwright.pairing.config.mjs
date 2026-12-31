@@ -7,8 +7,8 @@ export default defineConfig({
   ...live,
   testMatch: "**/first_setup.mjs",
   webServer: {
-    ...live.webServer,
     command: live.webServer.command + " --unpaired",
-    url: live.use.baseURL,
+    timeout: live.webServer.timeout,
+    wait: { stdout: /Matic pairing server ready/u },
   },
 });
