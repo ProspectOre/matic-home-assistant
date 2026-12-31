@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 import { pauseClockAt } from "./clock.mjs";
-import { robotPicker } from "./map_studio_v4_space_nav.mjs";
+import { robotPicker, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const secondEntry = () => ({
   entry_id: "synthetic-entry-b",
@@ -81,6 +81,33 @@ for (const administrator of [true, false]) {
     expect(await shown()).toBe("synthetic-entry");
   });
 }
+
+test("@safety a reload keeps the tab but releases the missing robot's data and commands", async ({ page }) => {
+  const { fixture, entryA } = await mountTwoRobotPanel(page, { hash: "#robot/synthetic-entry" });
+  const panel = page.locator(fixture.panelTag);
+  await spaceTab(page, "Plans").click();
+  const create = panel.getByRole("button", { name: "Create a plan", exact: true });
+  await expect(create).toBeVisible();
+  await panel.evaluate((element, entry) => {
+    const { states } = element.hass;
+    window.__restoreRobot = () => {
+      window.__panelFixture.setCatalogEntries([entry]);
+      element.hass = { ...element.hass, states };
+    };
+    window.__panelFixture.setCatalogEntries([]);
+    element.hass = { ...element.hass, states: { "vacuum.synthetic_b": states["vacuum.synthetic_b"] } };
+  }, entryA);
+  await expect.poll(() => panel.evaluate((element) => {
+    const { resources, workflow, selection, map } = element.getWorkspaceSnapshot();
+    return [workflow, selection.entryId, map.available, resources.plans.value, resources.entry];
+  })).toEqual(["plans", "synthetic-entry", false, null, null]);
+  await page.evaluate(() => window.__restoreRobot());
+  await expect(create).toBeVisible();
+  await expect(spaceTab(page, "Plans")).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.entry?.entryId))
+    .toBe("synthetic-entry");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
 
 test("@safety robot selector follows the requested entry while its catalog is pending @household", async ({ page }) => {
   const { fixture, selector } = await mountTwoRobotPanel(page);

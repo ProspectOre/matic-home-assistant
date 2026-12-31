@@ -1,4 +1,5 @@
 import { leavePlanEditor } from "./draft-navigation";
+import { activeSpace, SPACE_ROOT } from "./spaces";
 import type { RoomPreviewController } from "./room-preview-controller";
 import { CatalogResources } from "./catalog-resources";
 import { WorkflowEntry, areasNeeded } from "./workflow-loads";
@@ -738,6 +739,10 @@ export class EffectController {
     this.#abortResources();
     const state = this.#store.value;
     const empty = initialWorkspaceState();
+    // During a reload the robot can vanish from the catalog while HA still
+    // knows its entry. Only the tab survives, never an editor or its data.
+    const sameRobot = problem === "no-loaded-robot" && selectedEntryId !== null
+      && state.owner?.entryKey === selectedEntryId;
     this.#store.dispatch({
       type: "transition",
       command: "idle",
@@ -755,8 +760,9 @@ export class EffectController {
       robotDetails: empty.robotDetails,
       floor: empty.floor,
       managedLock: false,
-      workflow: "none",
+      workflow: sameRobot ? SPACE_ROOT[activeSpace(state)] : "none",
       places: empty.places,
+      photoFromActivity: false,
       robotReturn: empty.robotReturn,
       dialog: null,
       notice: null,
