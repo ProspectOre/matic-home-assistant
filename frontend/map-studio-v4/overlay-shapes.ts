@@ -1,8 +1,8 @@
 import type { SceneModel } from "./backend-contracts";
 import type { WorkspaceState } from "./contracts";
 import { contrast, type CanvasPalette, type Channel } from "./theme-probe";
-import { selectedRoomNames } from "./renderer-hit-test";
-import { roomColours, trailVisible, visibleZones } from "./renderer-overlays";
+import { roomColours, trailVisible } from "./renderer-overlays";
+import { selectedRoomNames, visibleZones } from "./overlay-selection";
 import { roomFill, roomSlots } from "./room-palette";
 import type { TrailPoint } from "./run-history-data";
 import { TRAIL_EDGE, TRAIL_WIDTH, trailColourRuns, trailProgress } from "./trail-colours";

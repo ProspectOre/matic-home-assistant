@@ -8,10 +8,10 @@ import type { CanvasPalette } from "./theme-probe";
 import { rgba } from "./theme-probe";
 import { clamp } from "./shared-primitives";
 import { canShowExactPose } from "./state";
-import { replaying, visibleZones } from "./renderer-overlays";
+import { replaying } from "./renderer-overlays";
+import { selectedRoomNames, visibleZones } from "./overlay-selection";
 import { drawTrailArrows } from "./trail-arrows";
 import { watchControls, type Box, type ControlBounds } from "./control-bounds";
-import { selectedRoomNames } from "./renderer-hit-test";
 import { areaPlates, areaTap, drawAreas } from "./area-map";
 
 export { OverlayGeometry } from "./overlay-geometry";
