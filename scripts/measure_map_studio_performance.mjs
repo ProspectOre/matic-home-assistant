@@ -149,15 +149,24 @@ try {
         await session.send("Performance.enable");
         await page.goto(`${origin}/${variant}/`);
         const gallery = page.locator(galleryTag);
-        // The 2D and 3D toggle is a pair of buttons in older revisions and a radio group in newer ones.
-        const viewToggle = name => gallery.getByRole("button", { name, exact: true }).or(gallery.getByRole("radio", { name, exact: true }));
-        await viewToggle("3D").waitFor();
+        // The current button names the destination. Earlier builds offer
+        // both views as buttons or radios. Start every measured loop in 2D.
+        const switchTo = name => gallery.getByRole("button", { name: `Switch to ${name}`, exact: true });
+        const viewToggle = name => switchTo(name)
+          .or(gallery.getByRole("button", { name, exact: true }))
+          .or(gallery.getByRole("radio", { name, exact: true }));
+        await viewToggle("3D").or(switchTo("2D")).first().waitFor();
         await settle(page);
         const productionPrefix = `/${variant}/`;
         const productionRequest = path => path.startsWith(productionPrefix) && assets[variant].has(path.slice(productionPrefix.length));
         const initialScripts = [...new Set(requests)].filter(productionRequest);
         const initialHostScripts = [...new Set(requests)].filter(path => registeredAssets.has(path));
         const initialReviewScripts = [...new Set(requests)].filter(path => !productionRequest(path) && !registeredAssets.has(path));
+        if (await switchTo("2D").isVisible()) {
+          await switchTo("2D").click();
+          await switchTo("3D").waitFor();
+          await settle(page);
+        }
         const sceneFingerprint = await gallery.evaluate(async element => {
           const buffer = element.getWorkspaceSnapshot().resources.scene.value.buffer;
           return [...new Uint8Array(await crypto.subtle.digest("SHA-256", buffer))].map(byte => byte.toString(16).padStart(2, "0")).join("");
@@ -194,13 +203,18 @@ try {
           // plan's row or Run view has rendered, not while it is loading.
           await button(/Daily clean/).first().waitFor();
           const homeRun = await button("Edit Daily clean").count() > 0;
-          const pickerEdits = !homeRun && await button(/Daily clean.*Edit plan/).count() > 0;
+          // When Run is a separate button, the plan name opens its editor.
+          // Keep that action out of the editor journey.
+          const directEdit = /^Daily clean(?:\s|$)/u;
+          const separateRun = await button("Run Daily clean").count() > 0 && await button(directEdit).count() > 0;
+          const editor = separateRun ? directEdit : /Daily clean.*Edit plan/u;
+          const pickerEdits = !homeRun && await button(editor).count() > 0;
           journeys.add(homeRun ? "home-run-edit" : pickerEdits ? "picker-edit" : "run-edit");
           if (homeRun) {
             await step("Edit Daily clean", "plan:open-editor");
             await step("Cancel", "plan:leave-editor");
           } else if (pickerEdits) {
-            await step(/Daily clean.*Edit plan/, "plan:open-editor");
+            await step(editor, "plan:open-editor");
             await step(backToPlans, "plan:leave-editor");
           } else {
             await step(/Daily clean/, "plan:to-run", false);
@@ -284,6 +298,9 @@ try {
     }
   }
   if (new Set(samples.map(sample => sample.sceneFingerprint)).size !== 1) throw new Error("baseline and candidate synthetic scenes differ");
+  if (new Set(samples.map(sample => sample.sceneFingerprint)).size !== 1) {
+    throw new Error("The two builds did not render the same synthetic map");
+  }
   const summary = Object.fromEntries(Object.keys(assets).map(variant => {
     const runs = samples.filter(sample => sample.variant === variant);
     const values = runs.map(sample => sample.inputP95EstimateMs);
