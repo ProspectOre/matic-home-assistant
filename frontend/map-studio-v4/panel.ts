@@ -1,5 +1,6 @@
 import { css, LitElement } from "lit";
 import { base, tokens } from "./tokens";
+import { controls } from "./controls";
 import { html, unsafeStatic } from "lit/static-html.js";
 import type { PropertyValues } from "lit";
 
@@ -21,14 +22,15 @@ import { HassAdapter, hostScheme, needsDrawer } from "./hass-adapter";
 import { MaticBackend } from "./backend";
 import { EffectController } from "./effects";
 import { LayerHistoryController, LINK_HASH } from "./layer-history";
-import { LayerRestore, rememberLayer } from "./layer-choices";
+import { rememberLayer } from "./layer-choices";
 import { chunkStatus, LazyChunk, reloadInto, takeResume, type ChunkStatus } from "./lazy-chunk";
-import type { PhotoLinkOpener } from "./photo-link";
+import type { PanelRestore } from "./panel-restore";
 import { POSE_MOTION_EVENT, type PoseMotionRequest } from "./map-canvas";
 import type { PoseMotion } from "./pose-motion";
 import "./shell";
+import type { MaticMapShellV4 } from "./shell";
 import type { SpaceLinkOpener } from "./space-link";
-import { initialWorkspaceState, WorkspaceStore } from "./state";
+import { initialWorkspaceState, isSelectedRobotUnavailable, WorkspaceStore } from "./state";
 
 const shellTag = unsafeStatic(SHELL_TAG);
 
@@ -42,8 +44,10 @@ type RoomSelectionContext = Readonly<{
 }>;
 
 class MaticMapPanelV4 extends LitElement {
-  static override styles = [tokens, base, css`
+  static override styles = [tokens, base, controls, css`
 :host { display: block; block-size: 100%; color-scheme: light dark; }
+[hidden] { display: none; }
+.waiting { text-align: center; padding: var(--ms-space-3); color: var(--ms-text); font: var(--ms-t-body); }
 `];
 
   static override properties = {
@@ -77,21 +81,20 @@ class MaticMapPanelV4 extends LitElement {
   #backend: MaticBackend | null = null;
   #effects: EffectController | null = null;
   #layers: LayerHistoryController | null = null;
-  #layerRestore: LayerRestore | null = null;
-  #photoLink: PhotoLinkOpener | null = null;
-  // Pose motion and the photo link opener load once the first map is in
+  #restore: PanelRestore | null = null;
+  // Motion, saved layers and photo links load once the first map is in
   // (optionalUiReady), so its first frames carry the startup graph alone.
   // Until then the map draws each pose as it arrives. The motion outlives the
   // controllers, so the map canvas keeps it across a reconnect.
   #poseMotion: PoseMotion | null = null;
   #poseMotionLoad: Promise<void> | null = null;
   #poseMotionRequests: ((motion: PoseMotion) => void)[] = [];
-  #photoLinkLoad: Promise<void> | null = null;
+  #restoreLoad: Promise<void> | null = null;
   // The link opener loads with the first link in the address (space-link.ts).
   #spaceLink: SpaceLinkOpener | null = null;
   // household.ts holds the view for a user who is not an administrator; the value is its tag.
   readonly #household = new LazyChunk(this, () => import("./household"));
-  #spaceLinkLoad: Promise<void> | null = null;
+  readonly #linkModule = new LazyChunk(this, () => import("./space-link"));
   #linkHash = "";
   #stopViewport: (() => void) | null = null;
   // HA's layout viewport can extend below Safari's visible viewport. Cap only
@@ -124,6 +127,7 @@ class MaticMapPanelV4 extends LitElement {
     if (hostScheme(this.hass) !== this.#scheme
       || needsDrawer(previousHass, this.narrow) !== needsDrawer(this.hass, this.narrow)
       || !this.#effects?.usesConnection(this.hass?.connection)
+      || previousHass?.entities !== this.hass?.entities
       || previousHass?.localize !== this.hass?.localize) return true;
     // The household view reads plan options and the camera picture directly.
     const next = this.#project();
@@ -181,14 +185,22 @@ class MaticMapPanelV4 extends LitElement {
   // its hashchange arrives, so the event's own address is the one followed.
   #followLink(hash = location.hash): void {
     if (!LINK_HASH.test(hash)) return;
-    this.#linkHash = hash;
     if (this.#spaceLink) return this.#spaceLink.check(hash);
-    this.#spaceLinkLoad ??= import("./space-link").then(({ SpaceLinkOpener }) => {
-      (this.#spaceLink ??= new SpaceLinkOpener(this.#store, this)).check(this.#linkHash);
-    }, () => { this.#spaceLinkLoad = null; });
+    this.#linkHash = hash;
+    this.#linkModule.request();
+    this.requestUpdate();
   }
 
+  readonly #retryLink = (event: Event): void => {
+    const shell = this.renderRoot.querySelector<MaticMapShellV4>(SHELL_TAG);
+    if (!shell) return location.reload();
+    this.#linkHash = "";
+    shell.retryLink(event);
+  };
+
   override disconnectedCallback(): void {
+    this.#linkHash = "";
+    this.#spaceLink?.cancel();
     this.#roomSelectionRevision += 1;
     if (this.#roomSelectionStatus === "loading") this.#setRoomSelectionStatus("idle");
     this.#stopViewport?.();
@@ -210,7 +222,7 @@ class MaticMapPanelV4 extends LitElement {
     this.#effects = new EffectController(this.#store, this.#backend, this.hass?.connection ?? null, () => this.#poseMotion);
     this.#layers = new LayerHistoryController(this.#store);
     this.#layers.start();
-    this.#layerRestore = new LayerRestore(this.#store, this.#route);
+    if (this.#store.value.optionalUiReady) this.#loadOptional();
     if (this.#projection) {
       this.#effects.sync(this.#projection);
       // A detached panel keeps its last verified workspace state, but its
@@ -234,21 +246,18 @@ class MaticMapPanelV4 extends LitElement {
     }, () => {});
     const effects = this.#effects;
     if (!effects) return;
-    this.#photoLinkLoad ??= import("./photo-link").then(({ PhotoLinkOpener }) => {
+    this.#restoreLoad ??= import("./panel-restore").then(({ PanelRestore }) => {
       if (this.#effects !== effects) return;
-      this.#photoLink = new PhotoLinkOpener(this.#store, this.#route);
-      this.#photoLink.check();
+      this.#restore = new PanelRestore(this.#store, this.#route, () => this.hass);
     }, () => {});
   }
 
   #stopControllers(): void {
     this.#roomSelectionRevision += 1;
     if (this.#roomSelectionStatus === "loading") this.#setRoomSelectionStatus("idle");
-    this.#layerRestore?.dispose();
-    this.#layerRestore = null;
-    this.#photoLinkLoad = null;
-    this.#photoLink?.dispose();
-    this.#photoLink = null;
+    this.#restoreLoad = null;
+    this.#restore?.dispose();
+    this.#restore = null;
     this.#layers?.dispose();
     this.#layers = null;
     this.#effects?.dispose();
@@ -283,10 +292,18 @@ class MaticMapPanelV4 extends LitElement {
         }
       }
       this.#nextProjection = null;
+      this.#spaceLink?.hostChanged(changed.get("hass"));
     }
+    if (changed.has("hass") && changed.get("hass")?.entities !== this.hass?.entities) this.#restore?.check();
     if (changed.has("route")) {
-      this.#photoLink?.check();
+      this.#restore?.check();
       this.#followLink();
+    }
+    if (this.#linkHash && this.#linkModule.value) {
+      const hash = this.#linkHash;
+      this.#linkHash = "";
+      this.#spaceLink = new this.#linkModule.value.SpaceLinkOpener(this.#store, this);
+      this.#spaceLink.check(hash);
     }
     if (changed.has("narrow") && this.#store.value.narrowHint !== this.narrow) {
       this.#store.dispatch({ type: "set-narrow-hint", value: this.narrow });
@@ -519,9 +536,19 @@ class MaticMapPanelV4 extends LitElement {
     if (household) this.#household.request();
     const tag = household ? this.#household.value?.householdTag : shellTag;
     if (!tag) return chunkStatus(this.#household.status, this.hass?.localize, () => reloadInto("none"));
+    // Keep the selected tab for a robot reloading in HA, but offer the
+    // switcher instead of waiting on a tab that can no longer fetch data.
+    const state = this._workspace;
+    const recover = state.workflow !== "none" && state.workflow !== "robot" && isSelectedRobotUnavailable(state);
+    // The default robot is not a substitute for a device link, even while
+    // the code that resolves the link is in flight or has failed to load.
+    const waiting = this.#linkHash.startsWith("#robot/")
+      ? chunkStatus(this.#linkModule.status, this.hass?.localize, this.#retryLink) : this.#spaceLink?.waitingView();
     return html`
+      ${waiting}
       <${tag}
-        .state=${this._workspace}
+        ?hidden=${!!waiting}
+        .state=${recover ? { ...state, workflow: "none" } : state}
         .hass=${this.hass}
         .backend=${household ? null : this.#backend}
         .drawer=${needsDrawer(this.hass, this.narrow)}

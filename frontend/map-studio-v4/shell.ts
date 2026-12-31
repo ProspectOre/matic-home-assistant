@@ -696,6 +696,11 @@ export class MaticMapShellV4 extends LitElement {
     this.#intent({ type: "open-dialog", dialog: "discardDraft" });
   };
 
+  /** A device link that failed to load follows the same draft checks. */
+  retryLink(event: Event): void {
+    this.#retry(event);
+  }
+
   readonly #retryRoomSelection = (event: Event): void => this.#retry(event, "rooms");
 
   readonly #drawOverlayStatusChanged = (status: RendererModuleStatus): void => {

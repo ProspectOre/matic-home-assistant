@@ -1,7 +1,9 @@
-import type { LitElement } from "lit";
-import type { WorkspaceIntent, WorkspaceState } from "./contracts";
+import { html, type LitElement } from "lit";
+import type { HassLike, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { needsDraftConfirmation } from "./draft-navigation";
 import { SHELL_TAG } from "./element-tags";
+import { robotPending } from "./robot-link";
+import { translate } from "./localize";
 import type { MaticMapShellV4 } from "./shell";
 import { activeSpace, spaceOf } from "./spaces";
 import type { WorkspaceStore } from "./state";
@@ -79,20 +81,49 @@ const landed = (state: WorkspaceState, step: Exclude<Step, { readonly room: stri
  */
 export class SpaceLinkOpener {
   readonly #store: WorkspaceStore;
-  readonly #panel: LitElement;
+  readonly #panel: LitElement & { hass?: HassLike };
   #steps: readonly Step[] = [];
+  #waiting = false;
   #asked = false;
   #following = false;
 
-  constructor(store: WorkspaceStore, panel: LitElement) {
+  constructor(store: WorkspaceStore, panel: LitElement & { hass?: HassLike }) {
     this.#store = store;
     this.#panel = panel;
     store.subscribe(() => this.#next());
   }
 
+  // Keep the previous robot's controls out of reach until HA has resolved
+  // the link. Cancel returns to the same view, including any unsaved draft.
+  waitingView() {
+    if (!this.#waiting) return null;
+    const localize = this.#panel.hass?.localize;
+    return html`<div class="waiting">
+      <p role="status">${translate(localize, "v4_waiting_robot", "Waiting for the robot")}</p>
+      <button type="button" class="ms-btn ms-btn--secondary" @click=${this.cancel}>${translate(localize, "v4_cancel", "Cancel")}</button>
+    </div>`;
+  }
+
+  #wait(value: boolean): void {
+    if (this.#waiting === value) return;
+    this.#waiting = value;
+    this.#panel.requestUpdate();
+  }
+
+  readonly cancel = (): void => {
+    this.#wait(false);
+    this.#steps = [];
+  };
+
+  hostChanged(previous?: HassLike): void {
+    if (previous?.user?.id && previous.user.id !== this.#panel.hass?.user?.id) this.cancel();
+    else if (this.#waiting) this.#next();
+  }
+
   check(hash: string): void {
     const link = parseSpaceLink(hash);
-    if (!link) return;
+    if (!link || !this.#panel.isConnected) return;
+    this.cancel();
     if (location.hash === hash) forgetSpaceLink();
     this.#steps = link.kind === "room"
       ? [...linkIntents(link), { type: "open-workflow", workflow: "none" }, { room: link.roomId }] : linkIntents(link);
@@ -106,7 +137,7 @@ export class SpaceLinkOpener {
     const state = this.#store.value;
     if (this.#asked) {
       if (state.dialog === "discardDraft") return;
-      if ("room" in step || needsDraftConfirmation(state, step)) return this.#done();
+      if ("room" in step || needsDraftConfirmation(state, step)) return this.cancel();
       if (!landed(state, step)) return;
       this.#asked = false;
       return this.#advance();
@@ -116,17 +147,19 @@ export class SpaceLinkOpener {
       // Vacuum states can arrive one at a time. Follow a known robot without
       // waiting for another map, but don't consume its link on a partial list.
       if (!state.robots.some(robot => robot.entryId === step.entryId)) {
-        if (!starting && state.robots.length) this.#done();
+        if (robotPending(state, this.#panel.hass, step.entryId)) this.#wait(true);
+        else this.cancel();
         return;
       }
+      this.#wait(false);
     } else if (starting) return;
     if ("room" in step ? state.workflow !== "none" : step.type === "open-workflow" && landed(state, step)) {
-      return "room" in step ? this.#done() : this.#advance();
+      return "room" in step ? this.cancel() : this.#advance();
     }
     if ("type" in step && step.type === "select-plan") {
       const plans = state.resources.plans;
       if (plans.status === "loading" || plans.status === "idle") return;
-      if (plans.status !== "ready" || spaceOf(state.workflow, state) !== "plans") return this.#done();
+      if (plans.status !== "ready" || spaceOf(state.workflow, state) !== "plans") return this.cancel();
       if (!plans.value?.plans.some((plan) => plan.id === step.planId)) {
         this.#steps = [{ type: "open-workflow", workflow: "plans" }];
         return this.#next();
@@ -147,6 +180,7 @@ export class SpaceLinkOpener {
     await this.#panel.updateComplete;
     const shell = this.#panel.renderRoot.querySelector<MaticMapShellV4>(SHELL_TAG);
     await shell?.updateComplete;
+    if (this.#steps[0] !== step || !this.#panel.isConnected) return false;
     if (shell) return shell.followLink(step);
     // The household view has one space, and only its robot to choose.
     if ("type" in step && step.type === "select-entry") this.#store.dispatch(step);
@@ -156,9 +190,5 @@ export class SpaceLinkOpener {
   #advance(): void {
     this.#steps = this.#steps.slice(1);
     this.#next();
-  }
-
-  #done(): void {
-    this.#steps = [];
   }
 }

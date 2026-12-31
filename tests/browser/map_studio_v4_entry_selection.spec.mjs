@@ -84,6 +84,30 @@ for (const administrator of [true, false]) {
   });
 }
 
+test("@safety a delayed or failed link module never offers another robot's controls", async ({ page }) => {
+  let fail;
+  const held = new Promise(resolve => { fail = resolve; });
+  await page.route("**/chunks/space-link-*.js", async route => {
+    await held;
+    await route.abort();
+  });
+  const { fixture } = await mountTwoRobotPanel(page);
+  const panel = page.locator(fixture.panelTag);
+  await page.evaluate(() => { location.hash = "#robot/synthetic-entry-b"; });
+  try {
+    await expect(panel.getByRole("status").filter({ hasText: "Loading…" })).toBeVisible();
+    await expect(panel.getByRole("combobox")).toHaveCount(0);
+    await expect(panel.getByRole("button")).toHaveCount(0);
+  } finally {
+    fail();
+  }
+  await expect(panel.getByRole("alert")).toContainText("didn't load");
+  await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(panel.getByRole("button")).toHaveCount(1);
+  expect(await page.evaluate(() => location.hash)).toBe("#robot/synthetic-entry-b");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
 test("@safety a device link leaves a robot whose map is still verifying", async ({ page }) => {
   const { fixture } = await mountTwoRobotPanel(page, { verifying: true });
   const panel = page.locator(fixture.panelTag);
@@ -108,6 +132,55 @@ test("@safety a device link waits for its robot while another map verifies", asy
   await expect.poll(() => page.evaluate(() => location.hash)).toBe("");
   await page.evaluate(() => window.__showSecond());
   await expect.poll(async () => (await state()).resources.entry?.entryId).toBe("synthetic-entry-b");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+for (const [administrator, placeholder] of [[true, false], [false, false], [false, true]]) {
+  test(`@safety a device link waits for a registered robot after the first robot is ready (admin ${administrator}, placeholder ${placeholder})`, async ({ page }) => {
+    const { fixture } = await mountTwoRobotPanel(page, { administrator });
+    const panel = page.locator(fixture.panelTag);
+    await panel.evaluate((el, stub) => {
+      const { states } = el.hass;
+      window.__showSecond = () => { el.hass = { ...el.hass, states }; };
+      el.hass = {
+        ...el.hass,
+        entities: { "vacuum.synthetic": { platform: "matic_robot" }, "vacuum.synthetic_b": { platform: "matic_robot" } },
+        states: {
+          "vacuum.synthetic": states["vacuum.synthetic"],
+          ...(stub ? { "vacuum.synthetic_b": { state: "unavailable", attributes: {} } } : {}),
+        },
+      };
+    }, placeholder);
+    const snapshot = () => panel.evaluate(el => el.getWorkspaceSnapshot());
+    await expect.poll(async () => (await snapshot()).robots.length).toBe(1);
+    if (administrator) await expect.poll(async () => (await snapshot()).coherence).toBe("current");
+    await page.evaluate(() => { location.hash = "#robot/synthetic-entry-b"; });
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe("");
+    await expect(panel.getByRole("status").filter({ hasText: "Waiting for the robot" })).toBeVisible();
+    await expect(panel.getByRole("button")).toHaveCount(1);
+    await expect(panel.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+    await page.evaluate(() => window.__showSecond());
+    await expect.poll(async () => (await snapshot()).selection.entryId).toBe("synthetic-entry-b");
+    if (administrator) await expect.poll(async () => (await snapshot()).resources.entry?.entryId).toBe("synthetic-entry-b");
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
+
+test("@safety cancelling a pending robot link keeps the current selection when the robot returns", async ({ page }) => {
+  const { fixture } = await mountTwoRobotPanel(page);
+  const panel = page.locator(fixture.panelTag);
+  await panel.evaluate(el => {
+    const { states } = el.hass;
+    window.__showSecond = () => { el.hass = { ...el.hass, states }; };
+    el.hass = { ...el.hass, entities: { "vacuum.synthetic_b": { platform: "matic_robot" } },
+      states: { "vacuum.synthetic": states["vacuum.synthetic"] } };
+  });
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().robots.length)).toBe(1);
+  await page.evaluate(() => { location.hash = "#robot/synthetic-entry-b"; });
+  await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.evaluate(() => window.__showSecond());
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().robots.length)).toBe(2);
+  await expect(await robotPicker(page)).toHaveValue("synthetic-entry");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
@@ -188,6 +261,22 @@ test("@safety a reload keeps the tab but releases the missing robot's data and c
     .toBe("synthetic-entry");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
+
+for (const space of ["Plans", "Activity", "Photos"]) {
+  test(`@safety a robot removed from ${space} offers a way to choose a different one`, async ({ page }) => {
+    const { fixture, entryA, selector } = await mountTwoRobotPanel(page, { hash: "#robot/synthetic-entry" });
+    const panel = page.locator(fixture.panelTag);
+    await spaceTab(page, space).click();
+    await expect(spaceTab(page, space)).toHaveAttribute("aria-selected", "true");
+    await hideRobot(panel, entryA);
+    await panel.getByRole("button", { name: "Choose robot", exact: true }).click({ timeout: 5000 });
+    await page.evaluate(entry => window.__panelFixture.setCatalogEntries([entry]), secondEntry());
+    await (await selector()).selectOption("synthetic-entry-b");
+    await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.entry?.entryId)).toBe("synthetic-entry-b");
+    await expect(spaceTab(page, "Home")).toHaveAttribute("aria-selected", "true");
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
 
 test("@safety robot selector follows the requested entry while its catalog is pending @household", async ({ page }) => {
   const { fixture, selector } = await mountTwoRobotPanel(page);

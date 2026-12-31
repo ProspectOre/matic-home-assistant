@@ -5,7 +5,7 @@ import { build } from "esbuild";
 
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { LayerRestore, parseLayerChoices, rememberLayer } from "./layer-choices"; export { parsePreferences } from "./preferences";',
+    contents: 'export { LayerRestore } from "./panel-restore"; export { parseLayerChoices, rememberLayer } from "./layer-choices"; export { parsePreferences } from "./preferences";',
     resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)),
     loader: "ts",
   },

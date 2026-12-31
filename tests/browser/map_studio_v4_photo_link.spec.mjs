@@ -144,7 +144,7 @@ test("a second notification replaces an open photo without running a check", asy
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
-test("a notification switches from another robot before opening the photo", async ({page}) => {
+const withSecondRobot = async (page) => {
   const first = catalogEntry();
   const other = {...first, entry_id:"synthetic-entry-b", map_session_key:"b".repeat(64)};
   for (const key of Object.keys(other)) if (key.endsWith("_url") && other[key]) other[key] += "-b";
@@ -160,13 +160,41 @@ test("a notification switches from another robot before opening the photo", asyn
   await (await robotPicker(page)).selectOption(other.entry_id);
   const current = () => panel.evaluate(el => el.getWorkspaceSnapshot().resources.entry?.entryId);
   await expect.poll(current).toBe(other.entry_id);
-  await panel.evaluate(el => {
-    history.pushState(null, "", "/matic-map?entry=synthetic-entry&photo=q65");
-    window.dispatchEvent(new Event("location-changed"));
-    el.route = {prefix:"/matic-map", path:""};
-  });
+  return { panel, current, first, other };
+};
+
+const notify = (panel) => panel.evaluate(el => {
+  history.pushState(null, "", "/matic-map?entry=synthetic-entry&photo=q65");
+  window.dispatchEvent(new Event("location-changed"));
+  el.route = {prefix:"/matic-map", path:""};
+});
+
+test("a notification switches from another robot before opening the photo", async ({ page }) => {
+  const { panel, current, first } = await withSecondRobot(page);
+  await notify(panel);
   await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall/);
   expect(await current()).toBe(first.entry_id);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("@safety a notification waits for a registered robot without opening the other gallery", async ({ page }) => {
+  const { panel, current, first, other } = await withSecondRobot(page);
+  await panel.evaluate(el => {
+    const { states } = el.hass;
+    window.__restoreFirst = () => { el.hass = { ...el.hass, states }; };
+    el.hass = { ...el.hass, entities: { "vacuum.synthetic": { platform: "matic_robot" } },
+      states: { "vacuum.synthetic_b": states["vacuum.synthetic_b"] } };
+  });
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().robots.length)).toBe(1);
+  await notify(panel);
+  await panel.evaluate(el => el.updateComplete);
+  expect(await current()).toBe(other.entry_id);
+  expect(await address(page)).toContain("photo=q65");
+  expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+  await page.evaluate(() => window.__restoreFirst());
+  await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall/);
+  expect(await current()).toBe(first.entry_id);
+  expect(await address(page)).toBe("/matic-map");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 

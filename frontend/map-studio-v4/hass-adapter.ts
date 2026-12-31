@@ -115,8 +115,8 @@ const reportsFor = (entities: readonly Entity[], entryKey: string | null) => {
   return { settings, details, metrics, history, nextSchedule };
 };
 
-const maticEntryKey = (entity: HassEntityLike): string | null => {
-  const key = entity.attributes?.matic_entry_id;
+const maticEntryKey = (entity: HassEntityLike | undefined): string | null => {
+  const key = entity?.attributes?.matic_entry_id;
   return typeof key === "string" && key ? key : null;
 };
 
@@ -223,11 +223,14 @@ const robotChoices = (hass: HassLike | undefined, robots: ReadonlyMap<string, st
 };
 
 /**
- * While Home Assistant starts, it lists a Matic vacuum before it has any state
- * for it. That robot is on its way back; one that was removed is not listed.
+ * During startup HA can list a vacuum before its first state, or supply an
+ * unavailable placeholder without an entry ID. A removed vacuum is unlisted.
  */
 const isStarting = (hass: HassLike | undefined, entityId: string): boolean =>
-  entityId.startsWith("vacuum.") && hass?.entities?.[entityId]?.platform === "matic_robot" && !hass.states?.[entityId];
+  entityId.startsWith("vacuum.") && hass?.entities?.[entityId]?.platform === "matic_robot" && !maticEntryKey(hass.states?.[entityId]);
+
+export const hasStartingRobot = (hass: HassLike | undefined): boolean =>
+  Object.keys(hass?.entities ?? {}).some((entityId) => isStarting(hass, entityId));
 
 // Match HA's own menu visibility. The drawer belongs to HA, and the panel
 // can be narrower than HA's viewport when the sidebar is docked.
@@ -279,11 +282,12 @@ export class HassAdapter {
     const known = this.#projection;
     // The page keeps the robot it last knew, as it does while the connection itself is gone.
     // The dashboard card asks for a robot without a state by its entity (card.ts).
-    if (known?.vacuumEntityId && known.userKey === userKey && isStarting(hass, known.vacuumEntityId)
+    if (known?.vacuumEntityId && known.userKey === userKey && known.host.administrator === (hass?.user?.is_admin === true)
+      && isStarting(hass, known.vacuumEntityId)
       && (requestedEntry === null || requestedEntry === known.entryKey || requestedEntry === known.vacuumEntityId)) {
       return this.#settle({ ...known, host: { ...known.host, connected: false } });
     }
-    const starting = !selectedVacuum && Object.keys(hass?.entities ?? {}).some((entityId) => isStarting(hass, entityId));
+    const starting = !selectedVacuum && hasStartingRobot(hass);
 
     const { settings, details, metrics, history, nextSchedule } = reportsFor(entities, selectedEntryKey);
     const host = {
