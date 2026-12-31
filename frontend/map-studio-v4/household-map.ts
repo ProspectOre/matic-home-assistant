@@ -3,7 +3,7 @@ import {
   type MapEntry, type PoseModel, type SceneModel, type Unchecked,
 } from "./backend-contracts";
 import type * as wire from "./backend-schema";
-import { isAccessDeniedError, MaticBackend } from "./backend";
+import { MaticBackend } from "./backend";
 import type { HassLike, WorkspaceIntent, WorkspaceState } from "./contracts";
 import type { PoseMotionRequest } from "./map-canvas";
 import { followView } from "./map-follow-state";
@@ -59,6 +59,9 @@ export class HouseholdMapFeed {
   #backend: MaticBackend | null = null;
   readonly #changed: () => void;
   #entryId: string | null = null;
+  #userId: string | undefined;
+  #administrator: boolean | undefined;
+  #connection: HassLike["connection"];
   #connected = false;
   #working = false;
   #timer: number | null = null;
@@ -96,27 +99,40 @@ export class HouseholdMapFeed {
       && entry.mapSessionKey !== null && entry.mapSessionKey === this.#sceneSession);
   }
 
-  /** Follows one robot's map, or none, reading faster while it works. */
-  follow(entryId: string | null, working: boolean): void {
+  /** Returns true when the caller must drop its view of the previous map. */
+  follow(entryId: string | null, working: boolean): boolean {
+    // Detached cards still receive HA state. Leave ownership empty until
+    // connect requests a render and can actually schedule the first read.
+    if (!this.#connected) return true;
+    const { user, connection } = this.#hass() ?? {};
+    const changed = entryId !== this.#entryId || user?.id !== this.#userId
+      || user?.is_admin !== this.#administrator || connection !== this.#connection;
     const started = working && !this.#working;
     this.#working = working;
-    if (entryId !== this.#entryId) {
+    if (changed) {
       this.#clear();
       this.#entryId = entryId;
-    } else if (!started || !entryId) return;
-    this.#schedule(0);
+      this.#userId = user?.id;
+      this.#administrator = user?.is_admin;
+      this.#connection = connection;
+    }
+    if (changed || started) this.#schedule(0);
+    return changed || this.#refused;
   }
 
   connect(): void {
     this.#connected = true;
     document.addEventListener("visibilitychange", this.#visible);
-    this.#schedule(0);
+    // Recheck who owns the card before a detached element resumes reading.
+    this.#changed();
   }
 
   disconnect(): void {
     this.#connected = false;
     document.removeEventListener("visibilitychange", this.#visible);
     this.#clear();
+    this.#entryId = null;
+    this.#connection = undefined;
   }
 
   /** Hands the robot's motion to the map canvas that asked for it. */
@@ -144,10 +160,6 @@ export class HouseholdMapFeed {
     this.#reading?.abort();
     this.#loading?.abort();
     this.#reading = this.#loading = null;
-    this.#forget();
-  }
-
-  #forget(): void {
     this.#backend?.dispose();
     this.#backend = null;
     this.#sceneAt = 0;
@@ -155,6 +167,19 @@ export class HouseholdMapFeed {
     this.entry = this.scene = this.pose = null;
     this.exact = this.#refused = this.failed = false;
     this.#motion?.clear();
+  }
+
+  #createBackend(): MaticBackend {
+    const backend = new MaticBackend(this.#hass);
+    // Access can be revoked between the status and binary scene reads.
+    // Either response closes the map and retires both requests.
+    backend.setAccessDeniedHandler(() => {
+      this.#clear();
+      this.#refused = true;
+      this.#schedule(REFUSED_MS);
+      this.#changed();
+    });
+    return backend;
   }
 
   #schedule(delay: number): void {
@@ -171,7 +196,7 @@ export class HouseholdMapFeed {
   async #read(): Promise<void> {
     const entryId = this.#entryId;
     if (!this.#connected || !entryId || this.#reading) return;
-    const backend = this.#backend ??= new MaticBackend(this.#hass);
+    const backend = this.#backend ??= this.#createBackend();
     const controller = this.#reading = new AbortController();
     const startedAt = performance.now();
     let next = this.#working ? WORKING_MS : RESTING_MS;
@@ -189,14 +214,7 @@ export class HouseholdMapFeed {
     } catch (error) {
       if (isAbort(error) || controller.signal.aborted) return;
       next = FAILED_MS;
-      // An administrator closed the map: it leaves the screen, too.
-      if (isAccessDeniedError(error)) {
-        next = REFUSED_MS;
-        this.#loading?.abort();
-        this.#loading = null;
-        this.#forget();
-        this.#refused = true;
-      } else this.failed = this.scene === null;
+      this.failed = this.scene === null;
       this.#changed();
     } finally {
       if (this.#reading === controller) {

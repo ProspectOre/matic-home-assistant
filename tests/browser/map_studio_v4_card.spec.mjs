@@ -23,6 +23,87 @@ test("a docked robot shows the live map, Clean everything and each saved plan", 
   ]);
 });
 
+test("@safety removing a Map camera state immediately withdraws the card map", async ({ page }) => {
+  const card = await loadCard(page);
+  await drawn(card);
+  await page.evaluate(() => {
+    const { hass, patch } = window.__card;
+    const states = { ...hass.states };
+    for (const id of Object.keys(states)) if (id.startsWith("camera.")) delete states[id];
+    patch({ states });
+  });
+  await expect(canvas(card)).toHaveCount(0);
+  expect(await calls(page)).toEqual([]);
+});
+
+test("@safety a refused scene refresh clears the previous dashboard map until access returns", async ({ page }) => {
+  await page.clock.install();
+  const card = await loadCard(page);
+  await page.clock.runFor(500);
+  await drawn(card);
+  await page.evaluate(() => {
+    const { map, hass, patch } = window.__card;
+    map.answer.scene_revision = 8;
+    patch({ fetchWithAuth: (path, init) => {
+      if (!path.includes("/slam_scene/")) return hass.fetchWithAuth(path, init);
+      window.__sceneRefused = true;
+      return new Response(null, { status: 403 });
+    } });
+    window.__allowScene = () => patch({ fetchWithAuth: hass.fetchWithAuth });
+  });
+  for (let tick = 0; tick < 10; tick++) await page.clock.runFor(500);
+  await expect.poll(() => page.evaluate(() => window.__sceneRefused)).toBe(true);
+  await expect(canvas(card)).toHaveCount(0);
+  await expect(button(card, "Clean everything")).toBeVisible();
+  await page.evaluate(() => window.__allowScene());
+  await page.clock.runFor(60_000);
+  await drawn(card);
+  expect(await calls(page)).toEqual([]);
+});
+
+for (const change of ["user", "connection"]) {
+  test(`@safety a new ${change} clears the dashboard map and cancels the previous read`, async ({ page }) => {
+    const card = await loadCard(page);
+    await drawn(card);
+    const map = canvas(card);
+    const result = await map.evaluate(async (el, owner) => {
+      const { patch, hass } = window.__card;
+      let release;
+      const held = new Promise(resolve => { release = resolve; });
+      const requests = window.__ownerRequests = [];
+      patch({
+        [owner]: owner === "user" ? { ...hass.user, id: "next" } : {},
+        fetchWithAuth: async (path, init) => {
+          requests.push(init.signal);
+          await held;
+          return hass.fetchWithAuth(path, init);
+        },
+      });
+      window.__releaseOwner = release;
+      await el.getRootNode().host.updateComplete;
+      const { state } = el;
+      return [state.map.available, state.resources.scene.value, state.resources.pose.value, state.draftMapSessionKey];
+    }, change);
+    expect(result).toEqual([false, null, null, null]);
+    await expect.poll(() => page.evaluate(() => window.__ownerRequests.length)).toBe(1);
+    await page.evaluate((owner) => {
+      const { hass, patch } = window.__card;
+      const deny = async () => {
+        window.__denied = true;
+        return new Response(null, { status: 403 });
+      };
+      patch({ [owner]: owner === "user" ? { ...hass.user, id: "last" } : {}, fetchWithAuth: deny });
+    }, change);
+    await expect.poll(() => page.evaluate(() => window.__denied)).toBe(true);
+    expect(await page.evaluate(() => {
+      window.__releaseOwner();
+      return window.__ownerRequests[0].aborted;
+    })).toBe(true);
+    await expect(map).toHaveCount(0);
+    expect(await calls(page)).toEqual([]);
+  });
+}
+
 test("Run starts that plan", async ({ page }) => {
   const card = await loadCard(page);
   await button(card, "Run Kitchen after dinner").click();

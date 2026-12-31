@@ -66,6 +66,7 @@ class MaticMapCardBody extends LitElement {
 
   override disconnectedCallback(): void {
     this.#feed.disconnect();
+    this.#shown = null;
     super.disconnectedCallback();
   }
 
@@ -77,8 +78,10 @@ class MaticMapCardBody extends LitElement {
     const now = this.hass;
     if (!before || !now || changed.size > 1) return true;
     return before.localize !== now.localize || before.themes !== now.themes || before.entities !== now.entities
-      || before.connected !== now.connected || before.user !== now.user || before.locale !== now.locale
-      || Object.keys(now.states ?? {}).some((id) => before.states?.[id] !== now.states?.[id] && isMatic(now, id));
+      || before.connected !== now.connected || before.connection !== now.connection
+      || before.user !== now.user || before.locale !== now.locale
+      || (before.states !== now.states && Object.keys(now.entities ?? {})
+        .some((id) => before.states?.[id] !== now.states?.[id] && isMatic(now, id)));
   }
 
   protected override willUpdate(): void {
@@ -96,7 +99,9 @@ class MaticMapCardBody extends LitElement {
     const state = this.#state;
     const { entryId } = state.selection;
     const mapped = config?.show_map !== false && this.#controls.mapOffered(entryId);
-    this.#feed.follow(mapped ? entryId : null, householdWork(state, hass) || state.activity === "problem");
+    if (this.#feed.follow(mapped ? entryId : null, householdWork(state, hass) || state.activity === "problem")) {
+      this.#shown = null;
+    }
     // The map offers nothing to do here, whoever looks.
     this.#shown = householdMapState({ ...state, host: { ...state.host, administrator: false } },
       this.#feed, null, this.#shown, underway(state, hass));
