@@ -2,13 +2,10 @@
 
 [Documentation](README.md) · [Plan run contract](e2e-contract.md) · [Contributing](../CONTRIBUTING.md)
 
-`tests/e2e` runs Home Assistant Core, the config entry, its robot session and
-platforms, and the real Hermes client against a simulated robot. Nothing
-between Home Assistant and the network is mocked: the client dials the robot's
-mDNS name, completes TLS, pins the certificate, authenticates, and speaks gRPC
-over HTTP/2 to `tests/e2e/hermes_sim.py`.
-The tests run in the normal `pytest` command, so the Test workflow's `ci` job
-covers them on hosted `ubuntu-latest`.
+The regular `pytest` run includes `tests/e2e`. It loads the integration in Home
+Assistant Core. The Hermes client resolves the simulated robot's mDNS name,
+pins its TLS certificate, authenticates and speaks gRPC over HTTP/2 to
+`tests/e2e/hermes_sim.py`.
 
 ## Live and development server
 
@@ -17,18 +14,15 @@ http://127.0.0.1:8123. On port 8124, `POST /step/<name>` runs a step from
 `STEPS` and `GET /state` returns the phase, queued rooms and commands.
 
 After `npm ci`, `pip install -e '.[test]'` and building Matic Map, run both suites.
-Each starts Core with a fresh configuration. Test runs both on the locked and
-latest stable Core. Nightly adds the oldest supported, beta and development versions.
+Each starts a fresh home. CI tests pinned and latest stable Core. Nightly adds the oldest supported, beta and development versions.
 
 ```sh
 npx playwright test --config playwright.pairing.config.mjs
 npx playwright test --config playwright.live.config.mjs
 ```
 
-The first suite pairs from scratch, corrects a missing digit, follows **Visit** from
-the new device and selects a room without sending a command. It checks that
-the link opens the right robot and that the map is ready before the next
-30-second refresh.
+The pairing test waits for Core to start, corrects a missing digit and follows **Visit** to the right robot.
+It selects a room before the next 30-second refresh without starting a clean.
 
 ## What is simulated
 

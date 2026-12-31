@@ -158,6 +158,7 @@ def _runtime(*, entries=None, revision: int = 7, pose=True) -> SimpleNamespace:
     slam_map = SimpleNamespace(
         revision=revision,
         topology_changed_at=0.0,
+        replay_pending=False,
         mission_identity=identity,
         live_session_verified=True,
         map_complete=True,
