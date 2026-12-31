@@ -321,7 +321,13 @@ test("first setup leads to the live map without a clean @mobile", async ({ page 
   await expect(gallery.locator(".now-title")).toHaveText("Connect a robot");
   await expect(gallery.locator(".now-detail")).toHaveText("Add a robot you’ve set up in the Matic app or check its connection.");
   await expect(gallery.locator(".map-message")).toHaveText("Your map will appear here");
-  await expect(gallery.locator('[part="map-message-text"]')).toBeInViewport({ ratio: 1 });
+  // WebKit rounds the text's intersection height down by 1/64 CSS px.
+  const caption = gallery.locator('[part="map-message-text"]');
+  await expect(caption).toBeInViewport({ ratio: 0.999 });
+  expect(await caption.evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
+  })).toBe(true);
   await expect(clean).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("first-setup.png"), scale: "css", animations: "disabled" });
   await gallery.evaluate((element) => element.setScenario("map-unavailable"));

@@ -5574,7 +5574,9 @@ test.describe("Map Studio v0.4 foundation", () => {
       }
       const layout = { ...await cadence.evaluate((settings) => ({ clientWidth: settings.clientWidth, scrollWidth: settings.scrollWidth })), fields };
       expect(layout.fields).toHaveLength(7);
-      expect(layout.fields.every((field) => field.width >= 44 && field.height >= 44 && field.inside), JSON.stringify({ ...viewport, layout })).toBe(true);
+      // Firefox may subtract two fractional edges as 43.999992px for a 44px control.
+      const fullTarget = (size) => size >= 44 - 0.0001;
+      expect(layout.fields.every((field) => fullTarget(field.width) && fullTarget(field.height) && field.inside), JSON.stringify({ ...viewport, layout })).toBe(true);
       expect(layout.scrollWidth, JSON.stringify({ ...viewport, layout })).toBeLessThanOrEqual(layout.clientWidth + 1);
     }
   });
@@ -10394,6 +10396,24 @@ test.describe("Map Studio accessibility baselines", () => {
     };
   }, top);
 
+  // With the standard 14px root, 512px keeps the top and body independently scrollable.
+  // A shorter panel combines them. Exercise that keyboard path at 480px too.
+  test("the short panel scrolls from the keyboard without extra tab stops @mobile", async ({ page }) => {
+    const longCopy = "This floor has no rooms yet. Name rooms in the Matic app to see them here. ".repeat(12);
+    const { gallery, body } = await openScroller(page, "rooms-empty", 360, 480, null, longCopy);
+    const panel = gallery.getByRole("complementary", { name: "Cleaning panel" });
+    await expect.poll(() => scrollerState(body, false)).toMatchObject({ overflows: false, focusableChild: false, tabindex: null });
+    await expect.poll(() => panel.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+    const expand = panel.getByRole("button", { name: "Expand panel", exact: true });
+    await expand.focus();
+    await expect(expand).toBeFocused();
+    await page.keyboard.press("End");
+    await expect.poll(() => panel.evaluate(element =>
+      element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(1);
+    await page.keyboard.press("Home");
+    await expect.poll(() => panel.evaluate(element => element.scrollTop)).toBe(0);
+  });
+
   test("a scroller is a tab stop only while it overflows without a focusable child @mobile", async ({ page }) => {
     const scroller = async (scenario, width, height, which) => {
       const { heading, body } = await openScroller(page, scenario, width, height);
@@ -10403,18 +10423,18 @@ test.describe("Map Studio accessibility baselines", () => {
     // without adding controls that would already make it keyboard reachable.
     const longEmptyDescription = "This floor has no rooms yet. Name rooms in the Matic app to see them here. "
       .repeat(8);
-    const empty = await openScroller(page, "rooms-empty", 360, 480, null, longEmptyDescription);
+    const empty = await openScroller(page, "rooms-empty", 360, 512, null, longEmptyDescription);
     expect(await scrollerState(empty.body, false), "rooms-empty body with long localized copy").toEqual({ overflows: true, focusableChild: false, tabindex: "0", role: "region", named: true });
-    expect(await scroller("plans", 360, 480, "body"), "plans body on a small phone").toEqual({ overflows: true, focusableChild: true, tabindex: null, role: "region", named: true });
-    const { heading } = await openScroller(page, "plans", 360, 480, LONG_TITLE);
+    expect(await scroller("plans", 360, 512, "body"), "plans body on a small phone").toEqual({ overflows: true, focusableChild: true, tabindex: null, role: "region", named: true });
+    const { heading } = await openScroller(page, "plans", 360, 512, LONG_TITLE);
     expect(await scrollerState(heading, true), "a long root title on a small phone").toEqual({ overflows: true, focusableChild: false, tabindex: "0", role: "group", named: true });
-    expect(await scroller("ready", 360, 480, "top"), "ready pinned top on a small phone").toEqual({ overflows: false, focusableChild: false, tabindex: null, role: null, named: false });
+    expect(await scroller("ready", 360, 512, "top"), "ready pinned top on a small phone").toEqual({ overflows: false, focusableChild: false, tabindex: null, role: null, named: false });
   });
 
   test("a focused tab-stop scroller shows a 2 px ring inset 2 px and stays a tab stop until it loses focus @mobile", async ({ page }) => {
     const longEmptyDescription = "This floor has no rooms yet. Name rooms in the Matic app to see them here. "
       .repeat(8);
-    const { gallery, body } = await openScroller(page, "rooms-empty", 360, 480, null, longEmptyDescription);
+    const { gallery, body } = await openScroller(page, "rooms-empty", 360, 512, null, longEmptyDescription);
     await expect(body).toHaveAttribute("tabindex", "0");
     await body.focus();
     expect(await body.evaluate((element) => {
@@ -10433,7 +10453,7 @@ test.describe("Map Studio accessibility baselines", () => {
   // The pinned top is re-checked when its content changes: a notice brings a
   // Close button, so it stops being a tab stop until the notice goes.
   test("the pinned top is a tab stop only while no notice gives it a control @mobile", async ({ page }) => {
-    const { gallery, heading } = await openScroller(page, "plans", 360, 480, LONG_TITLE);
+    const { gallery, heading } = await openScroller(page, "plans", 360, 512, LONG_TITLE);
     const notice = (value) => gallery.locator("matic-map-shell-v4").evaluate((shell, next) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {
       detail: { type: "set-notice", notice: next }, bubbles: true, composed: true,
     })), value);
