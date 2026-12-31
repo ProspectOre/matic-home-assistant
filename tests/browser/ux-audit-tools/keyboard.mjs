@@ -97,14 +97,19 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
 // ---------- K4: Escape ordering dialog -> precision -> Full map -> workflow ----------
 for (const [w, h] of [[390, 844], [1440, 900]]) {
   console.log(`\n--- K4 Escape ordering @${w}x${h} dialog=discardDraft`);
-  await openScenario(page, "draw", { width: w, height: h, patch: { workflow: "draw", precisionOpen: true, fullMap: true, dialog: "discardDraft" } });
+  // Wide panels show the brush settings inline. Only the phone has a
+  // separate precision layer to dismiss before exiting the full map.
+  const narrow = w === 390;
+  await openScenario(page, "draw", { width: w, height: h, patch: { workflow: "draw", precisionOpen: narrow, fullMap: true, dialog: "discardDraft" } });
   await inject(page);
   // put focus inside the shell via the dialog's own initial focus (what a user would have)
   await settleAll();
   let a = await active();
-  console.log("   initial focus:", fmt(a), JSON.stringify(await snap()));
+  const initial = await snap();
+  log(`K4 starts with the draft dialog over the expected layers @${w}`, initial.dialog === "discardDraft"
+    && initial.precisionOpen === narrow && initial.fullMap, `${fmt(a)} ${JSON.stringify(initial)}`);
   const seq = [];
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < (narrow ? 5 : 4); i += 1) {
     await page.keyboard.press("Escape");
     await settleAll();
     const s = await snap();
@@ -113,14 +118,14 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
     console.log(`   Esc#${i + 1} -> ${JSON.stringify(s)} focus=${fmt(a)}`);
   }
   const order = seq.map((x) => x.s);
-  const dialogGone = order[0].dialog === null;
-  const precisionNext = dialogGone && order[1].precisionOpen === false;
-  const fullMapNext = order[2].fullMap === false;
-  const draftProtected = order[3].workflow === "draw" && order[3].dialog === "discardDraft" && order[4].dialog === null && order[4].workflow === "draw";
-  log(`K4 discardDraft @${w}: Esc1 closes dialog`, dialogGone, JSON.stringify(order[0]));
-  log(`K4 discardDraft @${w}: Esc2 closes precision`, precisionNext, JSON.stringify(order[1]));
-  log(`K4 discardDraft @${w}: Esc3 leaves Full map`, fullMapNext, JSON.stringify(order[2]));
-  log(`K4 discardDraft @${w}: Esc4 asks before discarding and Esc5 keeps the draft`, draftProtected, JSON.stringify(order.slice(3)));
+  const dialogGone = order[0].dialog === null && order[0].precisionOpen === narrow && order[0].fullMap;
+  log(`K4 discardDraft @${w}: Escape closes only the dialog`, dialogGone, JSON.stringify(order[0]));
+  if (narrow) log(`K4 discardDraft @${w}: Escape closes only precision`,
+    order[1].precisionOpen === false && order[1].fullMap && order[1].dialog === null, JSON.stringify(order[1]));
+  const [exit, ask, keep] = order.slice(-3);
+  log(`K4 discardDraft @${w}: Escape leaves Full map`, exit.fullMap === false && exit.dialog === null && exit.workflow === "draw", JSON.stringify(exit));
+  log(`K4 discardDraft @${w}: Escape asks before discarding and another keeps the draft`,
+    ask.workflow === "draw" && ask.dialog === "discardDraft" && keep.dialog === null && keep.workflow === "draw", JSON.stringify([ask, keep]));
   log(`K4 discardDraft @${w}: focus stays inside the shell after every Esc (so the next Esc works)`, seq.every((x) => x.inShell), seq.map((x) => x.a).join(" | "));
 }
 
@@ -199,12 +204,12 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
   await page.keyboard.press("Enter");
   await settleAll();
   let a = await active();
-  log(`K8a Full map entered; focus stays on toggle @${w}`, /Full map/.test(a.name) && (await snap()).fullMap === true, `${fmt(a)} ${JSON.stringify(await snap())}`);
+  log(`K8a Full map entered with its exit button focused @${w}`, a.name === "Exit full map" && a.tag === "button" && (await snap()).fullMap === true, `${fmt(a)} ${JSON.stringify(await snap())}`);
   await page.keyboard.press("Escape");
   await settleAll();
   a = await active();
   const s = await snap();
-  log(`K8b Escape leaves Full map, focus returns to toggle @${w}`, s.fullMap === false && /Full map/.test(a.name), `${fmt(a)} ${JSON.stringify(s)}`);
+  log(`K8b Escape leaves Full map and returns focus to the toggle @${w}`, s.fullMap === false && a.name === "Full map" && a.tag === "button", `${fmt(a)} ${JSON.stringify(s)}`);
 }
 
 // ---------- K9: skip links ----------
@@ -232,3 +237,4 @@ await browser.close();
 const fails = results.filter((r) => !r.ok);
 console.log(`\nSUMMARY: ${results.length - fails.length} PASS / ${fails.length} FAIL`);
 for (const f of fails) console.log("  FAIL:", f.id);
+if (fails.length) process.exitCode = 1;
