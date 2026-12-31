@@ -66,6 +66,7 @@ class ScenePublisher(Publisher):
         self.current = True
         self.live_session_verified = True
         self.topology_changed_at = 0.0
+        self.replay_pending = False
         self.mission_identity: Any = None
         self.health = SimpleNamespace(
             state="ready",

@@ -661,14 +661,17 @@ class LegacyRecovery:
             gap_filled=[False, False],
         )
 
-    def observe(self, key: str, *, structural: bool) -> None:
-        """Record one live page of the active mission."""
+    def observe(self, key: str, *, structural: bool) -> bool:
+        """Return true only for the page that completes the replay evidence."""
+        if self.satisfied:
+            return False
         layer = int(structural)
         self.pending[layer].discard(key)
         if key not in self.retained[layer] and _inside(
             parse_tile_key(key), self.boxes[layer]
         ):
             self.gap_filled[layer] = True
+        return self.satisfied
 
     @property
     def satisfied(self) -> bool:

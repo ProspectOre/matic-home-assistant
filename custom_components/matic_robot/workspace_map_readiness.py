@@ -42,6 +42,10 @@ def async_watch_map_readiness(
         if remaining > 0:
             cancel = async_call_later(hass, remaining, wake)
             current = False
+        elif store.replay_pending:
+            # A retained page can complete the replay without changing topology.
+            # Wait for the store's notification instead of polling the cache.
+            current = False
         else:
             checked = topology
             current = store.map_complete

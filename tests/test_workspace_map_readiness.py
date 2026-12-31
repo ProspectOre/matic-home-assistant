@@ -6,12 +6,18 @@ from unittest.mock import Mock
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 
-from custom_components.matic_robot import slam_map_store, workspace_map_readiness
+from custom_components.matic_robot import (
+    slam_map_store,
+    slam_snapshot,
+    workspace_map_readiness,
+)
+from custom_components.matic_robot.client import decode_slam_tile
 from custom_components.matic_robot.slam_map_store import (
     MAP_SETTLE_SECONDS,
     SlamMapStore,
 )
 from custom_components.matic_robot.workspace_socket import WorkspaceSocket
+from tests.slam_store_probes import encode_snapshot
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 from tests.test_workspace_socket import _connection, _Hass, _LifecycleEntry
 
@@ -76,6 +82,49 @@ async def test_quiet_verified_map_wakes_once_after_last_topology_change(hass, cl
     wake()
     assert not store.map_complete
     assert notify.call_count == 2
+    stop()
+    await store.async_shutdown()
+
+
+@pytest.mark.parametrize("changed", [False, True])
+async def test_last_retained_page_wakes_a_settled_legacy_map(hass, clock, changed):
+    """The last replay proof may arrive after the only settle timer has fired."""
+    later, advance, wake = clock
+    store = SlamMapStore(hass, "replay")
+    photos = tuple(synthetic_slam_entry(page_x=x) for x in (1, 3))
+    structures = tuple(synthetic_structure_entry(page_x=x) for x in (1, 3))
+    metadata = slam_snapshot.SnapshotMetadata(
+        decode_slam_tile(photos[0]).mission_token,
+        True,
+        1,
+        1,
+        slam_snapshot.LEGACY_BOUNDS,
+        None,
+    )
+    await store._pages._legacy.async_save(encode_snapshot(photos, structures, metadata))
+    await store.async_load()
+    notify = Mock()
+    stop = workspace_map_readiness.async_watch_map_readiness(hass, store, notify)
+    await store.async_add(photos[0])
+    await store.async_add_structure(structures[0])
+    # Fill the old gap in both layers, but hold back a retained edge page.
+    await store.async_add(synthetic_slam_entry(page_x=2))
+    await store.async_add_structure(synthetic_structure_entry(page_x=2))
+    await store.async_add_structure(structures[1])
+    advance(MAP_SETTLE_SECONDS)
+    wake()
+    assert not store.map_complete
+    notify.assert_not_called()
+
+    before = store.revision
+    last = synthetic_slam_entry(page_x=3, surface_height=8) if changed else photos[1]
+    await store.async_add(last)
+    notify.assert_called_once_with()
+    assert store.map_complete
+    assert store.revision == before + int(changed)
+    await store.async_add(last)
+    notify.assert_called_once_with()
+    assert later.call_count == 1
     stop()
     await store.async_shutdown()
 

@@ -439,6 +439,9 @@ async def test_legacy_truncation_recovery_notifies_listeners_once(hass):
     await replay(store, entries)
     notified = []
     store.async_add_listener(lambda: notified.append(store.health.state))
+    # Once both layers replayed, a duplicate supplies no new evidence.
+    await store.async_add(entries[-1][0])
+    assert not notified
     with patch.object(storage, "MAP_SETTLE_SECONDS", 0):
         assert store.health.complete
         assert store.health.complete
