@@ -302,6 +302,15 @@ async function reachable(control) {
 }
 
 test.describe("large text keeps actions reachable", () => {
+  test("Home leaves the first action above the tabs at double text size", async ({ page }) => {
+    const gallery = await stage(page, "ready", [320, 480], LARGE_TEXT);
+    const clean = gallery.getByRole("button", { name: "Clean everything", exact: true });
+    await reachable(clean);
+    const action = await clean.boundingBox();
+    expect(action.y + action.height).toBeLessThanOrEqual((await gallery.locator(".ms-tabbar").boundingBox()).y);
+    await expect(gallery.getByRole("button", { name: /^Last clean/ })).toContainText("Finished");
+  });
+
   test("dragging the large-text panel down keeps the active controls on screen @mobile", async ({ page }) => {
     const gallery = await stage(page, "cleaning-progress", [320, 568], LARGE_TEXT);
     const panel = gallery.locator(".mobile-sheet");

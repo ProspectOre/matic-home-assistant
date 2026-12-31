@@ -175,6 +175,12 @@ export const cleanBarStyles = css`
   @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
   .clean-bar:has([data-repeat-clean]) { --share: calc(50% - var(--ms-space-2)); grid-auto-rows: 1fr; }
   .narrow .clean-bar:has([data-repeat-clean]) { --label: 8.25rem; }
+  /* In a single column only Repeat needs the extra line for its room name.
+     Leave the first action clear of the tabs even at double text size. */
+  @container (max-width: 17rem) {
+    .narrow .clean-bar:has([data-repeat-clean]) { grid-auto-rows: auto; --ms-control: max(44px, 2rem); }
+    .narrow .now-bar:has(button.last-clean) { padding-block: min(4px, .25rem); }
+  }
   /* A short sheet has room across, not below the tab rail. */
   @container (min-width: 42rem) {
     .narrow.compact .clean-bar:has([data-repeat-clean]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
