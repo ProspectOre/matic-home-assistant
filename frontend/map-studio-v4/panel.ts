@@ -123,7 +123,7 @@ class MaticMapPanelV4 extends LitElement {
     // selected language string remains stable.
     if (hostScheme(this.hass) !== this.#scheme
       || needsDrawer(previousHass, this.narrow) !== needsDrawer(this.hass, this.narrow)
-      || previousHass?.connection !== this.hass?.connection
+      || !this.#effects?.usesConnection(this.hass?.connection)
       || previousHass?.localize !== this.hass?.localize) return true;
     // The household view reads plan options and the camera picture directly.
     const next = this.#project();
@@ -270,21 +270,19 @@ class MaticMapPanelV4 extends LitElement {
       this.style.colorScheme = scheme;
     }
     if (changed.has("hass") || changed.has("panel")) {
-      const previousHass = changed.get("hass") as HassLike | undefined;
-      const connectionChanged = changed.has("hass")
-        && previousHass?.connection !== this.hass?.connection;
-      const projection = this.#nextProjection ?? this.#project();
-      this.#nextProjection = null;
-      const projectionChanged = projection !== this.#projection;
-      if (projectionChanged) {
-        this.#projection = projection;
-      }
-      if (connectionChanged) {
+      // connectedCallback may already own this connection before Lit delivers
+      // its first change, or after a detached panel receives new properties.
+      if (this.#effects && !this.#effects.usesConnection(this.hass?.connection)) {
         this.#stopControllers();
         this.#startControllers();
-      } else if (projectionChanged || changed.has("panel")) {
-        this.#effects?.sync(projection);
+      } else {
+        const projection = this.#nextProjection ?? this.#project();
+        if (projection !== this.#projection || changed.has("panel")) {
+          this.#projection = projection;
+          this.#effects?.sync(projection);
+        }
       }
+      this.#nextProjection = null;
     }
     if (changed.has("route")) {
       this.#photoLink?.check();

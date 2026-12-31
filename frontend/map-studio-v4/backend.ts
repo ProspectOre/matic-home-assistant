@@ -22,7 +22,7 @@ import {
   type SceneModel,
 } from "./backend-contracts";
 import type { PhotoGallery } from "./photo-gallery-data";
-import { SceneParser as SceneParserImplementation, manifestPages, type PageBatch, type SceneParser } from "./scene-parser";
+import { SceneParser, manifestPages, type PageBatch } from "./scene-parser";
 import {
   BackendRequestDiagnosticsStore,
   type BackendRequestDiagnostics,
@@ -88,7 +88,7 @@ const floorHeader = (response: Response, fallback: boolean): boolean => {
 
 export class MaticBackend {
   readonly #getHass: () => HassLike | undefined;
-  readonly #parser: SceneParser = new SceneParserImplementation();
+  #parser: SceneParser | null = null;
   readonly #roomPreviewWireInFlight = new WeakMap<object, Promise<void>>();
   readonly #serviceWaits = new Set<() => void>();
   readonly #requestDiagnostics = new BackendRequestDiagnosticsStore();
@@ -311,6 +311,13 @@ export class MaticBackend {
         this.#json("pose", path, REQUEST_TIMEOUTS.workflow, requestSignal)));
   }
 
+  // A panel can stay offline or never have permission to read a scene.
+  // Only allocate a worker for a response that is ready to decode.
+  #decoder(signal: AbortSignal): SceneParser {
+    if (this.#disposed || signal.aborted) throw new DOMException("Aborted", "AbortError");
+    return this.#parser ??= new SceneParser();
+  }
+
   /**
    * Reads a saved scene, or a live manifest and the pages `base` lacks. A live
    * read takes the last encoded scene unless `latest` asks for the newest.
@@ -339,7 +346,7 @@ export class MaticBackend {
         const manifest = await this.#readBody(response, operationSignal, MANIFEST_MAX_BYTES, "invalid-scene-manifest");
         const base = options.base?.manifest ? options.base : null;
         const batches = await this.#scenePages(path, manifest, base, operationSignal);
-        const { parsed, deltaHint } = await this.#parser.assemble(manifest, batches, base, operationSignal);
+        const { parsed, deltaHint } = await this.#decoder(operationSignal).assemble(manifest, batches, base, operationSignal);
         return {
           scene: { ...parsed, revision, etag, source, manifest, ...(deltaHint ? { deltaHint } : {}) },
           floorCoherent,
@@ -350,10 +357,8 @@ export class MaticBackend {
       if (contentType !== "application/vnd.matic.slam-scene") {
         throw new ContractError("invalid-scene-content-type");
       }
-      const parsed = await this.#parser.parse(
-        await this.#readBody(response, operationSignal, SCENE_MAX_BYTES, "invalid-scene-size"),
-        operationSignal,
-      );
+      const body = await this.#readBody(response, operationSignal, SCENE_MAX_BYTES, "invalid-scene-size");
+      const parsed = await this.#decoder(operationSignal).parse(body, operationSignal);
       return {
         scene: { ...parsed, revision, etag, source },
         floorCoherent,
@@ -639,6 +644,7 @@ export class MaticBackend {
     this.#requestDiagnostics.dispose();
     for (const cancelWait of this.#serviceWaits) cancelWait();
     this.#serviceWaits.clear();
-    this.#parser.dispose();
+    this.#parser?.dispose();
+    this.#parser = null;
   }
 }

@@ -55,7 +55,8 @@ const parseEntry = (entryId: string, map: Unchecked<wire.HouseholdMap>): MapEntr
  * server lets in whoever may see the robot's Map camera.
  */
 export class HouseholdMapFeed {
-  readonly #backend: MaticBackend;
+  readonly #hass: () => HassLike | undefined;
+  #backend: MaticBackend | null = null;
   readonly #changed: () => void;
   #entryId: string | null = null;
   #connected = false;
@@ -79,7 +80,7 @@ export class HouseholdMapFeed {
   #refused = false;
 
   constructor(hass: () => HassLike | undefined, changed: () => void) {
-    this.#backend = new MaticBackend(hass);
+    this.#hass = hass;
     this.#changed = changed;
   }
 
@@ -147,6 +148,8 @@ export class HouseholdMapFeed {
   }
 
   #forget(): void {
+    this.#backend?.dispose();
+    this.#backend = null;
     this.#sceneAt = 0;
     this.#sceneSession = this.#sceneEpoch = null;
     this.entry = this.scene = this.pose = null;
@@ -167,12 +170,13 @@ export class HouseholdMapFeed {
 
   async #read(): Promise<void> {
     const entryId = this.#entryId;
-    if (!entryId || this.#reading) return;
+    if (!this.#connected || !entryId || this.#reading) return;
+    const backend = this.#backend ??= new MaticBackend(this.#hass);
     const controller = this.#reading = new AbortController();
     const startedAt = performance.now();
     let next = this.#working ? WORKING_MS : RESTING_MS;
     try {
-      const answer: Unchecked<wire.HouseholdMap> = objectValue(await this.#backend.householdMap(entryId, controller.signal), "invalid-household-map");
+      const answer: Unchecked<wire.HouseholdMap> = objectValue(await backend.householdMap(entryId, controller.signal), "invalid-household-map");
       if (controller.signal.aborted) return;
       const entry = parseEntry(entryId, answer);
       const pose = parsePose(answer.pose);
@@ -181,7 +185,7 @@ export class HouseholdMapFeed {
       this.#refused = false;
       this.#admit(pose.ageSeconds === null ? pose : { ...pose, ageSeconds: pose.ageSeconds + transit });
       this.#changed();
-      void this.#load(entry);
+      if (!controller.signal.aborted) void this.#load(entry, backend);
     } catch (error) {
       if (isAbort(error) || controller.signal.aborted) return;
       next = FAILED_MS;
@@ -222,14 +226,14 @@ export class HouseholdMapFeed {
     }, fresh);
   }
 
-  async #load(entry: MapEntry): Promise<void> {
+  async #load(entry: MapEntry, backend: MaticBackend): Promise<void> {
     if (this.#loading || performance.now() < this.#sceneAt || !entry.mapFloorCoherent || !entry.mapSessionVerified) return;
     const held = this.settled && this.#sceneEpoch === entry.mapSceneEpoch;
     if (held && (entry.sceneRevision ?? 0) <= (this.scene?.revision ?? -1)) return;
     const controller = this.#loading = new AbortController();
     let next = SCENE_MS;
     try {
-      const response = await this.#backend.scene(entry.sceneUrl, entry.mapRevision, true, "live", controller.signal,
+      const response = await backend.scene(entry.sceneUrl, entry.mapRevision, true, "live", controller.signal,
         { latest: held, base: this.scene });
       if (controller.signal.aborted) return;
       // The floor changed under the read, or nothing newer is ready: the next answer decides.

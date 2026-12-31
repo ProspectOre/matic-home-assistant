@@ -146,6 +146,35 @@ export async function loadsSettled(page) {
   }
 }
 
+export async function trackMapWorkers(page) {
+  await page.addInitScript(() => {
+    window.__panelFixtureResources = {
+      workersCreated: 0, workersTerminated: 0, urlsCreated: 0, urlsRevoked: 0,
+    };
+    const NativeWorker = window.Worker;
+    window.Worker = class extends NativeWorker {
+      constructor(...args) {
+        super(...args);
+        window.__panelFixtureResources.workersCreated += 1;
+      }
+      terminate() {
+        window.__panelFixtureResources.workersTerminated += 1;
+        super.terminate();
+      }
+    };
+    const createObjectURL = URL.createObjectURL.bind(URL);
+    const revokeObjectURL = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      window.__panelFixtureResources.urlsCreated += 1;
+      return createObjectURL(blob);
+    };
+    URL.revokeObjectURL = (url) => {
+      window.__panelFixtureResources.urlsRevoked += 1;
+      revokeObjectURL(url);
+    };
+  });
+}
+
 export async function installPanelFixture(page, {
   initialPlanCatalog = emptyPlans,
   initialAreasCatalog = null,
@@ -185,31 +214,8 @@ export async function installPanelFixture(page, {
     format: "esm",
     write: false,
   }) : null;
+  await trackMapWorkers(page);
   await page.addInitScript(() => {
-    window.__panelFixtureResources = {
-      workersCreated: 0, workersTerminated: 0, urlsCreated: 0, urlsRevoked: 0,
-    };
-    const NativeWorker = window.Worker;
-    window.Worker = class extends NativeWorker {
-      constructor(...args) {
-        super(...args);
-        window.__panelFixtureResources.workersCreated += 1;
-      }
-      terminate() {
-        window.__panelFixtureResources.workersTerminated += 1;
-        super.terminate();
-      }
-    };
-    const createObjectURL = URL.createObjectURL.bind(URL);
-    const revokeObjectURL = URL.revokeObjectURL.bind(URL);
-    URL.createObjectURL = (blob) => {
-      window.__panelFixtureResources.urlsCreated += 1;
-      return createObjectURL(blob);
-    };
-    URL.revokeObjectURL = (url) => {
-      window.__panelFixtureResources.urlsRevoked += 1;
-      revokeObjectURL(url);
-    };
     const activePopstate = new Set();
     window.__panelFixturePopstateCount = () => activePopstate.size;
     const add = EventTarget.prototype.addEventListener;

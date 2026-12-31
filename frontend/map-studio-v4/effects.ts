@@ -165,6 +165,10 @@ export class EffectController {
     this.#pins.moveHomePin(pin, direction);
   }
 
+  usesConnection(connection: WorkspaceConnection | undefined): boolean {
+    return this.#workspaceConnection === (connection ?? null);
+  }
+
   workspaceDiagnostics() {
     return this.#workspace.diagnostics;
   }
