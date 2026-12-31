@@ -2,7 +2,8 @@
 
 2026.12 moved the Store's file writer into a file object the store holds, made
 device infos dataclasses, gave repairs a data class of its own and moved event
-entities out of the event component's main module. These helpers work on every
+entities out of the event component's main module. 2027.1 leaves the Repair values
+an integration names out of its diagnostics download. These helpers work on every
 supported version.
 """
 
@@ -15,6 +16,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from homeassistant.components.diagnostics import DiagnosticsProtocol
 from homeassistant.components.event import EventEntity
 from homeassistant.components.repairs import RepairsFlowManager
 from homeassistant.core import HomeAssistant
@@ -22,6 +24,8 @@ from homeassistant.helpers.storage import Store
 
 type Write = Callable[[str, str | bytes], None]
 type WriteHook = Callable[[str, str, str | bytes, Write], None]
+
+REDACTS_REPAIRS = "ISSUE_KEYS_TO_REDACT" in DiagnosticsProtocol.__annotations__
 
 _OLD_WRITER = "_write_prepared_data"
 

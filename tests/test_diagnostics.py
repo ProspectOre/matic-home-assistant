@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import re
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -14,6 +17,7 @@ from custom_components.matic_robot.client.models import (
     RobotTelemetry,
 )
 from custom_components.matic_robot.diagnostics import (
+    ISSUE_KEYS_TO_REDACT,
     async_get_config_entry_diagnostics,
 )
 from custom_components.matic_robot.robot_health import RobotHealth
@@ -253,3 +257,24 @@ async def test_runtime_code_bindings_changed_after_executor_fail_closed(
     assert (
         diagnostics["runtime_code"]["observed_code_matches_installed_source"] is False
     )
+
+
+def test_every_value_in_a_repair_text_is_redacted_or_known_to_be_harmless() -> None:
+    """A Repair that shows a new value must say here if a download may hold it."""
+    harmless = {
+        "action",
+        "count",
+        "current",
+        "end",
+        "map_url",
+        "previous",
+        "reachable",
+        "start",
+        "total",
+        "version",
+    }
+    source = Path("custom_components/matic_robot/translations/en.json")
+    issues = json.loads(source.read_text())["issues"]
+    shown = set(re.findall(r"\{(\w+)\}", json.dumps(issues)))
+
+    assert shown - ISSUE_KEYS_TO_REDACT == harmless

@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING, Any, Protocol
 from uuid import uuid4
 
 from homeassistant.components.vacuum.const import DOMAIN as VACUUM_DOMAIN
-from homeassistant.components.vacuum.const import SERVICE_RETURN_TO_BASE
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import Context, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -36,6 +35,7 @@ from .photo_tours import (
     tour_shots,
 )
 from .run_history import run_history
+from .service_names import SERVICE_RETURN_TO_BASE
 from .service_schemas import MAX_TOUR_PHOTOS
 from .slam_view_data import map_session_key
 

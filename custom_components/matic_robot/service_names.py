@@ -29,3 +29,7 @@ SERVICE_SAVE_PLAN = "save_plan"
 SERVICE_DELETE_PLAN = "delete_plan"
 SERVICE_INSPECT_HERMES_ENDPOINT = "inspect_hermes_endpoint"
 SERVICE_FIRMWARE_SNAPSHOT = "firmware_snapshot"
+
+# One of Home Assistant's own vacuum actions. 2027.1 moves its constant to an enum
+# that 2026.10 doesn't have.
+SERVICE_RETURN_TO_BASE = "return_to_base"

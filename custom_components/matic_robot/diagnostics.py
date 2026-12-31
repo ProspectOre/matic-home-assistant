@@ -15,6 +15,24 @@ from .const import (
 )
 from .runtime_code import capture_runtime_code
 
+# Home Assistant adds the texts of saved Repairs to the download, and from 2027.1
+# on it leaves out the values with these keys. Versions, counts and times stay.
+ISSUE_KEYS_TO_REDACT = frozenset(
+    {
+        "blueprints",
+        "callers",
+        "device_url",
+        "entities",
+        "entry_id",
+        "folder",
+        "home_time_zone",
+        "name",
+        "plans",
+        "robot_time_zone",
+        "rooms",
+    }
+)
+
 
 def _bindings(runtime: MaticRuntimeData) -> tuple[object, ...]:
     """Return the runtime objects whose code the report describes."""
