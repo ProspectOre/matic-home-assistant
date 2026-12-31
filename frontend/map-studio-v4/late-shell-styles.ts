@@ -26,7 +26,8 @@ ${messageStyles}
 .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
 /* Leave a single usable scroll area when text, the heading and a wrapped
    action bar would otherwise consume the entire panel. The tabs and active
-   robot controls stay within reach. A drawing has its own tool scroller. */
+   robot controls stay within reach. A drawing has its own tool scroller.
+   Below 480px the landscape layout already owns scrolling. */
 @container (min-height: 480px) and (max-height: 36rem) {
   .root .app { --ms-app-bar-height: clamp(48px, 2.5rem, 72px); }
   .app-bar { --ms-control: max(44px, 1.875rem); --ms-space-3: min(.75rem, 12px); }

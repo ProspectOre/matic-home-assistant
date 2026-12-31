@@ -92,6 +92,7 @@ export class SheetController {
   #resizeObserver: ResizeObserver | null = null;
   #sheetResizeObserver: ResizeObserver | null = null;
   #scrollerResizeObserver: ResizeObserver | null = null;
+  #scrollerTargets = new Set<Element>();
   #observedSheet: Element | null = null;
   #focused: Element | null = null;
   #drag: SheetDrag | null = null;
@@ -153,6 +154,7 @@ export class SheetController {
     this.#resizeObserver?.disconnect();
     this.#sheetResizeObserver?.disconnect();
     this.#scrollerResizeObserver?.disconnect();
+    this.#scrollerTargets.clear();
     this.#resizeObserver = this.#sheetResizeObserver = this.#scrollerResizeObserver = null;
     this.#observedSheet = null;
   }
@@ -160,6 +162,7 @@ export class SheetController {
   captureFocus(): void { this.#focused = this.#host.shadowRoot?.activeElement ?? null; }
 
   afterRender(): void {
+    if (!this.#scrollerResizeObserver) return;
     const sheet = this.#host.renderRoot.querySelector(".mobile-sheet");
     if (sheet?.classList.contains("instant")) { void getComputedStyle(sheet).blockSize; sheet.classList.remove("instant"); }
     // A disappearing action may already have handed focus to its row.
@@ -172,10 +175,16 @@ export class SheetController {
       if (sheet) this.#sheetResizeObserver?.observe(sheet);
       else if (this.#offset !== 0) { this.#offset = 0; this.#host.requestUpdate(); }
     }
-    this.#scrollerResizeObserver?.disconnect();
+    // Re-observing the same children schedules a second layout check on
+    // every status update. Keep the live nodes and release replaced views.
+    const targets = new Set<Element>();
     for (const scroller of this.#host.renderRoot.querySelectorAll(SCROLLERS)) {
-      for (const element of [scroller, ...scroller.children]) this.#scrollerResizeObserver?.observe(element);
+      targets.add(scroller);
+      for (const child of scroller.children) targets.add(child);
     }
+    for (const node of this.#scrollerTargets) if (!targets.has(node)) this.#scrollerResizeObserver.unobserve(node);
+    for (const node of targets) if (!this.#scrollerTargets.has(node)) this.#scrollerResizeObserver.observe(node);
+    this.#scrollerTargets = targets;
     // ResizeObserver's first delivery is asynchronous and can arrive after a
     // keyboard reaches an overflowing region on mobile. Set the initial stops
     // from the layout already committed, then keep the observer for changes.
@@ -199,7 +208,8 @@ export class SheetController {
 
   #syncScrollers = (): void => {
     for (const scroller of this.#host.renderRoot.querySelectorAll<HTMLElement>(SCROLLERS)) {
-      const stop = scroller.scrollHeight > scroller.clientHeight && !hasFocusable(scroller);
+      const stop = !hasFocusable(scroller) && scroller.scrollHeight > scroller.clientHeight;
+      if (stop === scroller.hasAttribute("tabindex")) continue;
       if (!stop && scroller.matches(":focus")) {
         scroller.addEventListener("blur", this.#syncScrollers, { once: true });
         continue;
@@ -236,9 +246,12 @@ export class SheetController {
       ?? sheet.parentElement?.clientHeight
       ?? sheet.offsetHeight;
     const rem = parseFloat(getComputedStyle(sheet.ownerDocument.documentElement).fontSize) || 16;
-    const chrome = [":scope>.sheet-grip", ":scope>.sheet-tools", ":scope>.action-bar"]
-      .map((selector) => sheet.querySelector<HTMLElement>(selector)?.offsetHeight ?? 0)
-      .reduce((sum, height) => sum + height, 0) + rem * 0.75;
+    // With large text the grip uses display: contents so its own height
+    // is zero. The panel starts below the actual handle, actions and status.
+    const chrome = this.#detent === "peek" ? sheet.offsetHeight
+      : (sheet.querySelector<HTMLElement>(":scope > .sheet-panel")?.offsetTop ?? 0)
+        + (sheet.querySelector<HTMLElement>(":scope > .action-bar")?.offsetHeight ?? 0)
+        + parseFloat(getComputedStyle(sheet).paddingBottom);
     const full = this.#compact ? available * 0.72 : Math.min(available * 0.92, available - Math.min(rem * 9, available * 0.2));
     // Mirrors the CSS detents in shell-styles.ts (.narrow .mobile-sheet[data-detent]).
     // The tab bar adds a control (at least 44 px) and its 1px rule.

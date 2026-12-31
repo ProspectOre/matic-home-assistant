@@ -190,36 +190,38 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
     await expect(sheet).toHaveAttribute("data-detent", "peek");
   });
 
-  test("a swipe on the heading scrolls a scrolled pinned top back before it steps the sheet down @mobile", async ({ page }) => {
-    const sheet = await loadNarrowGallery(page, "rooms", { portraitHeight: 480, fillStage: true });
-    await page.evaluate((tag) => {
-      const shell = document.querySelector(tag).shadowRoot.querySelector(".stage").firstElementChild;
-      shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {
-        detail: { type: "set-notice", notice: { tone: "warning", key: "v4_notice_sample", fallback: "A tall notice. ".repeat(26) } },
-        bubbles: true,
-        composed: true,
-      }));
-    }, GALLERY_TAG);
-    await expect(page.locator(`${GALLERY_TAG} [data-notice-slot]`)).toBeVisible();
-    const top = page.locator(`${GALLERY_TAG} .panel-top`);
-    // The gallery's usual phone stage has a fixed height. Fill this shorter
-    // portrait viewport so the tall notice overflows the pinned top naturally.
-    // Scroll to its measured end rather than by a fixed amount.
-    const scrolled = await top.evaluate((element) => {
-      element.scrollTop = element.scrollHeight;
-      return { scrollTop: element.scrollTop, overflow: element.scrollHeight - element.clientHeight };
+  for (const [portraitHeight, textSize, owner] of [[640, 16, ".panel-top"], [480, 16, ".mobile-sheet"], [480, 28, ".mobile-sheet"]]) {
+    test(`a swipe on the heading scrolls ${owner} back before it steps the sheet down at ${portraitHeight}px with ${textSize}px text @mobile`, async ({ page }) => {
+      const sheet = await loadNarrowGallery(page, "rooms", { portraitHeight, fillStage: true });
+      await page.evaluate(size => { document.documentElement.style.fontSize = size + "px"; }, textSize);
+      await page.evaluate((tag) => {
+        const shell = document.querySelector(tag).shadowRoot.querySelector(".stage").firstElementChild;
+        shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {
+          detail: { type: "set-notice", notice: { tone: "warning", key: "v4_notice_sample", fallback: "A tall notice. ".repeat(26) } },
+          bubbles: true,
+          composed: true,
+        }));
+      }, GALLERY_TAG);
+      await expect(page.locator(`${GALLERY_TAG} [data-notice-slot]`)).toBeVisible();
+      // Short screens and enlarged text need one scroller so the notice cannot
+      // squeeze out the room list. With more space the heading scrolls separately.
+      const top = page.locator(`${GALLERY_TAG} ${owner}`);
+      const scrolled = await top.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+        return { scrollTop: element.scrollTop, overflow: element.scrollHeight - element.clientHeight };
+      });
+      expect(scrolled.overflow, `the tall notice makes ${owner} overflow`).toBeGreaterThan(0);
+      expect(scrolled.scrollTop, `${owner} must scroll (overflow ${scrolled.overflow} px)`).toBeGreaterThan(0);
+      await expect(page.locator(`${GALLERY_TAG} .sheet-body`)).toHaveJSProperty("scrollTop", 0);
+
+      await dispatchTouchDrag(page.locator(`${GALLERY_TAG} .panel-heading h2`), 100, 170);
+      await expect(sheet, `a swipe within a scrolled ${owner} must leave the sheet open`).toHaveAttribute("data-detent", "half");
+
+      await top.evaluate((element) => { element.scrollTop = 0; });
+      await dispatchTouchDrag(page.locator(`${GALLERY_TAG} .panel-heading h2`), 100, 170);
+      await expect(sheet).toHaveAttribute("data-detent", "peek");
     });
-    expect(scrolled.overflow, "the tall notice makes the pinned top overflow").toBeGreaterThan(0);
-    expect(scrolled.scrollTop, `the pinned top must scroll (overflow ${scrolled.overflow} px)`).toBeGreaterThan(0);
-    await expect(page.locator(`${GALLERY_TAG} .sheet-body`)).toHaveJSProperty("scrollTop", 0);
-
-    await dispatchTouchDrag(page.locator(`${GALLERY_TAG} .panel-heading h2`), 100, 170);
-    await expect(sheet, "the pinned top is scrolled, so the swipe scrolls it, not the sheet").toHaveAttribute("data-detent", "half");
-
-    await top.evaluate((element) => { element.scrollTop = 0; });
-    await dispatchTouchDrag(page.locator(`${GALLERY_TAG} .panel-heading h2`), 100, 170);
-    await expect(sheet).toHaveAttribute("data-detent", "peek");
-  });
+  }
 
   // A scroller is a tab stop only for the keyboard (MS-AXE-02); it is not a
   // control, so a swipe that starts inside one still steps the sheet.
@@ -229,10 +231,10 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
     const sheet = await loadNarrowGallery(page, "plans");
     await page.locator(GALLERY_TAG).evaluate((element, long) => {
       element.localize = (key) => (key.endsWith(".v4_space_plans") ? long : key);
-    }, "Plans for every room, custom area and floor of this home, ".repeat(3).trim());
+    }, "Plans for every room, custom area and floor of this home, ".repeat(5).trim());
     // A small phone: the regular sheet at half clips this pinned top. (A
     // landscape phone gets the compact sheet, which has no half.)
-    await page.setViewportSize({ width: 360, height: 480 });
+    await page.setViewportSize({ width: 360, height: 640 });
     await page.locator(`${GALLERY_TAG} .stage`).evaluate((stage) => {
       Object.assign(stage.style, { blockSize: "100dvh", minBlockSize: "0", maxInlineSize: "none" });
     });

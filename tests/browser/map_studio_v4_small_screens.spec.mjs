@@ -302,6 +302,26 @@ async function reachable(control) {
 }
 
 test.describe("large text keeps actions reachable", () => {
+  test("dragging the large-text panel down keeps the active controls on screen @mobile", async ({ page }) => {
+    const gallery = await stage(page, "cleaning-progress", [320, 568], LARGE_TEXT);
+    const panel = gallery.locator(".mobile-sheet");
+    const grip = await panel.locator(".sheet-handle").boundingBox();
+    const x = grip.x + grip.width / 2;
+    await page.mouse.move(x, grip.y + grip.height / 2);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(x, 565, { steps: 6 });
+      await expect(panel).toHaveClass(/dragging/u);
+      for (const name of ["Pause", "Stop cleaning"]) {
+        await reachable(panel.getByRole("button", { name, exact: true }));
+      }
+    } finally {
+      await page.mouse.up();
+    }
+    await expect(panel).toHaveAttribute("data-detent", "peek");
+    await reachable(panel.getByRole("button", { name: "Stop cleaning", exact: true }));
+  });
+
   for (const size of [[320, 568], [390, 844], [1024, 600]]) {
     test(`Pause and Stop stay available throughout a clean at ${size.join("×")}`, async ({ page }) => {
       const gallery = await stage(page, "cleaning-progress", size, LARGE_TEXT);
@@ -331,12 +351,21 @@ test.describe("large text keeps actions reachable", () => {
   }
 
   test("choose a room, reach the last room and the clean action, then change spaces", async ({ page }) => {
-    for (const [width, height, font] of [[320, 568, LARGE_TEXT], [320, 640, "21px"], [375, 667, LARGE_TEXT], [390, 844, LARGE_TEXT]]) {
+    for (const [width, height, font] of [
+      [320, 480, "14px"], [390, 480, "16px"], [320, 480, LARGE_TEXT],
+      [320, 568, LARGE_TEXT], [320, 640, "21px"], [375, 667, LARGE_TEXT], [390, 844, LARGE_TEXT],
+    ]) {
       const gallery = await stage(page, "ready", [width, height], font);
       const panel = gallery.locator(".inspector");
       await reachable(panel.getByRole("button", { name: "Plans", exact: true }));
       await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
+      if (height === 480 && font !== LARGE_TEXT) {
+        // The first room must be discoverable above the tabs before scrolling.
+        await reachable(panel.getByRole("checkbox", { name: "Kitchen", exact: true }));
+      }
       const room = panel.getByRole("checkbox", { name: "Bedroom", exact: true });
+      await room.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+      await reachable(room);
       await room.click();
       await expect(room).toBeChecked();
       const clean = panel.getByRole("button", { name: "Clean 1 room", exact: true });
