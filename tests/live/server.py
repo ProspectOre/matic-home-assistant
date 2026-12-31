@@ -736,11 +736,22 @@ def run(
     from homeassistant import __main__ as hass_main
     from homeassistant import block_async_io
     from homeassistant.const import RESTART_EXIT_CODE
+    from zeroconf import Zeroconf
+
+    # Core redirects the constructor to a shared instance until process exit.
+    # A restart here stays in-process. Allocate a fresh instance for the next
+    # event loop instead of reusing the one the old loop closed.
+    init_zeroconf = Zeroconf.__init__
+
+    def new_zeroconf(cls: type[Zeroconf], *_args: Any, **_kwargs: Any) -> Zeroconf:
+        return object.__new__(cls)
 
     sys.argv = ["hass", "--config", str(config)]
     # The robot keeps its own thread, so it carries on while this restarts.
     while (exit_code := hass_main.main()) == RESTART_EXIT_CODE:
         block_async_io._BLOCKED_CALLS.calls.clear()  # It refuses a second start.
+        Zeroconf.__new__ = new_zeroconf
+        Zeroconf.__init__ = init_zeroconf
     return exit_code
 
 
