@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -166,6 +167,26 @@ def test_live_lanes_cover_fresh_and_paired_homes(
         run = f"npx playwright test --config playwright.{suite}.config.mjs"
         assert commands.count(run) == 1
         assert commands.index(run) > install
+
+
+def test_pairing_refuses_an_occupied_home_assistant_port(
+    monkeypatch, socket_enabled: None
+) -> None:
+    """Never start setup against a different server on the requested port."""
+    from tests.live import server
+
+    with socket.socket() as occupied:
+        occupied.bind(("127.0.0.1", 0))
+        occupied.listen()
+        port = occupied.getsockname()[1]
+        monkeypatch.setattr(
+            sys, "argv", ["server.py", "--unpaired", "--port", str(port)]
+        )
+        monkeypatch.setattr(
+            server, "run", lambda *_a, **_kw: pytest.fail("started Core")
+        )
+        with pytest.raises(SystemExit, match="2"):
+            server.main()
 
 
 def test_live_server_imports_without_pytest() -> None:

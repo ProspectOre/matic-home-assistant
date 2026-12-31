@@ -322,7 +322,7 @@ def write_config(
         )
     )
     if unpaired:
-        _offer_pairing(simulator)
+        _offer_pairing(simulator, port)
         return
     credential = simulator.robot.add_credential(str(uuid4()))
     entry_id = uuid4().hex
@@ -358,7 +358,7 @@ def write_config(
     )
 
 
-def _offer_pairing(simulator: RunningSimulator) -> None:
+def _offer_pairing(simulator: RunningSimulator, port: int) -> None:
     """Stand in for network discovery and the Bluetooth bond in this process."""
     from homeassistant import bootstrap
     from homeassistant.core import HomeAssistant, callback
@@ -383,6 +383,15 @@ def _offer_pairing(simulator: RunningSimulator) -> None:
     async def setup(runtime_config: RuntimeConfig) -> HomeAssistant | None:
         hass = await setup_hass(runtime_config)
         if hass is not None:
+            # A failed bind can boot Core in recovery mode on a different
+            # port. Never send the browser to the original listener.
+            if (
+                hass.config.recovery_mode
+                or hass.config.safe_mode
+                or hass.http.server_port != port
+                or hass.http.server_host != ["127.0.0.1"]
+            ):
+                raise RuntimeError("Home Assistant did not start on the test address")
             async_at_started(hass, ready)
         return hass
 
@@ -753,6 +762,15 @@ def main() -> int:
         help="Pair from setup with the simulated code 042137",
     )
     args = parser.parse_args()
+    # Fail before creating a home or a simulated robot. Recheck the server
+    # after bootstrap in case another process claims the port during startup.
+    with socket.socket() as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind(("127.0.0.1", args.port))
+            probe.listen()
+        except OSError as err:
+            parser.error(f"Cannot start the test server on port {args.port}: {err}")
 
     with tempfile.TemporaryDirectory(prefix="matic-live-") as temporary:
         robot_trace: deque[dict[str, Any]] = deque(maxlen=256)
