@@ -330,10 +330,14 @@ def test_plan_focus_after_leaving_a_view_ships_in_the_plans_chunk() -> None:
     """Only the plan views render the controls focus returns to."""
     startup = _startup_source()
     plans = _space_static_source("plans-space")
-    assert 'scrollIntoView({block:"nearest"})' not in startup
+    # The shell also scrolls when a sticky bar wraps. Track the selectors
+    # planFocusTarget uses to find the exact row after leaving its editor.
+    for selector in ("[data-plan-row=", "[data-area-row="):
+        assert selector in plans
+        assert selector not in startup
+        for other in ("activity-space", "robot-settings"):
+            assert selector not in _space_static_source(other)
     assert 'scrollIntoView({block:"nearest"})' in plans
-    for other in ("activity-space", "robot-settings"):
-        assert 'scrollIntoView({block:"nearest"})' not in _space_static_source(other)
 
 
 def test_the_stepper_ships_with_the_plan_views() -> None:
