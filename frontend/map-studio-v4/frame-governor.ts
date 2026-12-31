@@ -22,7 +22,9 @@ export const AUTO_TOUCH_POINT_LIMIT = 350_000;
 const MIN_POINTS = 50_000;
 
 export const pointBudget = (points: number, scale: number, limit: number | null): number =>
-  Math.min(limit ?? points, Math.max(MIN_POINTS, Math.floor(Math.min(points, limit ?? points) * scale)));
+  // Sampling starts at the first point, so every fourth point in 101 is 26.
+  // Rounding down would choose every fifth point for the entire scene.
+  Math.min(limit ?? points, Math.max(MIN_POINTS, Math.ceil(Math.min(points, limit ?? points) * scale)));
 
 /**
  * Auto quality from the intervals between presented frames. JavaScript time

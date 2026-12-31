@@ -69,7 +69,7 @@ test("the stride thins a scene to the scale without leaving under 50,000 points"
   assert.deepEqual([1_200_000, 100_000, 99_999, 5_300, 0].map((points) => governor.stride(points)), [2, 2, 1, 1, 1]);
   drawFrames(governor, { time: 1_000 }, 50, 80);
   assert.equal(governor.scale, 0.25);
-  assert.deepEqual([1_200_000, 199_999].map((points) => governor.stride(points)), [4, 3]);
+  assert.deepEqual([1_200_000, 1_199_999, 199_999].map((points) => governor.stride(points)), [4, 4, 3]);
 });
 
 test("slow touch frames thin the already capped view and on-time frames restore that budget", () => {
