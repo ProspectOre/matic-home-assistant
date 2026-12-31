@@ -22,7 +22,7 @@ test.beforeEach(async ({ page, browserName }) => {
       language: "en", userKey: "user-a", vacuumEntityId: "vacuum.synthetic", entryKey: entry.entryId,
       robotLabel: "Matic", robots: initial.robots };
     const pending = [], starts = [], transportCallbacks = [];
-    const refreshWaiters = [];
+    const refreshWaiters = [], revisions = [], resyncs = [];
     let boundaryRefreshes = 0;
     let catalogRequestGeneration = 1;
     let catalogSuccessfulGeneration = 1;
@@ -32,6 +32,8 @@ test.beforeEach(async ({ page, browserName }) => {
       start() { starts.push(this.entryId); }
       dispose() { disposed += 1; }
       notifyReconnect() {}
+      refreshPoseFallback() {}
+      requestResync(reason) { resyncs.push(reason); }
     }
     const sync = new WorkspaceSynchronizer(store, new CoherenceMachine(), {}, {
       projection: () => projection, accessDenied() {},
@@ -39,15 +41,19 @@ test.beforeEach(async ({ page, browserName }) => {
       catalogSuccessfulGeneration: () => catalogSuccessfulGeneration,
       refreshSpatialBoundary() {
         boundaryRefreshes += 1;
-        return new Promise(resolve => refreshWaiters.push(resolve));
+        return new Promise((resolve, reject) => refreshWaiters.push({ resolve, reject }));
       }, loadResources() {},
-      spatialRecoveryBlocks: () => false, sceneRevision() {},
+      spatialRecoveryBlocks: () => false, sceneRevision(_id, revision) { revisions.push(revision); },
       loadTransport: () => new Promise((resolve, reject) => pending.push({ resolve, reject })),
     });
     // The catalog no longer lists the entry, so the workspace admits none.
     const dropEntry = () => store.replace({ ...store.value, resources: { ...store.value.resources, entry: null,
       catalog: { status: "empty", value: [], problem: null } } });
-    window.activation = { store, sync, pending, starts, dropEntry,
+    window.activation = { store, sync, pending, starts, dropEntry, revisions, resyncs,
+      snapshot: (sequence, scene, row = null) => transportCallbacks[0].onEvent({ type: "snapshot", snapshot: {
+        entry_id: entry.entryId, identity: { entry_id: entry.entryId, floor_verified: entry.mapFloorCoherent && entry.mapSessionVerified },
+        payload: { entry: row }, status: { reason: null }, epoch: "live", coherence_generation: 1, sequence, revisions: { scene },
+      } }),
       run: () => sync.sync(projection),
       mapAvailable: value => store.replace({ ...store.value, map: { ...store.value.map, available: value } }),
       owner: changes => { projection = { ...projection, ...changes }; },
@@ -64,7 +70,8 @@ test.beforeEach(async ({ page, browserName }) => {
         const value = status === "ready" ? [{ ...(current.value?.[0] ?? entry) }] : current.value;
         store.replace({ ...store.value, resources: { ...store.value.resources, catalog: { status, value, problem: null } } });
       },
-      completeRefresh: index => refreshWaiters[index]?.(),
+      completeRefresh: index => refreshWaiters[index]?.resolve(),
+      rejectRefresh: index => refreshWaiters[index]?.reject(new Error("catalog unavailable")),
       get boundaryRefreshes() { return boundaryRefreshes; },
       resolve: index => pending[index].resolve({ WorkspaceTransport: Transport }),
       get disposed() { return disposed; } };
@@ -181,4 +188,62 @@ test("entry removal waits for a post-event catalog success and ignores old-owner
   });
   expect(result).toEqual({ whileCatalogRefreshPending: 1, refreshes: 1, staleRefreshes: 1,
     afterFailedSuccessor: 1, afterFreshCatalog: 2, pendingAfterOwnerChange: 3, starts: 3 });
+});
+
+async function activate(page) {
+  await page.evaluate(async () => {
+    const h = window.activation;
+    h.run();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    h.resolve(0);
+  });
+  await expect.poll(() => page.evaluate(() => window.activation.starts.length)).toBe(1);
+}
+
+test("a snapshot forwards each scene revision once and rejects a changed replay before applying it", async ({ page }) => {
+  await activate(page);
+  const result = await page.evaluate(() => {
+    const h = window.activation;
+    h.snapshot(1, 20);
+    h.snapshot(2, 21);
+    const before = h.store.value;
+    h.snapshot(2, 22, { ...before.resources.entry });
+    return { revisions: h.revisions, resyncs: h.resyncs, retained: before === h.store.value };
+  });
+  expect(result).toEqual({ revisions: [20, 21], resyncs: ["invalid_message"], retained: true });
+});
+
+test("a user change during catalog publication drops the old snapshot's remaining work", async ({ page }) => {
+  await activate(page);
+  const result = await page.evaluate(() => {
+    const h = window.activation;
+    const initial = h.store.value;
+    const cancel = h.store.subscribe((state) => {
+      if (state !== initial) h.owner({ userKey: "user-b" });
+    });
+    h.snapshot(1, 33, { ...initial.resources.entry });
+    cancel();
+    return { revisions: h.revisions, disposed: h.disposed };
+  });
+  expect(result).toEqual({ revisions: [], disposed: 1 });
+});
+
+test("a rejected removal refresh stays retired until a new catalog succeeds", async ({ page }) => {
+  await activate(page);
+  const result = await page.evaluate(async () => {
+    const h = window.activation;
+    h.emit(0, { type: "resync", reason: "entry_removed" });
+    h.rejectRefresh(0);
+    const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await frame();
+    h.run();
+    await frame();
+    const stale = h.pending.length;
+    h.catalogStatus("loading");
+    h.catalogStatus("ready");
+    h.run();
+    await frame();
+    return { stale, fresh: h.pending.length };
+  });
+  expect(result).toEqual({ stale: 1, fresh: 2 });
 });

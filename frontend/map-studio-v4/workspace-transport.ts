@@ -39,7 +39,7 @@ export interface WorkspaceConnection {
 }
 
 /** A validated snapshot; its catalog entry is parsed as the REST catalog's is. */
-interface WorkspaceSnapshot extends Omit<wire.WorkspaceSnapshot, "status" | "payload"> {
+export interface WorkspaceSnapshot extends Omit<wire.WorkspaceSnapshot, "status" | "payload"> {
   readonly status: WorkspaceStatus;
   readonly payload: WorkspaceSnapshotPayload;
 }
