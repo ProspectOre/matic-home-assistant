@@ -4,7 +4,7 @@ import { canShowExactPose, hasCoordinateEditAdmission, topView } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
 import type { OverlayGeometry } from "./overlay-geometry";
 import type { MapPoint, RendererCamera } from "./renderer-camera";
-import { selectedRoomNames } from "./renderer-hit-test";
+import type { RoomLabels } from "./renderer-layers";
 import type { RendererModules } from "./renderer-modules";
 
 /** Zones belong to the current live map and follow its Layers switch. */
@@ -58,7 +58,8 @@ export const layersNeeded = (state: WorkspaceState, scene: SceneModel | null): "
     || (live && !state.floor.readOnly && (state.wifiSignal || state.floorTypes || state.liveCoverage))) return "now";
   return state.optionalUiReady && state.map.available && (live
     || scene?.metadata.rooms.length
-      && (state.labelsVisible || roomColours(state) || selectedRoomNames(state).size)) ? "soon" : null;
+      && (state.labelsVisible || roomColours(state) || (state.workflow === "rooms" && state.selection.roomIds.length)
+        || (state.workflow === "plan" && state.planDraft.rooms.length))) ? "soon" : null;
 };
 
 interface RasterHost {
@@ -216,9 +217,7 @@ export class RendererOverlay {
   palette: CanvasPalette = DEFAULT_PALETTE;
   /** The translated label beside the last-seen marker; the host sets it from Home Assistant's language. */
   #lastSeenLabel = "Last seen during last clean";
-  #labelOffsets = new Map<string, readonly [x: number, y: number]>();
-  // Rooms the last pass without history could not name; repacking would repeat it.
-  #unplacedFresh: ReadonlySet<string> = new Set();
+  #labels: RoomLabels | null = null;
 
   constructor(canvas: HTMLCanvasElement, camera: RendererCamera, modules: RendererModules, raster: FallbackRaster, host: OverlayHost) {
     this.#context = canvas.getContext("2d", { alpha: true });
@@ -257,8 +256,8 @@ export class RendererOverlay {
   }
 
   clearLabels(): void {
-    this.#labelOffsets.clear();
-    this.#unplacedFresh = new Set();
+    this.#labels?.dispose();
+    this.#labels = null;
   }
 
   /** `geometry` is null until the layers chunk that carries it has loaded. */
@@ -272,7 +271,7 @@ export class RendererOverlay {
     const bounds = camera.viewport;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, bounds.width, bounds.height);
-    if (!scene || !state) return;
+    if (!scene || !state) return this.clearLabels();
     if (state.workflow === "draw" || state.workflow === "areaReview") this.#modules.loadDrawOverlays();
     const needed = layersNeeded(state, scene);
     if (needed === "now") this.#modules.loadLayers();
@@ -292,29 +291,10 @@ export class RendererOverlay {
     // Names stay readable over the shapes and markers under them.
     this.#modules.drawOverlays?.drawTaskOverlays(context, state, circles, this.#cursor, palette, projectMeters);
     this.#modules.layers?.drawMapMarkers(context, state, palette, camera, this.#marker, this.#lastSeenLabel);
-    if (state.labelsVisible && state.optionalUiReady && this.#modules.layers) {
-      const result = this.#modules.layers.drawRoomNames(
-        context,
-        scene.metadata.rooms,
-        palette,
-        { width: bounds.width, height: bounds.height },
-        state,
-        selectedRoomNames(state),
-        this.#labelOffsets,
-        (x, y, height, clip) => camera.projectCell(x, y, height, clip),
-        circles,
-        projectMeters,
-        this.#unplacedFresh,
-      );
-      if (!this.#labelOffsets.size) this.#unplacedFresh = result.unplaced;
-      this.#labelOffsets = result.offsets;
-      if (result.retryWithoutHistory) {
-        this.#labelOffsets.clear();
-        this.render(geometry);
-        return;
-      }
-    }
-    if (!state.labelsVisible) this.#labelOffsets.clear();
+    if (state.labelsVisible && state.optionalUiReady && this.#modules.layers && scene.metadata.rooms.length) {
+      this.#labels ??= new this.#modules.layers.RoomLabels(context, camera, () => this.#host.requestRender(false));
+      this.#labels.draw(scene.metadata.rooms, palette, state, circles, projectMeters);
+    } else this.clearLabels();
     const pose = robotPose(state, this.#modules.layers);
     if (pose?.position) {
       // Pose coordinates share the floor-plan's meter space. Scene geometry is
@@ -341,7 +321,6 @@ export class RendererOverlay {
   dispose(): void {
     this.#context = null;
     this.#circlePreview = null;
-    this.#labelOffsets.clear();
-    this.#unplacedFresh = new Set();
+    this.clearLabels();
   }
 }

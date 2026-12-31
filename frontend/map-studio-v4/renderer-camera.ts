@@ -219,11 +219,14 @@ export class RendererCamera {
     anchorX?: number,
     anchorY?: number,
   ): CameraState {
-    const bounds = this.measureViewport();
+    // Client anchors need the current position. A keyboard pan only needs
+    // the size. Both ends and any horizon search share one projection.
+    const bounds = anchorX === undefined && anchorY === undefined ? this.size() : this.measureViewport();
+    const matrix = this.cameraMatrix(camera);
     const startX = anchorX ?? bounds.left + bounds.width / 2;
     const startY = anchorY ?? bounds.top + bounds.height / 2;
-    const start = this.#screenToMapForPan(startX, startY, camera);
-    const end = this.#screenToMapForPan(startX + deltaX, startY + deltaY, camera);
+    const start = this.#screenToMapForPan(startX, startY, camera.distance, matrix);
+    const end = this.#screenToMapForPan(startX + deltaX, startY + deltaY, camera.distance, matrix);
     // Unproject both ends of the gesture onto the floor plane. This accounts
     // for perspective and pitch, where a fixed world-per-pixel scale can vary
     // dramatically between the foreground and horizon. Bound the result so
@@ -539,19 +542,23 @@ export class RendererCamera {
     if (!projected) return null;
     const bounds = this.viewport;
     const worldPerPixel = this.current.distance * 2 / bounds.height;
-    return this.screenToMap(
+    return this.#unproject(
       bounds.left + projected.x + horizontalMeters / worldPerPixel,
       bounds.top + projected.y + verticalMeters / worldPerPixel,
+      this.cameraMatrix(),
     );
   }
 
-  screenToMap(clientX: number, clientY: number, camera: CameraState = this.current): MapPoint | null {
+  screenToMap(clientX: number, clientY: number): MapPoint | null {
+    this.measureViewport();
+    return this.#unproject(clientX, clientY, this.cameraMatrix());
+  }
+
+  // Invert the floor-plane homography, including perspective division in 3D.
+  #unproject(clientX: number, clientY: number, matrix: Float32Array): MapPoint | null {
     const scene = this.#host.scene();
-    if (!scene) return null;
-    const bounds = this.measureViewport();
-    if (!bounds.width || !bounds.height) return null;
-    // Invert the floor-plane homography, including perspective division in 3D.
-    const matrix = this.cameraMatrix(camera);
+    const bounds = this.viewport;
+    if (!scene || !bounds.width || !bounds.height) return null;
     const x = (clientX - bounds.left) / bounds.width * 2 - 1;
     const y = 1 - (clientY - bounds.top) / bounds.height * 2;
     const a = matrix[0]! - x * matrix[3]!;
@@ -573,15 +580,15 @@ export class RendererCamera {
     };
   }
 
-  #screenToMapForPan(clientX: number, clientY: number, camera: CameraState): MapPoint | null {
-    const bounds = this.measureViewport();
+  #screenToMapForPan(clientX: number, clientY: number, distance: number, matrix: Float32Array): MapPoint | null {
+    const bounds = this.viewport;
     const centerY = bounds.top + bounds.height / 2;
-    const center = this.screenToMap(clientX, centerY, camera);
-    if (!center) return this.screenToMap(clientX, clientY, camera);
-    const maxOffset = Math.max(0.5, Math.min(this.radius * 2, camera.distance * 4));
+    const center = this.#unproject(clientX, centerY, matrix);
+    if (!center) return this.#unproject(clientX, clientY, matrix);
+    const maxOffset = Math.max(0.5, Math.min(this.radius * 2, distance * 4));
     const isSafe = (point: MapPoint | null): point is MapPoint => Boolean(point
       && Math.hypot(point.x - center.x, point.y - center.y) <= maxOffset);
-    const direct = this.screenToMap(clientX, clientY, camera);
+    const direct = this.#unproject(clientX, clientY, matrix);
     if (isSafe(direct)) return direct;
 
     // A drag can begin above the floor-plane horizon, where no ground point
@@ -593,7 +600,7 @@ export class RendererCamera {
     let safePoint = center;
     for (let attempt = 0; attempt < 16; attempt += 1) {
       const candidateY = (safeY + unsafeY) / 2;
-      const candidate = this.screenToMap(clientX, candidateY, camera);
+      const candidate = this.#unproject(clientX, candidateY, matrix);
       if (isSafe(candidate)) {
         safeY = candidateY;
         safePoint = candidate;
@@ -628,7 +635,7 @@ export class RendererCamera {
     };
     this.fitActive = false;
     if (before && clientX !== undefined && clientY !== undefined) {
-      const after = this.screenToMap(clientX, clientY);
+      const after = this.#unproject(clientX, clientY, this.cameraMatrix());
       if (after) {
         this.current = {
           ...this.current,
@@ -654,9 +661,8 @@ export class RendererCamera {
 
   notify(clientX?: number, clientY?: number): void {
     const home = this.current.orthographic ? this.homeTop : this.homeThree;
-    const bounds = clientX === undefined || clientY === undefined
-      ? this.viewport
-      : this.measureViewport();
+    // A pointer zoom measured this box when it unprojected its anchor.
+    const bounds = this.viewport;
     const origin = clientX === undefined || clientY === undefined || !bounds.width || !bounds.height
       ? undefined
       : {

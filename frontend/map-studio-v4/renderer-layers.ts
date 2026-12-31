@@ -10,6 +10,8 @@ import { clamp } from "./shared-primitives";
 import { canShowExactPose } from "./state";
 import { replaying, visibleZones } from "./renderer-overlays";
 import { drawTrailArrows } from "./trail-arrows";
+import { watchControls, type Box, type ControlBounds } from "./control-bounds";
+import { selectedRoomNames } from "./renderer-hit-test";
 import { areaPlates, areaTap, drawAreas } from "./area-map";
 
 export { OverlayGeometry } from "./overlay-geometry";
@@ -45,6 +47,44 @@ interface RoomLabelResult {
 
 type ProjectCell = (x: number, y: number, height?: number, clipToViewport?: boolean) => MapPoint | null;
 
+/** Placement history and DOM observers live only while names are visible. */
+export class RoomLabels {
+  readonly #context: CanvasRenderingContext2D;
+  readonly #camera: RendererCamera;
+  readonly #controls: ControlBounds;
+  #previous: readonly Box[] = [];
+  #offsets = new Map<string, readonly [number, number]>();
+  #unplaced: ReadonlySet<string> = new Set();
+
+  constructor(context: CanvasRenderingContext2D, camera: RendererCamera, redraw: () => void) {
+    this.#context = context;
+    this.#camera = camera;
+    this.#controls = watchControls(context.canvas, redraw);
+  }
+
+  draw(rooms: readonly SceneRoom[], palette: CanvasPalette, state: WorkspaceState, circles: readonly AreaCircle[], projectMeters: ProjectMeters): void {
+    const controls = this.#controls.boxes;
+    // A panel that closed gives its space back to the names it moved.
+    if (controls !== this.#previous) {
+      if (this.#previous.some(([left, top, right, bottom]) =>
+        !controls.some((box) => box[0] <= left && box[1] <= top && box[2] >= right && box[3] >= bottom))) this.#offsets.clear();
+      this.#previous = controls;
+    }
+    const selected = selectedRoomNames(state);
+    const layout = () => drawRoomNames(this.#context, rooms, palette, this.#camera.viewport, state, selected, this.#offsets,
+      (x, y, height, clip) => this.#camera.projectCell(x, y, height, clip), circles, projectMeters, this.#unplaced, controls);
+    let result = layout();
+    if (result.retryWithoutHistory) {
+      this.#offsets.clear();
+      result = layout();
+    }
+    if (!this.#offsets.size) this.#unplaced = result.unplaced;
+    this.#offsets = result.offsets;
+  }
+
+  dispose(): void { this.#controls.dispose(); }
+}
+
 /** Lay out and paint room-name plates after the controller has painted room fills. */
 export function drawRoomNames(
   context: CanvasRenderingContext2D,
@@ -59,15 +99,10 @@ export function drawRoomNames(
   projectMeters: ProjectMeters,
   // Rooms a pass without history already left unplaced; repacking cannot help them.
   unplacedFresh: ReadonlySet<string>,
+  controls: readonly Box[],
 ): RoomLabelResult {
   const labelOffsets = new Map<string, readonly [x: number, y: number]>();
   const unplaced = new Set<string>();
-  const controls = floatingControls(context.canvas);
-  const uncovered = (lastControls.get(context.canvas) ?? []).some(([left, top, right, bottom]) =>
-    !controls.some((box) => box[0] <= left && box[1] <= top && box[2] >= right && box[3] >= bottom));
-  lastControls.set(context.canvas, controls);
-  // A card or panel that closed gives its space back to the names it moved.
-  if (uncovered && previousOffsets.size) return { offsets: new Map(), retryWithoutHistory: true, unplaced };
   const blocked = keepClear(context, bounds, state, circles, projectMeters, controls);
   context.lineWidth = 1.5;
   context.font = "600 12px system-ui, sans-serif";
@@ -78,6 +113,9 @@ export function drawRoomNames(
   if (state.followMode !== "off" && state.map.exactPose) {
     for (const dy of [-20, 0]) occupied.push([bounds.width / 2 - 20, bounds.height / 2 + dy, 40]);
   }
+  // Defer the leader lines too, so a failed packing pass has not painted
+  // anything. A retry only lays out names, leaving the other layers intact.
+  const lines: (() => void)[] = [];
   const labels: (() => void)[] = [];
   // Labels draw after all fills. Place selected/current rooms first so a
   // crowded viewport keeps the names that explain the user's current work.
@@ -103,27 +141,30 @@ export function drawRoomNames(
   // the room, and on a shallow map with rooms chosen not at all, so plates
   // never cover the map. Zooming in reveals more names.
   const inside = compact || (state.workflow === "rooms" && rooms.length >= 8);
-  for (const room of [...rooms].sort((a, b) => priority(b) - priority(a))) {
+  const ranked = selectedNames.size || currentName;
+  const ordered = ranked ? [...rooms].sort((a, b) => priority(b) - priority(a)) : rooms;
+  for (const room of ordered) {
     const center = project(room.center[0], room.center[1], 1);
     if (!center) continue;
     const position = selectedPositions?.get(room.id);
     const badgeWidth = position ? Math.max(16, context.measureText(position).width + 10) : 0;
     const badgeSpace = position ? badgeWidth + 4 : 0;
     // A chosen room's check mark sits beside its name, like an order number.
-    const checked = !position && selectedNames.has(room.name.toLocaleLowerCase());
+    const rank = ranked ? priority(room) : 0;
+    const checked = !position && rank >= 2;
     const markSpace = checked ? 20 : badgeSpace;
     // Search nearby slots in both axes, keeping each complete plate on screen.
     // Never paint a colliding fallback when the viewport is full.
-    const named = markSpace + context.measureText(room.name).width + 12;
+    const named = markSpace + roomWidth(context, room) + 12;
     // On a shallow map a name may pass its room's walls by a little, as long as
     // it stays centred on the room.
     const needed = compact ? named * .65 : named;
-    if (inside && !priority(room) && (compact && selectedNames.size
+    if (inside && !rank && (compact && selectedNames.size
       || room.boundary.length && roomSpan(room, needed, project) < needed)) continue;
-    const maxDisplacement = compact ? (priority(room) ? 36 : 24) : Infinity;
+    const maxDisplacement = compact ? (rank ? 36 : 24) : Infinity;
     // A shallow map has too little room to move a chosen name off the robot.
     // `plates` false asks whether only the robot, controls or a drawn area block it.
-    const place = (width: number, robotToo = !(compact && priority(room)), plates = true) => {
+    const place = (width: number, robotToo = !(compact && rank), plates = true) => {
       // Keep plates clear of the canvas edge, even if the anchor just left it.
       const inset = 4;
       const right = bounds.width - width - inset;
@@ -165,7 +206,7 @@ export function drawRoomNames(
     let width = named;
     let found = place(width);
     if (!found && compact && (position || checked)) found = place(width = (position ? badgeWidth : 16) + 8);
-    if (!found && priority(room)) found = place(width = named, false);
+    if (!found && rank) found = place(width = named, false);
     if (!found) {
       // Repack a roomy viewport when retained offsets fragment it. A shallow
       // map deliberately omits crowded labels instead of making them jump,
@@ -184,14 +225,14 @@ export function drawRoomNames(
     occupied.push([left, top, width]);
     const edgeX = clamp(center.x, left, left + width);
     const edgeY = clamp(center.y, top, top + 20);
-    if (edgeX !== center.x || edgeY !== center.y) {
+    if (edgeX !== center.x || edgeY !== center.y) lines.push(() => {
       context.beginPath();
       context.moveTo(center.x, center.y);
       context.lineTo(edgeX, edgeY);
       context.lineWidth = 1;
       context.strokeStyle = rgba(palette.text, .7);
       context.stroke();
-    }
+    });
     labels.push(() => {
       const y = top + 10;
       context.fillStyle = rgba(palette.plate, .88);
@@ -218,6 +259,7 @@ export function drawRoomNames(
       context.fillText(room.name, left + width / 2 + markSpace / 2, y);
     });
   }
+  for (const paint of lines) paint();
   for (const paint of labels) paint();
   return { offsets: labelOffsets, retryWithoutHistory: false, unplaced };
 }
@@ -240,18 +282,16 @@ const roomSpan = (room: SceneRoom, enough: number, project: ProjectCell): number
 // hundreds of circles, so those block the 16 px cells under them: one pass,
 // and each plate checks only the cells under it.
 const CELL = 16;
-// An open Map options panel stretches .map-tools across the strip, so the
-// buttons and the panel are measured, not their container.
-const FLOATING = ".map-context, .map-tools > *, .map-control-panel, .map-controls-pending, .camera-tools-float, .map-legends > *";
-type Box = readonly [left: number, top: number, right: number, bottom: number];
-const lastControls = new WeakMap<HTMLCanvasElement | OffscreenCanvas, readonly Box[]>();
-const floatingControls = (canvas: HTMLCanvasElement | OffscreenCanvas): readonly Box[] => {
-  const root = "getRootNode" in canvas ? canvas.getRootNode() : null;
-  const floating = root instanceof ShadowRoot ? [...root.querySelectorAll(FLOATING)] : [];
-  if (!floating.length) return [];
-  const origin = (canvas as HTMLCanvasElement).getBoundingClientRect();
-  return floating.map((element) => element.getBoundingClientRect()).filter(({ width }) => width)
-    .map(({ left, top, right, bottom }) => [left - origin.left, top - origin.top, right - origin.left, bottom - origin.top] as const);
+// A room's name uses the same fixed canvas font at every zoom. The scene
+// owns its rooms, so evicting a scene also releases these widths.
+const widths = new WeakMap<SceneRoom, number>();
+const roomWidth = (context: CanvasRenderingContext2D, room: SceneRoom): number => {
+  let width = widths.get(room);
+  if (width === undefined) {
+    width = context.measureText(room.name).width;
+    widths.set(room, width);
+  }
+  return width;
 };
 const keepClear = (context: CanvasRenderingContext2D, bounds: RoomLabelBounds, state: WorkspaceState,
   circles: readonly AreaCircle[], project: ProjectMeters, controls: readonly Box[]) => {
@@ -291,7 +331,10 @@ const keepClear = (context: CanvasRenderingContext2D, bounds: RoomLabelBounds, s
   // and then keeps its new place; a selected room's name may sit over the
   // robot when nothing else fits.
   return (x: number, y: number, width: number, robotToo: boolean): boolean => {
-    if (boxes.slice(robot && !robotToo ? 1 : 0).some(([left, top, right, bottom]) => x < right && x + width > left && y < bottom && y + 20 > top)) return true;
+    for (let i = robot && !robotToo ? 1 : 0; i < boxes.length; i++) {
+      const [left, top, right, bottom] = boxes[i]!;
+      if (x < right && x + width > left && y < bottom && y + 20 > top) return true;
+    }
     if (!cells.size) return false;
     for (let column = Math.floor(x / CELL); column <= Math.floor((x + width) / CELL); column += 1) {
       for (let row = Math.floor(y / CELL); row <= Math.floor((y + 20) / CELL); row += 1) {
