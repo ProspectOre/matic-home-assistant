@@ -32,11 +32,12 @@ const secondEntry = () => ({
   native_session_active: false,
 });
 
-async function mountTwoRobotPanel(page, { hash = "", administrator = true, shown = "synthetic-entry", floors = 2 } = {}) {
+async function mountTwoRobotPanel(page, { hash = "", administrator = true, shown = "synthetic-entry", floors = 2, verifying = false } = {}) {
   const entryB = secondEntry();
   const entryA = {
     ...entryB,
     history_floor_count: floors,
+    map_session_verified: !verifying,
     entry_id: "synthetic-entry",
     map_session_key: "a".repeat(64),
     scene_url: entryB.scene_url.replace("synthetic-b", "synthetic"),
@@ -83,6 +84,16 @@ for (const administrator of [true, false]) {
   });
 }
 
+test("@safety a device link leaves a robot whose map is still verifying", async ({ page }) => {
+  const { fixture } = await mountTwoRobotPanel(page, { verifying: true });
+  const panel = page.locator(fixture.panelTag);
+  const state = () => panel.evaluate(element => element.getWorkspaceSnapshot());
+  await expect.poll(async () => (await state()).coherence).toBe("verifying");
+  await page.evaluate(() => { location.hash = "#robot/synthetic-entry-b"; });
+  await expect.poll(async () => (await state()).resources.entry?.entryId).toBe("synthetic-entry-b");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
 async function hideRobot(panel, entryA) {
   await panel.evaluate((element, entry) => {
     const { states } = element.hass;
@@ -108,6 +119,24 @@ test("@safety Activity reloads saved maps when the same single-floor robot retur
   await expect.poll(savedMaps).toBe("synthetic-entry");
   await expect(spaceTab(page, "Activity")).toHaveAttribute("aria-selected", "true");
   expect(await page.evaluate(() => window.__panelFixture.historyReads)).toBe(reads + 1);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("@safety Activity reloads cleaning history before the returning map is verified", async ({ page }) => {
+  const { fixture, entryA } = await mountTwoRobotPanel(page, { hash: "#robot/synthetic-entry", floors: 1 });
+  const panel = page.locator(fixture.panelTag);
+  await page.evaluate(() => { window.__runHistory = { entry_id: "synthetic-entry", robot_history: true, runs: [] }; });
+  await spaceTab(page, "Activity").click();
+  const status = () => panel.evaluate(element => {
+    const { resources, coherence } = element.getWorkspaceSnapshot();
+    return [resources.runs.status, coherence];
+  });
+  await expect.poll(status).toEqual(["ready", "current"]);
+  await hideRobot(panel, { ...entryA, map_session_verified: false });
+  await expect.poll(async () => (await status())[0]).toBe("idle");
+  await page.evaluate(() => window.__restoreRobot());
+  await expect.poll(status).toEqual(["ready", "verifying"]);
+  await expect(spaceTab(page, "Activity")).toHaveAttribute("aria-selected", "true");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 

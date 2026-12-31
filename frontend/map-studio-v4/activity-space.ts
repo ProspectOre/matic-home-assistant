@@ -34,7 +34,7 @@ export const focusActivityTarget = (
   if (previous.workflow === "photos" && timeline?.restorePhotoFocus()) return true;
   const row = timeline?.shadowRoot?.querySelector<HTMLElement>('[data-launcher="history"]');
   if (!visible(row)) return false;
-  row.focus({ preventScroll: true });
+  row.focus();
   return true;
 };
 
@@ -85,7 +85,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
     }
     if (workflow !== "runs") this.removeAttribute("run-page");
     this.toggleAttribute("robot-quiet", workflow === "runs" && ["docked","idle"].includes(this.state.activity));
-    if (workflow !== "photos") this.removeAttribute("photo-editing");
+    if (workflow !== "photos" || !resources.entry) this.removeAttribute("photo-editing");
     const key = `${workflow}:${selection.floorId}:${selection.historyId ?? "live"}`;
     if (key !== this.#historySelectionKey) {
       this.#historySelectionKey = key;

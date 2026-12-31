@@ -310,7 +310,9 @@ export class EffectController {
         && state.resources.plans.status === "idle" && canReadFloorResources(state)) void this.loadPlans();
       this.#observeQueueLive(state);
       const activity = state.workflow === "runs";
-      if ((activity || (state.workflow === "none" && state.optionalUiReady)) && canReadFloorResources(state)) {
+      // Activity's history belongs to the robot, even before its floor is verified.
+      if (activity ? state.pageActive && state.host.connected && state.host.administrator && state.resources.entry
+        : state.workflow === "none" && state.optionalUiReady && canReadFloorResources(state)) {
         const status = state.resources.runs.status;
         if (status === "idle" && (activity || state.activity !== "cleaning")) void this.#runResources().then((runs) => runs?.loadRuns());
         if (status === "ready") void this.#runResources().then((runs) => runs?.watchHistory());

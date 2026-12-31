@@ -252,6 +252,23 @@ for (const change of ["role", "connection", "robot connection", "robot selection
   await expect(actions.locator(".spots li bdi")).toHaveCount(0);
 });
 
+test("Photos clears the editor heading when its robot disappears", async ({ page }) => {
+  const panel = await mountPanel(page, GALLERY);
+  await openPhotos(panel);
+  const actions = panel.locator("matic-photo-actions-v4");
+  await actions.getByRole("button", { name: "Choose a spot" }).click();
+  await expect(panel.locator("[photo-editing]")).toHaveCount(1);
+  await panel.evaluate(async element => {
+    const shell = element.shadowRoot.querySelector("matic-map-shell-v4");
+    const state = element.getWorkspaceSnapshot();
+    shell.state = { ...state, resources: { ...state.resources, entry: null } };
+    await shell.updateComplete;
+  });
+  await expect(actions).toHaveCount(0);
+  await expect(panel.locator("[photo-editing]")).toHaveCount(0);
+  await expect(panel.getByRole("heading", { name: "Photos", level: 2 })).toBeVisible();
+});
+
 for (const link of ["robotConnected", "connected"]) test(`a transient ${link} drop keeps the active photo editor's stops`, async ({page}) => {
   const panel = await mountPanel(page,GALLERY);
   await openPhotos(panel);

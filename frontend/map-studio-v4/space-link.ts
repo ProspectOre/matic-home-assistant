@@ -111,13 +111,14 @@ export class SpaceLinkOpener {
       this.#asked = false;
       return this.#advance();
     }
-    if (state.coherence === "booting" || state.coherence === "verifying") return;
+    if ("type" in step && step.type === "select-entry") {
+      // HA names the robots. Choosing one never needs the previous robot's map.
+      if (!state.robots.some(robot => robot.entryId === step.entryId)) {
+        return state.robots.length ? this.#advance() : undefined;
+      }
+    } else if (state.coherence === "booting" || state.coherence === "verifying") return;
     if ("room" in step ? state.workflow !== "none" : step.type === "open-workflow" && landed(state, step)) {
       return "room" in step ? this.#done() : this.#advance();
-    }
-    if ("type" in step && step.type === "select-entry" && !state.robots.some((robot) => robot.entryId === step.entryId)) {
-      // Home Assistant's states name the robots; one that is gone leaves the robot shown.
-      return state.robots.length ? this.#advance() : undefined;
     }
     if ("type" in step && step.type === "select-plan") {
       const plans = state.resources.plans;
