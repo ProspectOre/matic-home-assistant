@@ -119,11 +119,11 @@ The [effect controller](../frontend/map-studio-v4/effects.ts) coordinates [catal
 Once the map is ready, the [synchronizer](../frontend/map-studio-v4/workspace-synchronizer.ts) opens a stream for one user and robot.
 Its [snapshot handler](../frontend/map-studio-v4/workspace-snapshot-projection.ts) loads with the transport and tracks revisions.
 Switching users or robots drops unfinished updates. Reconnecting a removed robot requires a fresh catalog.
+[Map readiness](../custom_components/matic_robot/workspace_map_readiness.py) signals a status change when both layers settle, even if the robot sends no more pages.
 
 The [sheet controller](../frontend/map-studio-v4/sheet-controller.ts) handles the panel and the [gesture controller](../frontend/map-studio-v4/gesture-controller.ts) handles the map.
 The [renderer](../frontend/map-studio-v4/renderer-controller.ts) owns both canvases and the frame loop.
 Camera, GPU resources, overlays, robot mesh and hit testing share a [frame budget](performance-frame-cost.md).
-Workflows, history and drawing tools load on demand.
 The [dashboard card](../frontend/map-studio-v4/card.ts) and the household view share their [controls](../frontend/map-studio-v4/household-controls.ts) and [map feed](../frontend/map-studio-v4/household-map.ts). Home Assistant loads the card's small [loader](../frontend/map-studio-v4/card-loader.ts) on every page; it registers the card and imports the rest once a dashboard shows one.
 
 The [map store](../custom_components/matic_robot/slam_map_store.py) owns live

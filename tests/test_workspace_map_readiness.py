@@ -1,0 +1,136 @@
+"""A silent, docked robot does not send another page at the settle deadline."""
+
+from datetime import UTC, datetime
+from unittest.mock import Mock
+
+import pytest
+from homeassistant.config_entries import ConfigEntryState
+
+from custom_components.matic_robot import slam_map_store, workspace_map_readiness
+from custom_components.matic_robot.slam_map_store import (
+    MAP_SETTLE_SECONDS,
+    SlamMapStore,
+)
+from custom_components.matic_robot.workspace_socket import WorkspaceSocket
+from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
+from tests.test_workspace_socket import _connection, _Hass, _LifecycleEntry
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """Advance the map clock independently of the Home Assistant event loop."""
+    now = Mock(return_value=100.0)
+    later = Mock()
+    monkeypatch.setattr(workspace_map_readiness, "monotonic", now)
+    monkeypatch.setattr(slam_map_store, "monotonic", now)
+    monkeypatch.setattr(workspace_map_readiness, "async_call_later", later)
+
+    def advance(seconds: float) -> None:
+        now.return_value += seconds
+
+    def wake() -> None:
+        later.call_args.args[2](datetime.now(UTC))
+
+    return later, advance, wake
+
+
+async def test_quiet_verified_map_wakes_once_after_last_topology_change(hass, clock):
+    later, advance, wake = clock
+    store = SlamMapStore(hass, "first-map")
+    notify = Mock()
+    stop = workspace_map_readiness.async_watch_map_readiness(hass, store, notify)
+    await store.async_add(synthetic_slam_entry())
+    later.assert_not_called()
+    await store.async_add_structure(synthetic_structure_entry())
+    assert later.call_args.args[1] == MAP_SETTLE_SECONDS
+
+    # A burst shares a timer. At the first deadline both layers have grown.
+    advance(1)
+    await store.async_add(synthetic_slam_entry(page_x=4))
+    await store.async_add_structure(synthetic_structure_entry(page_x=4))
+    assert later.call_count == 1
+    advance(MAP_SETTLE_SECONDS - 1)
+    wake()
+    assert later.call_count == 2
+    assert later.call_args.args[1] == 1
+    notify.assert_not_called()
+    assert not store.map_complete
+
+    # No more pages arrive. A reader such as the archive may observe the
+    # settled map first. That must not consume the panel's notification.
+    advance(1)
+    assert store.map_complete
+    revision = store.revision
+    wake()
+    notify.assert_called_once_with()
+    assert store.revision == revision
+    await store.async_add(synthetic_slam_entry(surface_height=8))
+    assert later.call_count == 2
+    notify.assert_called_once_with()
+
+    # An unmatched extension revokes readiness and cannot pass on time alone.
+    await store.async_add(synthetic_slam_entry(page_x=5))
+    assert not store.map_complete
+    assert notify.call_count == 2
+    advance(MAP_SETTLE_SECONDS)
+    wake()
+    assert not store.map_complete
+    assert notify.call_count == 2
+    stop()
+    await store.async_shutdown()
+
+
+def test_status_only_notification_and_cancellation_on_unload(clock):
+    later, advance, wake = clock
+    entry = _LifecycleEntry("entry-a")
+    scene = entry.runtime_data.slam_map
+    scene.topology_changed_at = 100.0
+    scene.health.complete = False
+    manager = WorkspaceSocket(_Hass([entry]))
+    manager.track_entry(entry)
+    connection = _connection()
+    manager.subscribe(connection, "entry-a", 5)
+    connection.send_event.assert_not_called()
+
+    advance(MAP_SETTLE_SECONDS)
+    scene.health.complete = True
+    wake()
+    connection.send_event.assert_called_once()
+    event = connection.send_event.call_args.args[1]["invalidation"]
+    assert event["resources"] == ["status"]
+    assert event["revisions"]["scene"] == scene.revision
+    assert event["coherence_generation"] == 1
+
+    scene.topology_changed_at += MAP_SETTLE_SECONDS
+    scene.health.complete = False
+    scene.publish()
+    assert later.call_count == 2
+    entry.set_state(ConfigEntryState.UNLOAD_IN_PROGRESS)
+    later.return_value.assert_called_once_with()
+    connection.send_event.reset_mock()
+    assert not scene.listeners
+    scene.health.complete = True
+    advance(MAP_SETTLE_SECONDS)
+    wake()
+    connection.send_event.assert_not_called()
+
+
+def test_session_loss_cancels_settle_until_verified_again(clock):
+    later, advance, wake = clock
+    scene = _LifecycleEntry("entry-a").runtime_data.slam_map
+    scene.topology_changed_at = 100.0
+    notify = Mock()
+    stop = workspace_map_readiness.async_watch_map_readiness(_Hass([]), scene, notify)
+    assert later.call_count == 1
+    scene.live_session_verified = False
+    scene.publish()
+    later.return_value.assert_called_once_with()
+    advance(1)
+    scene.live_session_verified = True
+    scene.publish()
+    assert later.call_count == 2
+    assert later.call_args.args[1] == MAP_SETTLE_SECONDS - 1
+    advance(MAP_SETTLE_SECONDS - 1)
+    wake()
+    notify.assert_called_once_with()
+    stop()

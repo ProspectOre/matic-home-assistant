@@ -21,6 +21,7 @@ from .client import AuthenticationRequiredError, MapZone
 from .const import DOMAIN, EVENT_ACTIVITY_OBSERVED, EVENT_CLEANING_FINISHED
 from .slam_scene import scene_snapshot_key
 from .slam_view_data import catalog_entry_projection, pose_projection
+from .workspace_map_readiness import async_watch_map_readiness
 from .workspace_schema import (
     InvalidateEvent,
     RecoveryReason,
@@ -290,6 +291,11 @@ class WorkspaceSocket:
                 ),
                 runtime.slam_map.async_add_listener(
                     lambda: self._async_scene_changed(entry_id)
+                ),
+                async_watch_map_readiness(
+                    self.hass,
+                    runtime.slam_map,
+                    lambda: self._invalidate(entry_id, ["status"]),
                 ),
                 runtime.slam_history.async_add_listener(
                     lambda: self._async_history_changed(entry_id)

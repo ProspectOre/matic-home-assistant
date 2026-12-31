@@ -65,6 +65,7 @@ class ScenePublisher(Publisher):
         self.revision = 1
         self.current = True
         self.live_session_verified = True
+        self.topology_changed_at = 0.0
         self.mission_identity: Any = None
         self.health = SimpleNamespace(
             state="ready",
@@ -78,6 +79,10 @@ class ScenePublisher(Publisher):
             bootstrap_structure_seen=True,
             bootstrap_failures=0,
         )
+
+    @property
+    def map_complete(self) -> bool:
+        return self.live_session_verified and self.health.complete
 
     def floor_plan_is_current(self, floor_plan: Any) -> bool:
         return self.current and self.live_session_verified and floor_plan is not None
