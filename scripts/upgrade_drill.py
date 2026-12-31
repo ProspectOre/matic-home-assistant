@@ -10,9 +10,9 @@ this checkout's simulator harness copied in. Phases share real store files:
 2. migrate (this checkout): start on another copy against a robot with no
    map, so only the migration can write the map cache.
 3. upgrade (this checkout): settle the interrupted run and run the plan.
-4. downgrade (older): start on the newer stores, list the converted area as
-   invalid, and leave the version-2 history file unread and unchanged.
-5. restore (older): run the plan on the pre-upgrade version-1 backup.
+4. restore (older): run the plan on the pre-upgrade version-1 backup.
+5. downgrade (older): only on the separate test copy, start on the newer
+   stores, list the converted area as invalid, and leave history unchanged.
 
 Afterwards the saved plan and room/area history must survive. The SLAM history
 store must migrate with automatic, kept, and trash records, reject the old
@@ -32,6 +32,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -74,7 +75,7 @@ def _phase_failure_output(stdout: str, stderr: str) -> str:
     traceback_markers = (
         "AssertionError",
         "Traceback (most recent call last)",
-        "E   ",
+        "\nE   ",
         "Error:",
     )
     marker_positions = [
@@ -82,6 +83,9 @@ def _phase_failure_output(stdout: str, stderr: str) -> str:
         for marker in traceback_markers
         if (position := stdout.find(marker)) >= 0
     ]
+    # Pytest also prints "E      [100%]" as its first progress line.
+    if stdout.startswith("E   ") and not stdout.partition("\n")[0].endswith("%]"):
+        marker_positions.append(0)
     marker_position = min(marker_positions, default=stdout.find("FAILED "))
     stdout_limit = PHASE_OUTPUT_LIMIT * 3 // 5
     stderr_limit = PHASE_OUTPUT_LIMIT - stdout_limit - 64
@@ -113,7 +117,12 @@ def _phase_failure_output(stdout: str, stderr: str) -> str:
         if section_limit <= 0:
             break
         if len(section) > section_limit:
+            # Keep the exception behind a failed setup even after a long
+            # sequence of component and fixture logs.
+            cause = re.search(r"(?m)^[\w.]+(?:Error|Exception): .+$", section)
             suffix = " … captured output truncated …"
+            if cause:
+                suffix += "\n" + cause[0][: section_limit // 2]
             if section_limit > len(suffix):
                 section = f"{section[: section_limit - len(suffix)]}{suffix}"
             else:
@@ -327,7 +336,8 @@ def require_unchanged_stores(before: dict[str, bytes], config: Path) -> None:
 
 def require_unchanged_history(before: bytes, config: Path) -> None:
     """Raise unless the old release left the v2 history file byte for byte."""
-    if history_path(config).read_bytes() != before:
+    history = history_path(config)
+    if not history.is_file() or history.read_bytes() != before:
         raise DrillFailed("old SLAM history reader rewrote the v2 store file")
 
 
@@ -587,6 +597,15 @@ def prepare_older(tag: str, worktree: Path) -> None:
             shutil.copy2(source, worktree / path)
 
 
+def check_downgrade(older: Path, live: Path) -> None:
+    """Even an older release that fails setup can overwrite a newer history."""
+    history = history_path(live).read_bytes()
+    try:
+        run_phase(older, "downgrade", live)
+    finally:
+        require_unchanged_history(history, live)
+
+
 def drill(tag: str, work: Path) -> dict[str, dict[str, Any]]:
     """Run every phase and return the plan store after each one."""
     older = work / "older"
@@ -620,12 +639,13 @@ def drill(tag: str, work: Path) -> dict[str, dict[str, Any]]:
         states["migrate"] = plan_state(migrated)
         run_phase(ROOT, "upgrade", live)
         states["upgrade"] = plan_state(live)
-        history = history_path(live).read_bytes()
-        run_phase(older, "downgrade", live)
-        require_unchanged_history(history, live)
-        states["downgrade"] = plan_state(live)
+        # Exercise the documented way back before testing an in-place
+        # downgrade, which may fail even when the backup works.
         run_phase(older, "restore", backup)
         states["restore"] = plan_state(backup)
+        compare_plans(states)
+        check_downgrade(older, live)
+        states["downgrade"] = plan_state(live)
     finally:
         subprocess.run(
             ["git", "-C", str(ROOT), "worktree", "remove", "--force", str(older)],

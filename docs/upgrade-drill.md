@@ -23,8 +23,8 @@ git fetch origin tag v0.5.4
 | seed | older | Saves plans and a version-1 map-history sample, turns on and renames the button and the selector of the default plan, finishes a run, then stops Home Assistant mid-clean. It adds a second area with the whole-floor v1 binding 0.3 wrote to the stored file. The stores are copied as the pre-upgrade backup. |
 | migrate | this checkout | Starts on a copy of the seeded stores against a robot with no map and stops, so the map cache it leaves came only from the migration. |
 | upgrade | this checkout | Converts the 0.5 area binding to v7 and leaves the v1 one as saved and invalid, migrates map history to v2, creates automatic, kept and trash records, settles the interrupted run and finishes the plan. Requires the old button to be the default plan's button with the same entity ID, an enabled button for every other plan and area, no other entity of the defaults, and a Repair naming the selector. |
-| downgrade | older | Starts the integration on the newer stores without starting a run. Requires no error, Matic Map listing the converted area as invalid without circles and the v1 area as current after 0.5.4 converts it, and the version-1 map-history reader leaving v2 unread with its bytes unchanged (0.5.4 keeps a temporary, empty history). |
 | restore | older | Runs the plan on the matching pre-upgrade version-1 backup. |
+| downgrade | older | Starts the integration on the newer stores without starting a run. Requires no error, Matic Map listing the converted area as invalid without circles and the v1 area as current after 0.5.4 converts it, and the version-1 map-history reader leaving v2 unread with its bytes unchanged (0.5.4 keeps a temporary, empty history). |
 
 The drill saves and executes a separate custom-area plan, plus one-room and one-area
 plans for Smart Stop. After the older runtime seed has finished its planned runs, the
@@ -56,6 +56,13 @@ every 0.4 and 0.5 release and show nothing. So 0.6 cannot tell 0.5.1 to 0.5.3
 from 0.5.4, nor 0.5.0 from 0.5.4 when no plan was ever saved, and starts on
 those.
 
+**Restore the matching Home Assistant backup to go back.** In the simulator,
+installing 0.5.1 or 0.5.2 over 0.6 failed setup and replaced five saved maps
+with an empty history. Both versions could run a plan from the matching
+backup. The drill tests that restore first. It then checks the newer history
+file even if the in-place downgrade fails. A changed or missing file fails
+the drill. The supported upgrade path still starts at 0.5.4.
+
 `scripts/upgrade_drill.py v0.5.0` drills the refusal. When the seed leaves a
 plan file below 1.13 the script runs three phases instead: seed, then
 `refused` on this checkout (the integration does not start and raises the
@@ -69,9 +76,9 @@ without a plan file, is covered on written store files by
 
 ## What 0.5.4 to 0.6 does
 
-- Map history moves from version 1 to version 2 on upgrade. 0.5 refuses to read
-  version 2 and leaves it untouched, so going back means restoring the Home
-  Assistant backup made before the update, not reinstalling 0.5 in place.
+- Map history moves from version 1 to version 2 on upgrade. In the drill,
+  0.5.4 through 0.5.8 leave the newer file untouched and show an empty
+  history. Restore the pre-update backup to see the old maps again.
 - The live map cache moves from one JSON file to a binary page log and a JSON
   index (`matic_robot.slam_pages.<entry>`), and 0.6 deletes the 0.5 file once
   the log is saved. 0.5 then starts with an empty live map until the robot

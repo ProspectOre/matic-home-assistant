@@ -63,8 +63,9 @@ The beta notes describe each change in full:
 0.6 requires **Home Assistant 2026.10 or later**.
 
 1. **Be on 0.5.4 or later.** From anything older, install 0.5.4 and restart once first.
-2. **Back up Home Assistant** and check that the backup completed. It is the way back to 0.5,
-   which can't read the maps 0.6 saves.
+2. **Back up Home Assistant** and check that the backup completed. Restore that backup
+   to go back to 0.5. Installing 0.5.1 or 0.5.2 over 0.6 can erase saved
+   [map history](upgrade-drill.md#below-the-floor) even if setup fails.
 3. **Let the robot finish and dock.** A plan that the update interrupts carries on where it
    can, or ends without credit for rooms Home Assistant can't confirm.
    [Restart recovery](restart-recovery.md)
@@ -105,8 +106,15 @@ The beta 1 notes have [the full list](release-notes-0.6.0-beta1.md#before-you-up
 Some `vacuum.send_command` commands still work but go away in 0.7.
 [Deprecated commands](release-notes-0.6.0-beta1.md#deprecated-removed-in-07)
 
-**From a beta**, make a backup first. If you use beta 4, the only changes are the
-[fixes since beta 4](release-notes-0.6.0.md#fixed-since-beta-4).
+**From a beta**, make a backup first. If you use beta 4, also read the
+[beta 5 changes](release-notes-0.6.0-beta5.md).
+
+## Changes since beta 5
+
+- Enlarged text on a small screen leaves room to select a room, scroll the panel and reach Pause and Stop.
+- Moving the map reuses room labels and the positions of the controls. Ride along stops updating the compass when the robot stops.
+- Reconnecting to a robot skips duplicate map updates. Switching users cancels the remaining work from the previous connection.
+- The setup and photo screens explain how to connect a robot and take a first photo.
 
 ## Fixed since beta 4
 
@@ -137,8 +145,9 @@ If one goes wrong for you, please
 
 The [beta 1](release-notes-0.6.0-beta1.md#not-yet-tried-on-a-real-robot),
 [beta 2](release-notes-0.6.0-beta2.md#not-yet-tried-on-a-real-robot),
-[beta 3](release-notes-0.6.0-beta3.md#not-yet-tried-on-a-real-robot) and
-[beta 4 notes](release-notes-0.6.0-beta4.md#not-yet-tried-on-a-real-robot) have the full lists.
+[beta 3](release-notes-0.6.0-beta3.md#not-yet-tried-on-a-real-robot),
+[beta 4](release-notes-0.6.0-beta4.md#not-yet-tried-on-a-real-robot) and
+[beta 5 notes](release-notes-0.6.0-beta5.md#not-yet-tried-on-a-real-robot) have the full lists.
 
 ## Thanks
 
