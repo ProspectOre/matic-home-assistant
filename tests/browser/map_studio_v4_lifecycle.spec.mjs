@@ -139,6 +139,9 @@ test("a connected first mount reads the catalog once and starts a worker only fo
   });
   expect(before).toMatchObject({ reads: 1, workersCreated: 0, urlsCreated: 0 });
   await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.workspaceCalls
+    .some(({ type }) => type === "matic_robot/workspace_subscribe"))).toBe(true);
+  expect(await page.evaluate(() => window.__panelFixture.catalogReads)).toBe(1);
   await panel.evaluate(el => el.remove());
   expect(await page.evaluate(() => window.__panelFixture.stats())).toMatchObject({
     workersCreated: 1, workersTerminated: 1, urlsCreated: 1, urlsRevoked: 1,

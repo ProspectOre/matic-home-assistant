@@ -116,11 +116,34 @@ test("two people at once: one stops the clean the other paused, and both see it"
   await Promise.all(people.map(async (person) => {
     await person.routeWebSocket("**/api/websocket", (socket) => {
       const server = socket.connectToServer();
+      let queue;
+      let preview;
       socket.onMessage((message) => {
-        const { type, domain, service } = JSON.parse(String(message));
-        if (hold && type === "call_service" && domain === "matic_robot" && service === "preview_room_sequence") {
-          previews.push({ person, send: () => server.send(message) });
-        } else server.send(message);
+        // HA requires increasing request IDs on each connection. Nothing can
+        // pass a held preview, even if another subscription starts meanwhile.
+        if (queue) {
+          queue.push(message);
+          return;
+        }
+        const { id, type, domain, service } = JSON.parse(String(message));
+        if (!hold || type !== "call_service" || domain !== "matic_robot" || service !== "preview_room_sequence") {
+          server.send(message);
+          return;
+        }
+        queue = [message];
+        preview = { person, id, send() {
+          for (const pending of queue) server.send(pending);
+          queue = undefined;
+        } };
+        previews.push(preview);
+      });
+      server.onMessage((message) => {
+        if (preview && preview.success === undefined) {
+          for (const reply of [JSON.parse(String(message))].flat()) {
+            if (reply.type === "result" && reply.id === preview.id) preview.success = reply.success;
+          }
+        }
+        socket.send(message);
       });
     });
     // Routing applies to new connections only.
@@ -148,6 +171,7 @@ test("two people at once: one stops the clean the other paused, and both see it"
   expect(new Set(previews.map(({ person }) => person)).size).toBe(2);
   hold = false;
   for (const request of previews) request.send();
+  await expect.poll(() => previews.map(({ success }) => success)).toEqual([true, true]);
   await robotIs(robot, "cleaning");
   for (const person of people) await pageShows(person, "cleaning");
   expect(await received(robot)).toBe(sent + 1);

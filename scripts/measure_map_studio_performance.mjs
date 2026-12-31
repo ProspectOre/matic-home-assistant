@@ -162,9 +162,10 @@ try {
         const initialScripts = [...new Set(requests)].filter(productionRequest);
         const initialHostScripts = [...new Set(requests)].filter(path => registeredAssets.has(path));
         const initialReviewScripts = [...new Set(requests)].filter(path => !productionRequest(path) && !registeredAssets.has(path));
-        if (await switchTo("2D").isVisible()) {
-          await switchTo("2D").click();
-          await switchTo("3D").waitFor();
+        const initial2D = viewToggle("2D");
+        if (await initial2D.isVisible() && await initial2D.isEnabled()) {
+          await initial2D.click();
+          await viewToggle("3D").waitFor();
           await settle(page);
         }
         const sceneFingerprint = await gallery.evaluate(async element => {
