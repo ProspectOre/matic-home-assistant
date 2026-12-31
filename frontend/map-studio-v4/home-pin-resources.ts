@@ -1,4 +1,5 @@
 import type { HomePin } from "./contracts";
+import { HomePinsPersistence, followPins, loadPins } from "./home-pins";
 import { canReadFloorResources, type WorkspaceStore } from "./state";
 import type { WorkspaceConnection } from "./workspace-transport";
 // Its shortcuts can arrive during a tap on Home.
@@ -23,7 +24,7 @@ export class HomePinResources {
   #pinsToken = 0;
   #discoverDefaults = false;
   #defaultsLoading = false;
-  #homePinsPersistence: import("./home-pins").HomePinsPersistence | null = null;
+  #homePinsPersistence: HomePinsPersistence | null = null;
   #disposed = false;
 
   constructor(store: WorkspaceStore, connection: WorkspaceConnection | null, callbacks: HomePinResourceCallbacks) {
@@ -88,9 +89,8 @@ export class HomePinResources {
     }
     this.#store.dispatch({ type: "result", homePins: { status: "loading", pins: [] } });
     try {
-      const module = await import("./home-pins");
       if (!current()) return;
-      this.#homePinsPersistence ??= new module.HomePinsPersistence(this.#store, connection, {
+      this.#homePinsPersistence ??= new HomePinsPersistence(this.#store, connection, {
         owner: () => this.#pinsOwner,
         currentOwner: () => this.#currentPinsOwner(),
         epoch: () => this.#pinsEpoch,
@@ -98,11 +98,11 @@ export class HomePinResources {
         onWrite: () => this.#callbacks.resumeAreas(),
         requestFailed: (error) => this.#callbacks.requestFailed(error),
       });
-      const loaded = await module.loadPins(connection, this.#store, entryId, current);
+      const loaded = await loadPins(connection, this.#store, entryId, current);
       if (!current()) return;
       this.#homePinsPersistence.setExclusions(loaded.excluded, loaded.pins);
       this.#store.dispatch({ type: "result", homePins: { status: "ready", pins: loaded.pins } });
-      module.followPins(this.#store, this, entryId, current, loaded.mode);
+      followPins(this.#store, this, entryId, current, loaded.mode);
       this.#discoverDefaults = loaded.mode !== "v2";
       if (this.#discoverDefaults) await this.#loadDefaultCatalogs();
       else {

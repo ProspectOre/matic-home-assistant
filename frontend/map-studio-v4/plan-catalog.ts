@@ -1,18 +1,13 @@
+import { parseCleaningMode, parseCoverage, parseRooms } from "./catalog-fields";
 import { MAX_LEGACY_PLAN_ROOM_SEQUENCE_SIZE, MAX_ROOM_SEQUENCE_SIZE } from "./contracts";
 import {
   ContractError,
   booleanValue,
   boundedInteger,
-  boundedNumber,
   boundedString,
   objectValue,
-  privatePath,
-  CLEANING_MODES,
-  MAX_ROOM_NAME_BYTES,
-  type CleaningMode,
   type CadenceReason,
   type DailyRoomLimit,
-  type MapRoom,
   type NextRunHeldRoom,
   type NextRunMissingRoom,
   type NextRunPreview,
@@ -27,38 +22,6 @@ import {
   type Unchecked,
 } from "./backend-contracts";
 import type * as wire from "./backend-schema";
-
-const point = (value: unknown, code: string): readonly [number, number] => {
-  if (!Array.isArray(value) || value.length !== 2) throw new ContractError(code);
-  return [boundedNumber(value[0], -1_000_000, 1_000_000, code), boundedNumber(value[1], -1_000_000, 1_000_000, code)];
-};
-
-const boundary = (value: unknown, code: string): readonly (readonly [number, number])[] => {
-  if (!Array.isArray(value) || value.length < 3 || value.length > 8192) throw new ContractError(code);
-  return value.map((candidate) => point(candidate, code));
-};
-
-const parseRooms = (value: unknown, includeBoundary: boolean): readonly MapRoom[] => {
-  if (!Array.isArray(value) || value.length > 256) throw new ContractError("invalid-rooms");
-  return value.map((candidate) => {
-    const room: Unchecked<wire.MapRoom> = objectValue(candidate, "invalid-room");
-    return {
-      roomId: boundedString(room.room_id, 128, "invalid-room-id"),
-      name: boundedString(room.name, MAX_ROOM_NAME_BYTES, "invalid-room-name", true),
-      boundary: includeBoundary ? boundary(room.boundary, "invalid-room-boundary") : [],
-    };
-  });
-};
-
-const parseCleaningMode = (value: unknown): CleaningMode => {
-  if ((CLEANING_MODES as readonly unknown[]).includes(value)) return value as CleaningMode;
-  throw new ContractError("invalid-cleaning-mode");
-};
-
-const parseCoverage = (value: unknown): "quick" | "standard" | "heavy_duty" => {
-  if (value === "quick" || value === "standard" || value === "heavy_duty") return value;
-  throw new ContractError("invalid-coverage-setting");
-};
 
 const optionalBooleanDefaultFalse = (value: unknown, code: string): boolean =>
   value === undefined ? false : booleanValue(value, code);
@@ -239,11 +202,6 @@ const parseNextRunPreview = (value: unknown): NextRunPreview | undefined => {
 
 export const roomPreviewHelpers = {
   ContractError, objectValue, boundedString, parseNextRunPreview, parseCadenceProgress, parseDailyLimit,
-};
-
-export const areaCatalogHelpers = {
-  ContractError, objectValue, boundedString, boundedNumber, booleanValue,
-  privatePath, parseRooms, parseCleaningMode, parseCoverage,
 };
 
 const parsePlanRoom = (value: unknown, legacySmartStop: boolean, legacyThreshold: number): PlanRoom => {

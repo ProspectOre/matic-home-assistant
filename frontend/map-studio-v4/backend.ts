@@ -491,11 +491,11 @@ export class MaticBackend {
   }
 
   async areas(path: string, signal?: AbortSignal): Promise<AreasCatalog> {
-    const [{ readAreas }, value] = await Promise.all([
+    const [{ parseAreasCatalog }, value] = await Promise.all([
       import("./area-catalog"),
       this.#json("areas", path, REQUEST_TIMEOUTS.workflow, signal),
     ]);
-    return readAreas(value);
+    return parseAreasCatalog(value);
   }
 
   async wifiSignal(path: string, signal?: AbortSignal): Promise<WifiSignalLayer> {
