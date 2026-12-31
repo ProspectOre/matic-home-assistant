@@ -311,12 +311,33 @@ test.describe("large text keeps actions reachable", () => {
     await expect(gallery.getByRole("button", { name: /^Last clean/ })).toContainText("Finished");
   });
 
+  for (const size of [[390, 844], [1024, 600]]) {
+    test(`an idle robot away from its dock leaves Home actions tappable at ${size.join("×")}${size[0] < 768 ? " @mobile" : ""}`, async ({ page }) => {
+      const gallery = await stage(page, "home-daily-summary", size, LARGE_TEXT);
+      await gallery.evaluate(element => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), activity: "idle" }));
+      const panel = gallery.locator(".inspector");
+      const dock = panel.getByRole("button", { name: "Send to dock", exact: true });
+      await reachable(dock);
+      await reachable(panel.locator("button.last-clean"));
+      for (const name of ["Clean everything", "Choose rooms"]) {
+        const action = panel.getByRole("button", { name, exact: true });
+        await action.evaluate(element => element.scrollIntoView({ block: "center" }));
+        await reachable(action);
+        await reachable(dock);
+      }
+      await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
+      await expect(panel.getByRole("heading", { name: "Choose rooms", exact: true })).toBeVisible();
+    });
+  }
+
   test("dragging the large-text panel down keeps the active controls on screen @mobile", async ({ page }) => {
     const gallery = await stage(page, "cleaning-progress", [320, 568], LARGE_TEXT);
     const panel = gallery.locator(".mobile-sheet");
     const grip = await panel.locator(".sheet-handle").boundingBox();
     const x = grip.x + grip.width / 2;
-    await page.mouse.move(x, grip.y + grip.height / 2);
+    expect(grip.height).toBeGreaterThanOrEqual(24);
+    // Drag from the padding above the visible line.
+    await page.mouse.move(x, grip.y + 2);
     await page.mouse.down();
     try {
       await page.mouse.move(x, 565, { steps: 6 });

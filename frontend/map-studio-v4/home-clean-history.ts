@@ -164,7 +164,7 @@ export const cleanBarStyles = css`
   button.last-clean:focus-visible::after { outline: 2px solid var(--ms-accent); outline-offset: -2px; border-radius: var(--ms-radius-md); }
   .last-clean .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; }
   .compact .last-clean .ms-icon { display: none; }
-  .now-bar:has(button.last-clean) > .now-actions { position: relative; z-index: 1; }
+  :where(.now-bar:has(button.last-clean)) > .now-actions { position: relative; z-index: 1; }
   .now-meter { display: block; inline-size: 100%; block-size: .35rem; margin-block-start: var(--ms-space-2); accent-color: var(--ms-accent); }
 
   /* A column is never narrower than "everything" in the current text size (--label), so large text

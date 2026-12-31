@@ -80,7 +80,8 @@ ${messageStyles}
     min-block-size: max(44px, 2rem);
     padding-inline: var(--ms-space-1);
   }
-  .inspector .now-bar:has(.now-actions) > .now-copy { flex: none; padding-block-end: var(--ms-space-1); }
+  /* With no box on the bar, keep the Last clean tap inside the status text. */
+  .inspector .now-bar:has(.now-actions) > .now-copy { position: relative; flex: none; padding-block-end: var(--ms-space-1); }
   .wide .inspector:has(.now-actions) :is(.now-copy, .now-actions) { padding-inline: var(--ms-space-4); }
   .narrow .sheet-grip:has(.now-actions) .sheet-handle {
     position: relative;
@@ -88,7 +89,10 @@ ${messageStyles}
     align-self: center;
     flex: none;
     order: -2;
-    margin-block: 8px;
+    /* The grip has no box either. Let the whole padded handle start a drag. */
+    box-sizing: content-box;
+    padding-block: 14px;
+    background-clip: content-box;
     transform: none;
     touch-action: none;
   }
