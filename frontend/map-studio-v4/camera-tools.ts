@@ -92,11 +92,17 @@ export const cameraTools = (canvas: MaticMapCanvasV4): (t: Translate) => Templat
     if (current && (drawn?.yaw !== current.yaw || drawn.pitch !== current.pitch)) canvas.requestUpdate();
   };
 
-  const straighten = (stays: boolean): void => {
+  // WebKit can leave a clicked button unfocused. Keep keyboard navigation
+  // on that control, or on the map if straightening will hide the compass.
+  const focusAfterPress = (event: Event, stays = true): void => {
+    const target = stays ? event.currentTarget as HTMLButtonElement : canvas.shadowRoot?.querySelector<HTMLElement>(".map-root");
+    target?.focus({ preventScroll: true });
+  };
+
+  const straighten = (event: Event, stays: boolean): void => {
     const renderer = canvas.rendererController;
     if (!renderer) return;
-    // While drawing, the compass leaves with the turn it undoes: the map takes the focus first.
-    if (!stays) canvas.shadowRoot?.querySelector<HTMLElement>(".map-root")?.focus({ preventScroll: true });
+    focusAfterPress(event, stays);
     const from = renderer.camera;
     // Ride along moves the camera on every frame, so there the map cuts.
     const still = canvas.state.followMode !== "off" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -122,7 +128,8 @@ export const cameraTools = (canvas: MaticMapCanvasV4): (t: Translate) => Templat
     else requestAnimationFrame(step);
   };
 
-  const switchView = (view: MapView): void => {
+  const switchView = (event: Event, view: MapView): void => {
+    focusAfterPress(event);
     canvas.dispatchEvent(new CustomEvent<WorkspaceIntent>(WORKSPACE_INTENT_EVENT, {
       detail: { type: "set-view", view }, bubbles: true, composed: true,
     }));
@@ -148,7 +155,7 @@ export const cameraTools = (canvas: MaticMapCanvasV4): (t: Translate) => Templat
     return html`${styles}<div class="camera-slot"><div class="camera-tools-float">
       <div class="ms-surface ms-surface--floating"><button class="ms-btn ms-btn--icon" type="button" data-compass
         aria-label=${straightenLabel} title=${straight ? t("v4_map_is_straight", "The map is straight") : straightenLabel}
-        aria-disabled=${String(straight)} @click=${() => { if (!straight) straighten(roomy); }}>
+        aria-disabled=${String(straight)} @click=${(event: Event) => { if (!straight) straighten(event, roomy); }}>
         <svg class="compass" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
           style=${`transform: scaleY(${lean.toFixed(3)}) rotate(${current.yaw.toFixed(4)}rad)`}>
           ${svg`<circle cx="12" cy="12" r="11"/><path class="up" d="M12 2.5 16 12H8z"/><path class="down" d="M12 19.5 9.2 12.7h5.6z"/>`}
@@ -156,7 +163,7 @@ export const cameraTools = (canvas: MaticMapCanvasV4): (t: Translate) => Templat
       </button></div>
       ${roomy ? html`<div class="ms-surface ms-surface--floating"><button class="ms-btn ms-btn--icon" type="button" data-view-switch
         aria-label=${nextLabel} title=${nextLabel}
-        @click=${() => switchView(next)}>${next === "top" ? t("v4_comparison_2d", "2D") : t("map_view_3d", "3D")}</button></div>` : nothing}
+        @click=${(event: Event) => switchView(event, next)}>${next === "top" ? t("v4_comparison_2d", "2D") : t("map_view_3d", "3D")}</button></div>` : nothing}
     </div></div>`;
   };
 };
