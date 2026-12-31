@@ -122,12 +122,12 @@ async function installRobotPoses(page) {
       },
       sequence: 0,
       revisions: {},
-      // The invalidation the server sends when the map changes.
-      announceScene(revision) {
+      // Send one resource change while retaining the other published revisions.
+      announce(resource, revision) {
         robot.sequence += 1;
-        robot.revisions = { workspace: robot.sequence, scene: revision };
+        robot.revisions = { ...robot.revisions, workspace: robot.sequence, [resource]: revision };
         const invalidation = { epoch: "epoch", sequence: robot.sequence, coherence_generation: 1,
-          revisions: robot.revisions, resources: ["scene"] };
+          revisions: robot.revisions, resources: [resource] };
         for (const callback of subscribers) callback({ type: "invalidate", invalidation });
       },
       connection: {
@@ -6826,7 +6826,10 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.route("**/api/matic_robot/slam_entries", (route) => {
       catalogRequests += 1;
       const entry = catalogEntry();
-      if (catalogRequests === 2) entry.map_revision = 1;
+      if (catalogRequests === 2) {
+        entry.map_revision = 1;
+        entry.history_count = 1;
+      }
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -6926,7 +6929,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       });
     });
     catalogRevision = 2;
-    await page.evaluate(() => window.__robotPoses.announceScene(2));
+    await page.evaluate(() => window.__robotPoses.announce("scene", 2));
     await expect.poll(() => updateRequests).toBe(1);
     releaseFirstUpdate();
     await expect.poll(async () => page.evaluate(() => {
@@ -6942,7 +6945,13 @@ test.describe("Map Studio v0.4 foundation", () => {
       [...initial.pages.keys()].toSorted(),
       [...updated.pages.keys()].filter((id) => !initial.pages.has(id)),
     ]);
-    await expect.poll(() => catalogRequests, { timeout: 7_000 }).toBeGreaterThanOrEqual(2);
+    // A later status push can return a catalog that still names the old map.
+    // Wait until its other fields land before checking the displayed revision.
+    expect(catalogRequests).toBe(1);
+    await page.evaluate(() => window.__robotPoses.announce("status", 1));
+    await expect.poll(() => page.evaluate(() =>
+      window.__followPanel.getWorkspaceSnapshot().resources.entry.historyCount)).toBe(1);
+    expect(catalogRequests).toBe(2);
     expect(await page.evaluate(() => {
       const state = window.__followPanel.getWorkspaceSnapshot();
       return { revision: state.resources.scene.value?.revision, exactPose: state.map.exactPose };
@@ -6977,7 +6986,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     holdNextFullScene = true;
     catalogRevision = 3;
     failNextUpdate = true;
-    await page.evaluate(() => window.__robotPoses.announceScene(3));
+    await page.evaluate(() => window.__robotPoses.announce("scene", 3));
     await expect.poll(() => fullSceneRequests, { timeout: 7_000 }).toBe(2);
     expect(fullScenePreferCached).toEqual(["1", "1"]);
     expect(await page.evaluate(() => {
