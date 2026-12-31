@@ -39,7 +39,7 @@ ${messageStyles}
     --ms-space-4: min(16px, 1rem);
     overflow: auto;
     overscroll-behavior: contain;
-    scroll-padding-block: var(--status-height, 4px) var(--tabs-height, 4px);
+    scroll-padding-block: var(--status-height, 4px) var(--nav-height, 4px);
   }
   .root .workspace:not(.comparison) .inspector:not([data-workflow="draw"]) :is(.workflow, .workflow-body, .sheet-panel, .sheet-body, .panel-top) {
     flex: none;
@@ -50,7 +50,8 @@ ${messageStyles}
   .inspector .now-bar { padding: var(--ms-space-1) var(--ms-space-2); }
   .inspector .now-copy { display: flex; flex-wrap: wrap; column-gap: var(--ms-space-1); align-items: baseline; }
   .inspector .now-title { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
-  .narrow .inspector.mobile-sheet { padding-block-end: var(--ms-safe-bottom); --tabs-height: max(48px, 2.35rem); }
+  .narrow .inspector.mobile-sheet { padding-block-end: var(--ms-safe-bottom); }
+  .mobile-sheet:has(.ms-tabbar) { --nav-height: calc(var(--tabs-height, max(48px, 2.35rem)) + var(--ms-safe-bottom)); }
   .narrow .ms-tabbar {
     position: sticky;
     inset-block-end: 0;

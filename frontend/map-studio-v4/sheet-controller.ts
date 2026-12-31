@@ -1,6 +1,6 @@
 import type { LitElement } from "lit";
 import type { WorkspaceState, Workflow } from "./contracts";
-import { hasFocusable } from "./shell-focus";
+import { deepActiveElement, hasFocusable } from "./shell-focus";
 
 type SheetDetent = "peek" | "half" | "full";
 
@@ -139,10 +139,19 @@ export class SheetController {
       if (next !== this.#offset) { this.#offset = next; this.#host.requestUpdate(); }
     });
     this.#scrollerResizeObserver = new ResizeObserver(entries => {
-      // A second row of actions must not cover a control scrolled into view.
+      // Keep the focus ring clear of both sticky bars when labels grow or wrap.
+      let resized = false;
       for (const { target, borderBoxSize } of entries) {
-        if (!borderBoxSize[0] || !target.matches(".now-actions")) continue;
-        target.closest<HTMLElement>(".inspector")?.style.setProperty("--actions-height", `${borderBoxSize[0].blockSize}px`);
+        const bar = target.matches(".now-actions") ? "actions" : target.matches(".ms-tabbar") ? "tabs" : null;
+        if (!bar || !borderBoxSize[0]) continue;
+        target.closest<HTMLElement>(".inspector")?.style.setProperty(`--${bar}-height`, `${borderBoxSize[0].blockSize + 4}px`);
+        resized = true;
+      }
+      // Keyboard focus can move before the new scroll padding takes effect.
+      const root = this.#host.shadowRoot;
+      if (resized && root?.activeElement?.closest(".inspector")) {
+        const target = deepActiveElement(root);
+        if (!target?.closest(".now-actions, .ms-tabbar")) target?.scrollIntoView({ block: "nearest" });
       }
       this.#syncScrollers();
     });
@@ -184,7 +193,7 @@ export class SheetController {
     }
     // Re-observing the same children schedules a second layout check on
     // every status update. Keep the live nodes and release replaced views.
-    const targets = new Set(this.#host.renderRoot.querySelectorAll(".inspector .now-actions"));
+    const targets = new Set(this.#host.renderRoot.querySelectorAll(".inspector :is(.now-actions, .ms-tabbar)"));
     for (const scroller of this.#host.renderRoot.querySelectorAll(SCROLLERS)) {
       targets.add(scroller);
       for (const child of scroller.children) targets.add(child);

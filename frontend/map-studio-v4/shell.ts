@@ -596,10 +596,12 @@ export class MaticMapShellV4 extends LitElement {
   // keeps its stop until it loses focus, so focus never falls to the page.
   // The heading, else the primary; in Full map neither shows, so the control
   // that leaves it, which Full map entry focuses too. `first` goes before them.
-  #focusPanel(...first: string[]): void {
-    [...first, ".panel-heading h2", ".action-bar .ms-btn--primary", ".workspace-toggle"]
+  #focusPanel(...first: string[]): HTMLElement | undefined {
+    const target = [...first, ".panel-heading h2", ".action-bar .ms-btn--primary", ".workspace-toggle"]
       .map((selector) => this.renderRoot.querySelector<HTMLElement>(selector))
-      .find(isVisible)?.focus({ preventScroll: true });
+      .find(isVisible);
+    target?.focus({ preventScroll: true });
+    return target;
   }
 
   #brushLauncher(): HTMLElement | null {
@@ -963,7 +965,7 @@ export class MaticMapShellV4 extends LitElement {
 
   #skipToWorkspace(): void {
     if (this.#sheet.detent === "peek" && this.#sheet.sheet()) this.#sheet.setDetent(this.#sheet.compact ? "full" : "half");
-    void this.updateComplete.then(() => this.#focusPanel());
+    void this.updateComplete.then(() => this.#focusPanel()?.scrollIntoView({ block: "nearest" }));
   }
 
   // ---- Templates ----------------------------------------------------------

@@ -316,25 +316,49 @@ test.describe("large text keeps actions reachable", () => {
     });
   }
 
-  test("Map history returns focus to a visible launcher at double text size @mobile", async ({ page }) => {
-    await page.clock.setFixedTime(new Date("2026-10-30T12:00:00Z"));
-    const gallery = await stage(page, "runs", [320, 568], LARGE_TEXT);
-    await expect(gallery.locator(".week")).toContainText("3 cleans");
-    const history = gallery.getByRole("button", { name: "Map history", exact: true });
-    await history.press("Enter");
-    await gallery.getByRole("button", { name: "Back to Activity" }).press("Enter");
-    await expect(history).toBeFocused();
-    await reachable(history);
+  for (const [height, inset] of [[568, 0], [714, 0], [714, 21]]) {
+    test(`Map history returns focus above the tabs at double text size 320×${height}, inset ${inset} @mobile`, async ({ page }) => {
+      await page.clock.setFixedTime(new Date("2026-10-30T12:00:00Z"));
+      const gallery = await stage(page, "runs", [320, height], LARGE_TEXT);
+      await gallery.evaluate((el, px) => el.style.setProperty("--safe-area-inset-bottom", `${px}px`), inset);
+      await expect(gallery.locator(".week")).toContainText("3 cleans");
+      const history = gallery.getByRole("button", { name: "Map history", exact: true });
+      await history.press("Enter");
+      await gallery.getByRole("button", { name: "Back to Activity" }).press("Enter");
+      await expect(history).toBeFocused();
+      await reachable(history);
+      await expect.poll(async () => {
+        const button = await history.boundingBox();
+        const tabs = await gallery.locator(".ms-tabbar").boundingBox();
+        return tabs.y - button.y - button.height;
+      }).toBeGreaterThanOrEqual(-1);
+    });
+  }
+
+  test("Skip to the panel shows its heading after a long scroll @mobile", async ({ page }) => {
+    const gallery = await stage(page, "rooms-ready", [320, 568], LARGE_TEXT);
+    const panel = gallery.locator(".inspector");
+    const heading = panel.locator(".panel-heading h2");
+    await expect(heading).toBeVisible();
+    await panel.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect(heading).not.toBeInViewport();
+    await gallery.getByRole("button", { name: "Skip to the panel" }).press("Enter");
+    await expect(heading).toBeFocused();
+    await reachable(heading);
   });
 
   test("a wrapped action bar leaves focused queue controls in view @mobile", async ({ page }) => {
-    const gallery = await stage(page, "cleaning-live-queue", [320, 720], LARGE_TEXT);
+    const gallery = await stage(page, "cleaning-live-queue", [320, 720]);
     const panel = gallery.locator(".inspector");
     const actions = panel.locator(".now-actions");
     await expect(actions.getByRole("button", { name: "Finish after this room" })).toBeVisible();
     const change = panel.getByRole("button", { name: /^Change / }).first();
-    await change.focus();
-    await change.evaluate(button => button.scrollIntoView({ block: "start" }));
+    // Focus before the resized bar's first ResizeObserver notification.
+    await change.evaluate((button, size) => {
+      document.documentElement.style.setProperty("font-size", size, "important");
+      button.focus();
+      button.scrollIntoView({ block: "start" });
+    }, LARGE_TEXT);
     await expect(change).toBeFocused();
     await expect.poll(async () => {
       const bar = await actions.boundingBox();
