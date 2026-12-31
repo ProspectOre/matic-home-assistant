@@ -472,9 +472,7 @@ async def test_a_newer_clean_ends_the_wait(
     assert first is not None and not first.done()
 
     # The same run is only followed once, however often its end is announced.
-    plan.hass.bus.async_fire(
-        EVENT_PLAN_FINISHED, {ATTR_ENTITY_ID: VACUUM, "run_id": plan.run_id}
-    )
+    async_dispatcher_send(plan.hass, SIGNAL_RUN_ENDED, robot.serial_number, plan.run_id)
     await plan.poll()
     assert first.cancelled() and photos._waiting is not first
 
