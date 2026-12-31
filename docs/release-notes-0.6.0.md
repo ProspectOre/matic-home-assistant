@@ -55,7 +55,8 @@ Make a backup and read [Before you update](release-notes-0.6.0.md#before-you-upd
 
 The beta notes describe each change in full:
 [beta 1](release-notes-0.6.0-beta1.md), [beta 2](release-notes-0.6.0-beta2.md),
-[beta 3](release-notes-0.6.0-beta3.md) and [beta 4](release-notes-0.6.0-beta4.md).
+[beta 3](release-notes-0.6.0-beta3.md), [beta 4](release-notes-0.6.0-beta4.md) and
+[beta 5](release-notes-0.6.0-beta5.md).
 
 ## Before you update
 
@@ -112,6 +113,8 @@ Some `vacuum.send_command` commands still work but go away in 0.7.
 - A room you skip and then add back with **Clean room again** counts for the plan again.
 - Adding another room during a plan no longer costs the plan's own rooms their credit.
 - Finished rooms stay in **This clean** when the robot's queue can't be read for a moment.
+- On Home Assistant 2027.1 and later, downloaded diagnostics leave names, entity IDs and links
+  to your automations out of Repairs. [What the file holds](privacy.md#diagnostics)
 
 ## Not yet tried on a real robot
 
