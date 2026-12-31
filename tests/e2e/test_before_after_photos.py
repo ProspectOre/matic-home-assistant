@@ -420,6 +420,30 @@ async def test_photos_after_a_clean_survive_a_restart(
     assert plan.entry.runtime_data.before_after_photos._waiting is None
 
 
+async def test_only_this_robots_identified_run_can_trigger_after_photos(
+    plan: PlanRun, caplog: pytest.LogCaptureFixture
+) -> None:
+    photos = plan.entry.runtime_data.before_after_photos
+    caplog.clear()
+    with patch.object(photos, "_follow") as follow:
+        for data in (
+            {ATTR_ENTITY_ID: VACUUM},
+            {ATTR_ENTITY_ID: VACUUM, "run_id": ""},
+            {ATTR_ENTITY_ID: VACUUM, "run_id": 1},
+            {ATTR_ENTITY_ID: "vacuum.other", "run_id": "clean"},
+            {"run_id": "clean"},
+        ):
+            plan.hass.bus.async_fire(EVENT_PLAN_FINISHED, data)
+        await plan.hass.async_block_till_done()
+        assert not [record for record in caplog.records if record.exc_info]
+        follow.assert_not_called()
+        plan.hass.bus.async_fire(
+            EVENT_PLAN_FINISHED, {ATTR_ENTITY_ID: VACUUM, "run_id": "clean"}
+        )
+        await plan.hass.async_block_till_done()
+        follow.assert_called_once_with("clean")
+
+
 async def test_a_newer_clean_ends_the_wait(
     plan: PlanRun, robot: SimulatedRobot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -433,7 +457,9 @@ async def test_a_newer_clean_ends_the_wait(
     assert first is not None and not first.done()
 
     # The same run is only followed once, however often its end is announced.
-    plan.hass.bus.async_fire(EVENT_PLAN_FINISHED, {"run_id": plan.run_id})
+    plan.hass.bus.async_fire(
+        EVENT_PLAN_FINISHED, {ATTR_ENTITY_ID: VACUUM, "run_id": plan.run_id}
+    )
     await plan.poll()
     assert first.cancelled() and photos._waiting is not first
 

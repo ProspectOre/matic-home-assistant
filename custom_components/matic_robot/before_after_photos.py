@@ -244,7 +244,15 @@ class BeforeAfterPhotos:
 
     @callback
     def _plan_finished(self, event: Event) -> None:
-        self._follow(event.data["run_id"])
+        # The event bus is shared by every robot in this home.
+        run_id = event.data.get("run_id")
+        if not isinstance(run_id, str) or not run_id:
+            return
+        entity_id = event.data.get(ATTR_ENTITY_ID)
+        if entity_id and entity_id == entry_vacuum_entity_id(
+            self._hass, self._entry.entry_id
+        ):
+            self._follow(run_id)
 
     @callback
     def _follow(self, run_id: str) -> None:
