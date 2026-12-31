@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile, appendFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, appendFile, mkdir, readdir } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 import { createGalleryServer, GALLERY_ORIGIN, GALLERY_PORT } from "../browser/gallery_server.mjs";
 import { installPanelFixture } from "../browser/map_studio_v4_panel_fixture.mjs";
@@ -12,8 +12,7 @@ const startedAt = Date.now();
 const diagnosticPath = path("diagnostics.jsonl");
 const diagnosticLimit = 24;
 let browser;
-let previousPhase = "";
-let previousSent = "";
+const phases = [...Array.from({ length: 8 }, (_, i) => `tab-${i + 1}`), "nvda-report"];
 let sawPanelFocus = false;
 let diagnosticCount = 0;
 let stage = "startup";
@@ -44,10 +43,6 @@ async function recordDiagnostic(event, details = {}) {
 
 async function readText(name) {
   try { return (await readFile(path(name), "utf8")).trim(); } catch { return ""; }
-}
-
-async function readJson(name) {
-  try { return JSON.parse(await readFile(path(name), "utf8")); } catch { return null; }
 }
 
 try {
@@ -99,14 +94,11 @@ try {
   const deadline = Date.now() + 120_000;
   let requestedReport = false;
   while (Date.now() < deadline) {
-    const phase = await readJson("phase.json");
-    if (phase?.phase && phase.phase !== previousPhase) {
-      previousPhase = phase.phase;
-      await writeFile(path(`armed-${phase.phase}`), "armed");
-    }
-    const sent = await readText("key-sent");
-    if (sent && sent !== previousSent) {
-      previousSent = sent;
+    const markers = new Set(await readdir(root));
+    const phase = phases.find((name) => markers.has(`phase-${name}`) && !markers.has(`ack-${name}`));
+    if (phase && !markers.has(`armed-${phase}`)) {
+      await writeFile(path(`armed-${phase}`), "armed", { flag: "wx" });
+    } else if (phase && markers.has(`key-sent-${phase}`)) {
       await new Promise((resolve) => setTimeout(resolve, 350));
       const focusWithinPanel = await page.evaluate(() => {
         const panel = document.querySelector(window.__pilotPanelTag);
@@ -122,9 +114,9 @@ try {
         return false;
       });
       sawPanelFocus ||= focusWithinPanel;
-      await appendFile(path("browser-observations.jsonl"), `${JSON.stringify({ phase: sent, focusWithinPanel })}\n`);
-      if (sent === "nvda-report") requestedReport = true;
-      await writeFile(path(`ack-${sent}`), "observed");
+      await appendFile(path("browser-observations.jsonl"), `${JSON.stringify({ phase, focusWithinPanel })}\n`);
+      if (phase === "nvda-report") requestedReport = true;
+      await writeFile(path(`ack-${phase}`), "observed", { flag: "wx" });
       if (requestedReport) break;
     }
     await new Promise((resolve) => setTimeout(resolve, 25));

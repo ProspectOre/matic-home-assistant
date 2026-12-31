@@ -86,6 +86,19 @@ function Wait-ForFile([string]$Path, [int]$TimeoutSeconds = 8) {
     return $false
 }
 
+# Each run has a fresh directory. Publish each marker once so a reader can
+# never hold a Windows file lock on the next keystroke's signal.
+function Start-KeyboardPhase([string]$Phase) {
+    New-Item -ItemType File -Path (Join-Path $pilotDir "phase-$Phase") | Out-Null
+    if (-not (Wait-ForFile (Join-Path $pilotDir "armed-$Phase"))) { throw "Browser did not arm $Phase." }
+}
+
+function Complete-KeyboardPhase([string]$Phase, [long]$BoundaryNs) {
+    (@{ phase = $Phase; timeNs = [string]$BoundaryNs } | ConvertTo-Json -Compress) | Add-Content -LiteralPath $boundaryFile -Encoding utf8
+    New-Item -ItemType File -Path (Join-Path $pilotDir "key-sent-$Phase") | Out-Null
+    if (-not (Wait-ForFile (Join-Path $pilotDir "ack-$Phase"))) { throw "Browser did not acknowledge $Phase." }
+}
+
 function Add-CleanupFailure([string]$Reason) {
     if ($script:cleanupFailureReason) { $script:cleanupFailureReason += "; $Reason" }
     else { $script:cleanupFailureReason = $Reason }
@@ -223,11 +236,9 @@ automaticUpdates = disabled
 enabled = False
 '@ | Set-Content -LiteralPath (Join-Path $config 'nvda.ini') -Encoding utf8
 
-    $phaseFile = Join-Path $pilotDir 'phase.json'
     $eventFile = Join-Path $pilotDir 'events.jsonl'
     $boundaryFile = Join-Path $pilotDir 'key-boundaries.jsonl'
     Set-Content -LiteralPath $boundaryFile -Value '' -NoNewline -Encoding utf8
-    $env:NVDA_PILOT_PHASE_FILE = $phaseFile
     $env:NVDA_PILOT_EVENT_FILE = $eventFile
     $env:NVDA_PILOT_DIR = $pilotDir
     $nvdaProcess = Start-Process -FilePath $nvdaExe -ArgumentList @('--minimal','--no-logging','--config-path', $config) -PassThru
@@ -256,14 +267,10 @@ enabled = False
     $tabSpeech = $false
     for ($i = 1; $i -le 8; $i++) {
         $phase = "tab-$i"
-        Remove-Item -LiteralPath (Join-Path $pilotDir "armed-$phase"),(Join-Path $pilotDir "ack-$phase") -Force -ErrorAction SilentlyContinue
-        @{ phase = $phase } | ConvertTo-Json -Compress | Set-Content -LiteralPath $phaseFile -Encoding utf8
-        if (-not (Wait-ForFile (Join-Path $pilotDir "armed-$phase"))) { throw "Probe did not arm keyboard phase $phase." }
+        Start-KeyboardPhase $phase
         $boundaryNs = ([DateTime]::UtcNow.Ticks - 621355968000000000L) * 100
         Send-VirtualKey 0x09
-        (@{ phase = $phase; timeNs = [string]$boundaryNs } | ConvertTo-Json -Compress) | Add-Content -LiteralPath $boundaryFile -Encoding utf8
-        Set-Content -LiteralPath (Join-Path $pilotDir 'key-sent') -Value $phase -NoNewline -Encoding utf8
-        if (-not (Wait-ForFile (Join-Path $pilotDir "ack-$phase"))) { throw "Browser did not acknowledge keyboard phase $phase." }
+        Complete-KeyboardPhase $phase $boundaryNs
         $observationsPath = Join-Path $pilotDir 'browser-observations.jsonl'
         if (Test-Path -LiteralPath $observationsPath) {
             $lastObservation = Get-Content -LiteralPath $observationsPath | Select-Object -Last 1 | ConvertFrom-Json
@@ -277,17 +284,13 @@ enabled = False
     }
 
     $phase = 'nvda-report'
-    Remove-Item -LiteralPath (Join-Path $pilotDir "armed-$phase"),(Join-Path $pilotDir "ack-$phase") -Force -ErrorAction SilentlyContinue
-    @{ phase = $phase } | ConvertTo-Json -Compress | Set-Content -LiteralPath $phaseFile -Encoding utf8
-    if (-not (Wait-ForFile (Join-Path $pilotDir "armed-$phase"))) { throw 'Probe did not arm NVDA+Tab report phase.' }
+    Start-KeyboardPhase $phase
     # Native OS keyboard input: Insert modifier plus Tab invokes NVDA's report-focus command.
     $boundaryNs = ([DateTime]::UtcNow.Ticks - 621355968000000000L) * 100
     [HighContrastNative]::keybd_event(0x2D, 0, 1, [UIntPtr]::Zero)
     Send-VirtualKey 0x09
     [HighContrastNative]::keybd_event(0x2D, 0, 3, [UIntPtr]::Zero)
-    (@{ phase = $phase; timeNs = [string]$boundaryNs } | ConvertTo-Json -Compress) | Add-Content -LiteralPath $boundaryFile -Encoding utf8
-    Set-Content -LiteralPath (Join-Path $pilotDir 'key-sent') -Value $phase -NoNewline -Encoding utf8
-    if (-not (Wait-ForFile (Join-Path $pilotDir "ack-$phase"))) { throw 'Browser did not acknowledge NVDA+Tab report phase.' }
+    Complete-KeyboardPhase $phase $boundaryNs
     $nodeProcess.WaitForExit(15000) | Out-Null
     if (-not $nodeProcess.HasExited) { throw 'Browser pilot exceeded its shutdown watchdog.' }
     if ($nodeProcess.ExitCode -ne 0) { throw 'NVDA speech callback and keyboard qualification assertions failed.' }
@@ -463,7 +466,7 @@ finally {
     $result.primaryFailure = $failureReason
     $result.cleanupFailure = $cleanupFailureReason
     Remove-Item -LiteralPath $installer,$portable,$config,$pilotDir -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item Env:NVDA_PILOT_PHASE_FILE,Env:NVDA_PILOT_EVENT_FILE,Env:NVDA_PILOT_DIR,Env:NVDA_PILOT_PID -ErrorAction SilentlyContinue
+    Remove-Item Env:NVDA_PILOT_EVENT_FILE,Env:NVDA_PILOT_DIR,Env:NVDA_PILOT_PID -ErrorAction SilentlyContinue
 }
 
 if ($cleanupFailureReason) { $result.status = 'UNQUALIFIED' }
