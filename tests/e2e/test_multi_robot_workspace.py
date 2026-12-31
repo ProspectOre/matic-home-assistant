@@ -15,6 +15,9 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.matic_robot.client import tls
 from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.workspace_map_readiness import (
+    async_watch_map_readiness,
+)
 from custom_components.matic_robot.workspace_socket import (
     COMMAND_SNAPSHOT,
     COMMAND_SUBSCRIBE,
@@ -166,6 +169,21 @@ async def test_three_robot_workspace_operational_load_fanout_and_cleanup(
                 request_id=f"hold-load-history-{entry.entry_id}",
                 expected_generation=history.generation,
             )
+
+        # A docked map publishes one status change as its layers settle. Start
+        # the battery load with three stable maps so every invalidation below
+        # must still come from the robot that changed.
+        async with asyncio.timeout(10):
+            for entry in entries:
+                store = entry.runtime_data.slam_map
+                changed = asyncio.Event()
+                unsubscribe = async_watch_map_readiness(hass, store, changed.set)
+                try:
+                    while not store.map_complete:
+                        await changed.wait()
+                        changed.clear()
+                finally:
+                    unsubscribe()
 
         # Two independent clients subscribe to all three entries. The request
         # IDs make any cross-entry delivery observable on each live connection.

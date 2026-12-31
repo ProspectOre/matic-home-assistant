@@ -63,7 +63,8 @@ class _Entry:
 
 
 class _SocketHass:
-    def __init__(self, entries) -> None:
+    def __init__(self, hass, entries) -> None:
+        self.loop = hass.loop
         self.config_entries = SimpleNamespace(async_entries=lambda _domain: entries)
         self.data = {}
         self.bus = SimpleNamespace(
@@ -157,7 +158,7 @@ async def test_three_robot_map_history_workspace_and_plan_isolation(hass) -> Non
         entries.append(_Entry(entry_id, runtime))
         stores[entry_id] = (slam_map, history, floor_plan, serial)
 
-    socket_hass = _SocketHass(entries)
+    socket_hass = _SocketHass(hass, entries)
     socket = WorkspaceSocket(socket_hass)
     connection = _Connection()
     for index, entry in enumerate(entries):
