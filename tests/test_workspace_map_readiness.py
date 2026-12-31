@@ -86,6 +86,36 @@ async def test_quiet_verified_map_wakes_once_after_last_topology_change(hass, cl
     await store.async_shutdown()
 
 
+async def test_larger_replacement_revokes_a_settled_map(hass, clock, monkeypatch):
+    """A page can change the topology without adding a key."""
+    later, advance, wake = clock
+    store = SlamMapStore(hass, "growing-page")
+    photo, structure = synthetic_slam_entry(with_rgb=False), synthetic_structure_entry()
+    notify = Mock()
+    stop = workspace_map_readiness.async_watch_map_readiness(hass, store, notify)
+    await store.async_add(photo)
+    await store.async_add_structure(structure)
+    advance(MAP_SETTLE_SECONDS)
+    wake()
+    assert store.map_complete
+    notify.assert_called_once_with()
+
+    # The same page now includes color and forces at least one eviction.
+    limit = sum(len(page.key) + len(page.value) for page in (photo, structure))
+    monkeypatch.setattr(slam_map_store, "MAX_STORED_BYTES", limit)
+    await store.async_add(synthetic_slam_entry())
+    assert store.health.truncated
+    assert not store.map_complete
+    assert notify.call_count == 2
+    assert later.call_count == 2
+    advance(MAP_SETTLE_SECONDS)
+    wake()
+    assert not store.map_complete
+    assert notify.call_count == 2
+    stop()
+    await store.async_shutdown()
+
+
 @pytest.mark.parametrize("changed", [False, True])
 async def test_last_retained_page_wakes_a_settled_legacy_map(hass, clock, changed):
     """The last replay proof may arrive after the only settle timer has fired."""

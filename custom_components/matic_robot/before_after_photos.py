@@ -17,13 +17,14 @@ from uuid import uuid4
 
 from homeassistant.components.vacuum.const import DOMAIN as VACUUM_DOMAIN
 from homeassistant.const import ATTR_ENTITY_ID
-from homeassistant.core import Context, Event, HomeAssistant, callback
+from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
 from .client import MaticError, RobotActivity
-from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN, EVENT_PLAN_FINISHED
-from .managed_run import validation_error
+from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN
+from .managed_run import SIGNAL_RUN_ENDED, validation_error
 from .occupancy import entry_vacuum_entity_id
 from .photo_check_result import PhotoCheckFailed
 from .photo_tour_state import left_parked, taken_over
@@ -77,7 +78,7 @@ class BeforeAfterPhotos:
     def async_start(self) -> None:
         """Follow finished runs, and the last one if a restart cut it short."""
         self._entry.async_on_unload(
-            self._hass.bus.async_listen(EVENT_PLAN_FINISHED, self._plan_finished)
+            async_dispatcher_connect(self._hass, SIGNAL_RUN_ENDED, self._plan_finished)
         )
         last = self._plans.repository.last_run(self._serial)
         if last is not None and not last.running:
@@ -243,15 +244,8 @@ class BeforeAfterPhotos:
         return stops[-1]
 
     @callback
-    def _plan_finished(self, event: Event) -> None:
-        # The event bus is shared by every robot in this home.
-        run_id = event.data.get("run_id")
-        if not isinstance(run_id, str) or not run_id:
-            return
-        entity_id = event.data.get(ATTR_ENTITY_ID)
-        if entity_id and entity_id == entry_vacuum_entity_id(
-            self._hass, self._entry.entry_id
-        ):
+    def _plan_finished(self, serial_number: str, run_id: str) -> None:
+        if serial_number == self._serial:
             self._follow(run_id)
 
     @callback

@@ -526,10 +526,11 @@ class SlamMapStore:
 
     def _content_changed(self, *, topology_changed: bool = True) -> None:
         """Apply bounds and publish one content revision."""
-        self._enforce_bounds()
+        # An existing page can grow enough to evict a different page.
+        evicted = self._enforce_bounds()
         self._revision += 1
         self._last_change = monotonic()
-        if topology_changed:
+        if topology_changed or evicted:
             self._last_topology_change = self._last_change
             self._map_complete = False
         self._schedule_save()

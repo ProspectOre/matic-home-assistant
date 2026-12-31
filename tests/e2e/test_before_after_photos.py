@@ -14,10 +14,13 @@ import pytest
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from custom_components.matic_robot import before_after_photos
 from custom_components.matic_robot.client import CannotConnectError
 from custom_components.matic_robot.const import DOMAIN, EVENT_PLAN_FINISHED
+from custom_components.matic_robot.managed_run import SIGNAL_RUN_ENDED
 from custom_components.matic_robot.photo_check_result import (
     PhotoCheck,
     PhotoCheckFailed,
@@ -420,26 +423,38 @@ async def test_photos_after_a_clean_survive_a_restart(
     assert plan.entry.runtime_data.before_after_photos._waiting is None
 
 
-async def test_only_this_robots_identified_run_can_trigger_after_photos(
-    plan: PlanRun, caplog: pytest.LogCaptureFixture
+async def test_after_photos_follow_the_robot_when_its_entity_is_renamed(
+    plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+    _queue_photos(robot, 2)
+    await plan.start_service("run_selected_plan", plan="photographed")
+    assert len(_photos(plan, "before")) == 1
+    er.async_get(plan.hass).async_update_entity(VACUUM, new_entity_id="vacuum.renamed")
+    await plan.poll()
+    assert plan.hass.states.get("vacuum.renamed") is not None
+    assert (await _finish(plan))["outcome"] == "completed"
+    await _settled(plan)
+    assert len(_photos(plan, "after")) == 1
+
+
+async def test_only_the_robots_own_run_can_trigger_after_photos(
+    plan: PlanRun, robot: SimulatedRobot, caplog: pytest.LogCaptureFixture
 ) -> None:
     photos = plan.entry.runtime_data.before_after_photos
     caplog.clear()
     with patch.object(photos, "_follow") as follow:
-        for data in (
-            {ATTR_ENTITY_ID: VACUUM},
-            {ATTR_ENTITY_ID: VACUUM, "run_id": ""},
-            {ATTR_ENTITY_ID: VACUUM, "run_id": 1},
-            {ATTR_ENTITY_ID: "vacuum.other", "run_id": "clean"},
-            {"run_id": "clean"},
-        ):
-            plan.hass.bus.async_fire(EVENT_PLAN_FINISHED, data)
-        await plan.hass.async_block_till_done()
-        assert not [record for record in caplog.records if record.exc_info]
-        follow.assert_not_called()
+        # Even a well-formed public event is not an instruction to move.
+        plan.hass.bus.async_fire(EVENT_PLAN_FINISHED, {ATTR_ENTITY_ID: VACUUM})
         plan.hass.bus.async_fire(
             EVENT_PLAN_FINISHED, {ATTR_ENTITY_ID: VACUUM, "run_id": "clean"}
         )
+        async_dispatcher_send(plan.hass, SIGNAL_RUN_ENDED, "another-robot", "clean")
+        await plan.hass.async_block_till_done()
+        assert not [record for record in caplog.records if record.exc_info]
+        follow.assert_not_called()
+        async_dispatcher_send(plan.hass, SIGNAL_RUN_ENDED, robot.serial_number, "clean")
         await plan.hass.async_block_till_done()
         follow.assert_called_once_with("clean")
 

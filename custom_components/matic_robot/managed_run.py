@@ -12,10 +12,25 @@ from typing import ClassVar
 
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
+from homeassistant.util.signal_type import SignalType
 
 from .client import CoverageGuardError, CoverageGuardReason, MaticError, RobotActivity
 from .const import DOMAIN
 from .plan_model import CleaningRoom
+
+# Keep the serial and run ID internal. The public event identifies the
+# vacuum by its entity ID at dispatch, which can change during a clean.
+SIGNAL_RUN_ENDED = SignalType[str, str](f"{DOMAIN}_run_ended")
+
+# The fields of a stored run's end that plan_finished reports as stored.
+PLAN_FINISHED_FIELDS = (
+    "ended_at",
+    "outcome",
+    "reason_code",
+    "cause",
+    "terminal_activity",
+    "completed_room_count",
+)
 
 _COVERAGE_GUARD_MESSAGES = {
     CoverageGuardReason.IDENTITY_UNAVAILABLE: (
