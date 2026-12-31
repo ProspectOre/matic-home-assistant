@@ -2,7 +2,7 @@
 
 Use the frame-cost test to catch repeated work in a camera frame and the
 [device benchmark](#measuring-a-device) to measure smoothness on hardware.
-The historical container results below used software rendering.
+The [hardware measurements](#hardware-measurements) use the same synthetic scene.
 
 ## What a frame draws
 
@@ -127,21 +127,22 @@ changes per second, drawn points, frame rate, p95, p99 and gaps over 25 and 50 m
 Callbacks alone cannot prove display rate. Reject hidden tabs, errors and stationary cameras.
 `node scripts/measure_android_latency.mjs` measures touch-to-present latency over USB.
 
-## Container receipt
+## Hardware measurements
 
-Headless Chromium 153 on SwiftShader (software GL), 920×680 canvas, device
-pixel ratio 1, four cores shared with other work, two runs. This shows that
-the path works. It is not a device frame rate.
+At `af0c5f6f` (bundle hash `ef3a9e3f755d`), the camera moved through 1.2 million
+points with all layers on. Rates are animation callbacks per second in a visible tab.
+Each view ran for 60 seconds, or 30 on the phone. Canvas sizes are backing pixels.
 
-| View | Frames a second | Interval p50, ms | Points drawn of 1,200,000 |
-|---|---:|---:|---:|
-| 3D | 0.9, 1.2 | 1,433, 717 | 600,000 |
-| Top | 1.3, 2.1 | 783, 467 | 400,000, 300,000 |
+| Browser and device | Canvas | Points drawn | 3D | Top | Ride along |
+|---|---:|---:|---:|---:|---:|
+| Safari 27.3.1, iPhone 18 Pro | 1206×718 | 300,000 | 54.9 | 54.4 | 60.0 |
+| Chrome 159, Galaxy Tab A9+ | 1350×780 | 300,000 | 89.5 | 88.9 | 89.7 |
+| Same tablet, Maximum | 1350×780 | 1,200,000 | 60.3 | 61.2 | 89.6 |
+| Safari 27.3.1, Mac | 1288×1054 | 1,200,000 | 59.9 | 60.0 | 59.8 |
+| Headless Chromium 153, Mac with Metal | 2120×1360 | 1,200,000 | 60.0 | 60.0 | 60.0 |
 
-## Open
-
-- Frame rate on a supported phone and a reference desktop, with the command
-  above. The 0.5 targets were 30 and 55 frames a second.
-- The agreed limits: the script-time ceiling and the Auto values above.
-- WebKit and Firefox run the frame-cost spec nowhere; the counts are the
-  renderer's own calls and do not depend on the engine.
+Auto had no intervals over 50 ms on either touch device. Desktop Safari and
+Maximum on the tablet each had two. Software rendering can be much slower.
+In a four-core container, Chromium 153 with SwiftShader drew 0.9–1.2 frames
+a second in 3D and 1.3–2.1 from above at 920×680. CI limits the work per frame
+in Chromium. Repeat the device run to measure display performance after a change.
