@@ -97,21 +97,14 @@ mean interval over four frames ([frame-governor.ts](../frontend/map-studio-v4/fr
 | Touch point budget | 350,000 points before any reduction |
 | Small scenes | Auto keeps all points up to 50,000 |
 
-A slow touch device reduces detail from its existing budget. Otherwise
-lowering the scale on a 1.2 million point scene could still draw the same
-300,000 points at every setting. The point and close-zoom renderers use the
-same budget. An idle frame delayed by other work cannot raise the refresh
-interval beyond the duration of the preceding frame.
+Both renderers apply Auto reductions to the touch budget. Otherwise each level
+could still draw 300,000 of 1.2 million points. A delayed idle callback cannot
+raise the refresh interval beyond the length of the preceding frame.
 
-Only camera frames are timed because a still map's frames are slow from page
-work that less detail does not buy back: opening the gallery in headless
-Chromium measured 112 ms a frame on a 5,300-point scene. These values are
-proposals. They are covered by `tests/node/frame_governor.test.mjs` and have
-not been tuned on a device.
-
-A reduction lasts until the camera has moved through enough on-time frames, so
-a map that was slow to move stays thinned while it is still. Drawing a still
-map at full detail is a separate change.
+Only camera motion counts. Lower detail would do little for a delay caused
+by other work, such as the 112 ms frame seen when opening a 5,300-point gallery.
+The last detail level stays in effect until enough timely camera frames restore it.
+The proposed limits have tests in `tests/node/frame_governor.test.mjs`.
 
 ## Measuring a device
 
@@ -120,28 +113,19 @@ npm run build:map-studio-v4
 node scripts/measure_frame_rate.mjs --tracking --seconds 60
 ```
 
-Open the printed address in the browser under test and keep the tab visible.
-On an authorized Android device you can use `adb reverse tcp:<port> tcp:<port>`
-over USB. Remove that forwarding rule afterward. The server checks the build
-against its source stamp and serves a fixed copy of its JavaScript, including
-the modules the camera loads later. The page uses synthetic data throughout.
+Open the printed address and keep the tab visible. On an authorized Android
+device, use `adb reverse tcp:<port> tcp:<port>` over USB and remove it afterward.
+The server verifies the build stamp and freezes every module for the run.
 
-The default run pans, rotates and zooms a 1.2 million point scene for ten
-seconds per view in 3D and overhead. The scene includes room names, zones,
-floor types, a Wi-Fi survey, a trail and the robot. Use `--tracking` to add
-Ride along with poses arriving ten times per second. Compare Auto with
-`--quality maximum` at the same viewport and point count. Use `--points 1500000`
-for the largest supported scene.
+The default pans, rotates and zooms a synthetic 1.2 million point scene for ten seconds
+each in 3D and overhead, with labels, zones, floor types, Wi-Fi, trail and robot.
+`--tracking` adds Ride along with ten poses per second. Compare Auto and
+`--quality maximum` at the same size. `--points 1500000` tests the largest scene.
 
-Each result gives the commit, local changes flag, source and bundle hashes,
-browser, adapter and canvas size. Compare camera changes per second with the
-animation frame rate. Check the 95th and 99th percentiles, intervals over
-25 and 50 ms, and the number of points actually drawn. Browser callbacks
-alone cannot establish how many frames reached the display. A hidden tab,
-a page error or a stationary camera invalidates the run.
-
-`node scripts/measure_android_latency.mjs` measures touch-to-present latency on
-the same scene, on an Android device attached over USB.
+Keep the revision, change flag, hashes, browser, adapter and canvas size. Compare camera
+changes per second, drawn points, frame rate, p95, p99 and gaps over 25 and 50 ms.
+Callbacks alone cannot prove display rate. Reject hidden tabs, errors and stationary cameras.
+`node scripts/measure_android_latency.mjs` measures touch-to-present latency over USB.
 
 ## Container receipt
 

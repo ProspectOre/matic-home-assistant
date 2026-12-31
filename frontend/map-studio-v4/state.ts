@@ -1081,7 +1081,7 @@ type Reason = { readonly reason: string; readonly reasonKey: string };
 // holds new cleans, separate from the edit and command locks.
 export const lastCleanCheck = (state: WorkspaceState): Reason | null =>
   state.resources.entry?.nativeReconciliationPending
-    ? { reasonKey: "v4_reason_checking_clean", reason: "Checking the last clean with the robot. New cleans are on hold." }
+    ? { reason: "Checking the last clean with the robot. New cleans are on hold.", reasonKey: "v4_reason_checking_clean" }
     : null;
 
 // While a command runs, the edits that would race it are held and say why;

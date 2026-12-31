@@ -115,6 +115,9 @@ Some `vacuum.send_command` commands still work but go away in 0.7.
 - Moving the map reuses room labels and the positions of the controls. Ride along stops updating the compass when the robot stops.
 - Reconnecting to a robot skips duplicate map updates. Switching users cancels the remaining work from the previous connection.
 - The setup and photo screens explain how to connect a robot and take a first photo.
+- Home Assistant theme changes take effect while the map is idle. The selected tab stays open when the same robot reconnects.
+- A docked robot waiting for the result of the last clean now explains why a new clean has to wait.
+- The plan editor loads the brush controls when you start drawing. Editing a large area reuses unchanged strokes and room calculations.
 
 ## Fixed since beta 4
 
