@@ -26,7 +26,6 @@ import type {
 import {
   MAP_CANVAS_TAG,
   PLAN_TOOLS_TAG,
-  PRECISION_CONTROLS_TAG,
   SHELL_TAG,
   SPACE_TAGS,
 } from "./element-tags";
@@ -80,7 +79,6 @@ import { messageText } from "./message-text";
 type SpaceModule = typeof import("./space-shell");
 
 const mapCanvasTag = unsafeStatic(MAP_CANVAS_TAG);
-const precisionControlsTag = unsafeStatic(PRECISION_CONTROLS_TAG);
 // The open workflow's chunk and element: its space's, or robot settings' from any space.
 const chunkOf = (state: WorkspaceState): Space | "robot" => state.workflow === "robot" ? "robot" : spaceOf(state.workflow, state);
 
@@ -194,18 +192,18 @@ export class MaticMapShellV4 extends LitElement {
   readonly #activity = new LazyChunk(this, () => this.#space(import("./activity-space")));
   readonly #robot = new LazyChunk(this, () => this.#space(import("./robot-settings")));
   readonly #candidates = new LazyChunk(this, () => this.#adopt(import("./room-candidates"), (module) => [module.roomCandidateStyles]));
-  readonly #drawTools = new LazyChunk(this, () => import("./draw-tools"));
   readonly #mapHelpView = new LazyChunk(this, async () => {
     const help = await import("./map-help");
     help.watchHelpDismissal(this, () => this._helpOpen, () => this.#helpLauncher, () => this.#closeHelp(false));
     return help;
   });
-  readonly #outline = new LazyChunk(this, async () => {
-    const [{ OutlineEditor }, geometry] = await Promise.all([
+  readonly #drawTools = new LazyChunk(this, async () => {
+    const [tools, { OutlineEditor }, geometry] = await Promise.all([
+      import("./draw-tools"),
       import("./outline-editor"),
       import("./area-outline"),
     ]);
-    return new OutlineEditor(geometry);
+    return { tools, editor: new OutlineEditor(geometry) };
   });
   // The workflow a Try again reload was pressed in (lazy-chunk.ts).
   #resume = takeResume();
@@ -710,9 +708,8 @@ export class MaticMapShellV4 extends LitElement {
     views.request();
     const statuses = [views.status];
     if (workflow === "draw") {
-      this.#outline.request();
       this.#drawTools.request();
-      statuses.push(this.#outline.status, this.#drawTools.status);
+      statuses.push(this.#drawTools.status);
     }
     if ((workflow === "draw" || workflow === "areaReview") && this.state.map.available) {
       statuses.push(this.#drawOverlayStatus);
@@ -1229,18 +1226,13 @@ export class MaticMapShellV4 extends LitElement {
 
   // Drawing's heading, hint and tools: on a phone they stay in reach at every sheet height.
   #drawing(state: WorkspaceState, narrow: boolean, toast: WorkspaceNotice | null, ready: boolean) {
-    const paints = state.draw.tool === "paint" || state.draw.tool === "erase";
+    const tools = this.#drawTools.value?.tools;
     return html`
       <div class="sheet-tools">
-        ${this.#panelTop(state, toast, this.#plans.value?.drawHint(this.#t, state) || "")}
+        ${this.#panelTop(state, toast, tools?.drawHint(this.#t, state) || "")}
         ${this.#plans.value?.recover(this, this.#intent, this.#t)}
         ${narrow ? chunkStatus(this.#tools("draw"), this.localize, this.#retry, this.#workflowStatusCopy("draw")) : nothing}
-        ${ready ? this.#drawTools.value?.renderDrawTools(state, {
-          intent: this.#intent,
-          openBrush: narrow ? () => this.#intent({ type: "set-precision-open", value: !state.precisionOpen }) : null,
-          t: this.#t,
-        }) : nothing}
-        ${ready && (narrow ? state.precisionOpen : paints) ? html`<${precisionControlsTag} class="sheet-precision" .state=${state} .localize=${this.localize}></${precisionControlsTag}>` : nothing}
+        ${ready ? tools?.renderDrawControls(state, narrow, this.#intent, this.#t, this.localize) : nothing}
       </div>
     `;
   }
@@ -1315,8 +1307,7 @@ export class MaticMapShellV4 extends LitElement {
     const help = !this._helpOpen ? null : this.#mapHelpView.value
       ? this.#mapHelpView.value.renderMapHelp({ state, coarse: window.matchMedia("(any-pointer: coarse)").matches, t: this.#t, close: () => this.#closeHelp(true) })
       : chunkStatus(this.#mapHelpView.status, this.localize, this.#retry);
-    const drawReady = this.#plans.status === "ready" && this.#outline.status === "ready"
-      && this.#drawTools.status === "ready"
+    const drawReady = this.#plans.status === "ready" && this.#drawTools.status === "ready"
       && (!state.map.available || this.#drawOverlayStatus === "ready");
     // A modal dialog makes everything outside it inert, which would silence
     // the regions, so they render inside the open dialog instead (once).
@@ -1369,7 +1360,7 @@ export class MaticMapShellV4 extends LitElement {
                 .localize=${this.localize}
                 .dates=${this.dates}
                 .backend=${this.backend}
-                .outlineEditor=${this.#outline.value}
+                .outlineEditor=${this.#drawTools.value?.editor}
                 .drawReady=${drawReady}
                 .onDrawOverlayStatus=${this.#drawOverlayStatusChanged}
                 .retry=${this.#retry}
@@ -1378,7 +1369,7 @@ export class MaticMapShellV4 extends LitElement {
                 ?data-sheet-full=${fullSheet}
                 .optionsSheet=${this.#sheet}
                 .help=${help}
-                .recipes=${state.workflow === "draw" ? this.#plans.value?.drawRecipes(this.#t) ?? null : null}
+                .recipes=${state.workflow === "draw" ? this.#drawTools.value?.tools.drawRecipes(this.#t) ?? null : null}
               >${this.#floorSwitcher(state)}
                 ${fullSheet ? html`
                   <button class="sheet-scrim" slot="scrim" data-map-control type="button"

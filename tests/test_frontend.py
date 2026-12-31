@@ -299,6 +299,19 @@ def test_robot_model_ships_in_its_own_lazy_chunk() -> None:
     assert "robot-program-failed" not in _startup_source()
 
 
+def test_drawing_controls_load_only_when_the_editor_opens() -> None:
+    """Browsing plans and schedules needs neither brush controls nor draw hints."""
+    plans = _space_static_source("plans-space")
+    draw = _space_static_source("draw-tools")
+    for marker in (
+        "v4_brush_width_slider",
+        "v4_points_hint_touch",
+        "v4_keyboard_draw_pan_help",
+    ):
+        assert marker in draw
+        assert marker not in plans
+
+
 def test_outline_fill_ships_in_the_lazy_outline_chunk() -> None:
     """Only the outline editor turns an outline into circles, so it loads with Draw."""
     startup = _startup_source()
