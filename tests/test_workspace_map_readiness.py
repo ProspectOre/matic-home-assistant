@@ -86,6 +86,37 @@ async def test_quiet_verified_map_wakes_once_after_last_topology_change(hass, cl
     await store.async_shutdown()
 
 
+async def test_late_settle_timer_cannot_hide_a_revocation(hass, clock):
+    """A catalog read can see the settled map before its timer runs."""
+    later, advance, wake = clock
+    store = SlamMapStore(hass, "delayed-wake")
+    notify = Mock()
+    stop = workspace_map_readiness.async_watch_map_readiness(hass, store, notify)
+    await store.async_add(synthetic_slam_entry())
+    await store.async_add_structure(synthetic_structure_entry())
+    advance(MAP_SETTLE_SECONDS)
+    assert store.health.complete
+    await store.async_add(synthetic_slam_entry(page_x=4))
+    assert not store.map_complete
+    notify.assert_called_once_with()
+    await store.async_add(synthetic_slam_entry(page_x=4, surface_height=7))
+    later.assert_called_once()
+    # The late callback checks the new deadline. Never publish the old one.
+    wake()
+    assert later.call_count == 2
+    advance(MAP_SETTLE_SECONDS)
+    wake()
+    notify.assert_called_once_with()
+    assert not store.map_complete
+    await store.async_add_structure(synthetic_structure_entry(page_x=4))
+    advance(MAP_SETTLE_SECONDS)
+    wake()
+    assert store.map_complete
+    assert notify.call_count == 2
+    stop()
+    await store.async_shutdown()
+
+
 async def test_larger_replacement_revokes_a_settled_map(hass, clock, monkeypatch):
     """A page can change the topology without adding a key."""
     later, advance, wake = clock

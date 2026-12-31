@@ -16,13 +16,14 @@ def async_watch_map_readiness(
 ) -> CALLBACK_TYPE:
     """Wake the catalog when a verified map settles, even if no more pages arrive."""
     checked: float | None = None
+    pending_topology = 0.0
     complete: bool | None = None
     cancel: CALLBACK_TYPE | None = None
     closed = False
 
     @callback
     def check() -> None:
-        nonlocal checked, complete, cancel
+        nonlocal checked, pending_topology, complete, cancel
         if closed:
             return
         if not store.live_session_verified:
@@ -33,13 +34,23 @@ def async_watch_map_readiness(
                 cancel = None
             return
         topology = store.topology_changed_at
-        if topology == checked or cancel is not None:
+        if topology == checked:
+            return
+        if cancel is not None:
+            # A snapshot can see a settled map before the loop runs wake().
+            # If that window opened, revoke the old topology now. More pages
+            # in this burst still share the timer and need no extra reads.
+            could_have_settled = topology - pending_topology >= MAP_SETTLE_SECONDS
+            pending_topology = topology
+            if could_have_settled:
+                notify()
             return
 
         # Keep one timer across a burst of pages. When it wakes, check the
         # newest topology. Only the store can establish completeness.
         remaining = MAP_SETTLE_SECONDS - (monotonic() - topology)
         if remaining > 0:
+            pending_topology = topology
             cancel = async_call_later(hass, remaining, wake)
             current = False
         elif store.replay_pending:
