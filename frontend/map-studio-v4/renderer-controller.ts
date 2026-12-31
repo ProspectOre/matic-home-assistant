@@ -222,6 +222,10 @@ export class RendererController {
     return this.#view.screenToMap(clientX, clientY);
   }
 
+  centerOnFloor(): MapPoint | null {
+    return this.#view.centerOnFloor();
+  }
+
   roomAt(clientX: number, clientY: number): string | null {
     const map = this.screenToMap(clientX, clientY);
     return map && this.#scene && this.#state ? roomAt(this.#scene, this.#state, map) : null;

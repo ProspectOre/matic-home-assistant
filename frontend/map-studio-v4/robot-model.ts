@@ -269,7 +269,7 @@ export class RobotMesh {
   /** Keep the marker visible at every zoom, with occlusion by the mapped scene unless it leads a replay. */
   draw(camera: RendererCamera, pose: RobotPose | null | undefined, accent: Channel): void {
     if (!pose?.position || typeof pose.heading !== "number") return;
-    const world = camera.worldOfMeters(...pose.position);
+    const world = camera.worldForMeters(...pose.position);
     if (!world) return;
     const [x, z] = world;
     const { heading } = pose;

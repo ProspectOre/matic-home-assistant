@@ -7,28 +7,35 @@ import { ZONE_FILL_ALPHA, zoneStyle } from "./zone-style";
 
 type ProjectMeters = (x: number, y: number, height?: number, clipToViewport?: boolean) => MapPoint | null;
 
-/** The circles left by the brush after it moves from `start` to `point`: painted along the way, or erased where it ends. */
-export function brushStroke(circles: readonly AreaCircle[], start: MapPoint, point: MapPoint, radius: number, erase: boolean): AreaCircle[] {
-  if (erase) return circles.filter((circle) => Math.hypot(circle.x - point.x, circle.y - point.y) > circle.radius + radius);
-  const painted = [...circles];
+/** Keep the draft's identity until the brush actually adds or removes a circle. */
+export function brushStroke(circles: readonly AreaCircle[], start: MapPoint, point: MapPoint, radius: number, erase: boolean): readonly AreaCircle[] {
+  let changed: AreaCircle[] | undefined;
+  if (erase) {
+    for (let i = 0; i < circles.length; i += 1) {
+      const circle = circles[i]!;
+      if (Math.hypot(circle.x - point.x, circle.y - point.y) <= circle.radius + radius) {
+        changed ??= circles.slice(0, i);
+      } else changed?.push(circle);
+    }
+    return changed ?? circles;
+  }
   const spacing = Math.max(0.04, radius * 0.55);
+  const minimum = Math.max(0.025, radius * 0.28);
   const path = Math.hypot(point.x - start.x, point.y - start.y);
-  const steps = Math.max(1, Math.ceil(path / spacing));
-  for (let index = 0; index <= steps && painted.length < 512; index += 1) {
-    const progress = index / steps;
-    const sample = {
-      x: start.x + (point.x - start.x) * progress,
-      y: start.y + (point.y - start.y) * progress,
-    };
-    if (painted.some((circle) =>
-      Math.hypot(circle.x - sample.x, circle.y - sample.y) < Math.max(0.025, radius * 0.28))) continue;
-    painted.push({
-      x: Math.round(sample.x * 10_000) / 10_000,
-      y: Math.round(sample.y * 10_000) / 10_000,
+  const steps = Math.ceil(path / spacing);
+  for (let index = 0; index <= steps && (changed ?? circles).length < 512; index += 1) {
+    const progress = steps ? index / steps : 0;
+    const x = start.x + (point.x - start.x) * progress;
+    const y = start.y + (point.y - start.y) * progress;
+    if ((changed ?? circles).some((circle) => Math.hypot(circle.x - x, circle.y - y) < minimum)) continue;
+    changed ??= [...circles];
+    changed.push({
+      x: Math.round(x * 10_000) / 10_000,
+      y: Math.round(y * 10_000) / 10_000,
       radius: Math.round(radius * 100) / 100,
     });
   }
-  return painted;
+  return changed ?? circles;
 }
 
 export function drawTaskOverlays(

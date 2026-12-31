@@ -255,7 +255,7 @@ export class RendererCamera {
   }
 
   /** The world position of a map point in metres (the overlay's coordinate space). */
-  worldForMeters(x: number, y: number): readonly [number, number] | null {
+  worldForMeters(x: number, y: number): readonly [x: number, z: number] | null {
     const scene = this.#host.scene();
     if (!scene) return null;
     const world = this.#worldForCell(x / scene.metadata.metersPerCell - scene.metadata.origin[0], y / scene.metadata.metersPerCell - scene.metadata.origin[1]);
@@ -269,22 +269,23 @@ export class RendererCamera {
    * be read. Returns whether it moved; the household's own view is not changed.
    */
   showArea(circles: readonly AreaCircle[]): boolean {
+    const viewport = this.size();
+    if (!circles.length || !viewport.width || !viewport.height) return false;
+    const matrix = this.cameraMatrix();
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
     for (const { x, y, radius } of circles) {
       for (const [dx, dy] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
-        const point = { x: x + dx * radius, y: y + dy * radius };
-        const world = this.worldForMeters(point.x, point.y);
+        const world = this.worldForMeters(x + dx * radius, y + dy * radius);
         if (!world) return false;
         minX = Math.min(minX, world[0]); maxX = Math.max(maxX, world[0]);
         minZ = Math.min(minZ, world[1]); maxZ = Math.max(maxZ, world[1]);
-        const screen = this.mapToScreen(point) ?? { x: -Infinity, y: -Infinity };
+        const screen = this.projectWorld(world[0], 0, world[1], false, matrix, viewport) ?? { x: -Infinity, y: -Infinity };
         left = Math.min(left, screen.x); right = Math.max(right, screen.x);
         top = Math.min(top, screen.y); bottom = Math.max(bottom, screen.y);
       }
     }
     if (!Number.isFinite(minX)) return false;
-    const viewport = this.size();
     if (left >= 0 && top >= 0 && right <= viewport.width && bottom <= viewport.height
       && Math.max(right - left, bottom - top) >= 64) return false;
     const aspect = Math.max(0.2, viewport.width / Math.max(1, viewport.height));
@@ -514,14 +515,6 @@ export class RendererCamera {
     };
   }
 
-  /** The world x and z of a map point in metres, or null without a scene. */
-  worldOfMeters(x: number, y: number): readonly [x: number, z: number] | null {
-    const scene = this.#host.scene();
-    const world = scene && this.#worldForCell(x / scene.metadata.metersPerCell - scene.metadata.origin[0],
-      y / scene.metadata.metersPerCell - scene.metadata.origin[1]);
-    return world ? [world[0], world[2]] : null;
-  }
-
   projectMeters(x: number, y: number, height = 0, clipToViewport = true, matrix = this.matrix): MapPoint | null {
     const scene = this.#host.scene();
     if (!scene) return null;
@@ -552,6 +545,11 @@ export class RendererCamera {
   screenToMap(clientX: number, clientY: number): MapPoint | null {
     this.measureViewport();
     return this.#unproject(clientX, clientY, this.cameraMatrix());
+  }
+
+  centerOnFloor(): MapPoint | null {
+    const { left, top, width, height } = this.measureViewport();
+    return this.#unproject(left + width / 2, top + height / 2, this.cameraMatrix());
   }
 
   // Invert the floor-plane homography, including perspective division in 3D.
