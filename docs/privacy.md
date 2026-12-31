@@ -126,6 +126,12 @@ installed integration files, and the bounded
 Observations contain no command payloads or exception messages.
 The report omits credentials, addresses, serials, certificate identity, names,
 room/map content, Wi-Fi identities, schedules, and detailed cleaning history.
+
+Home Assistant adds the texts of three saved Repairs while they are open: changed
+custom areas, removed 0.5 entities and a firmware problem. On Home Assistant 2027.1 and
+later, names, entity IDs and links to your automations are left out of them. Earlier
+versions include them.
+
 Review any report before sharing it.
 
 ## Removing the integration

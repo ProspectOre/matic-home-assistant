@@ -81,6 +81,7 @@ FUNCTIONS = Limit(150, Path("scripts/long_functions.txt"), "a new function", exa
 HOOKS = frozenset(
     {
         "CONFIG_SCHEMA",
+        "ISSUE_KEYS_TO_REDACT",
         "PARALLEL_UPDATES",
         "async_attach_trigger",
         "async_create_fix_flow",

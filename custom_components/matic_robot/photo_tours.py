@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
 
 from homeassistant.components.vacuum.const import DOMAIN as VACUUM_DOMAIN
-from homeassistant.components.vacuum.const import SERVICE_RETURN_TO_BASE
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -45,6 +44,7 @@ from .photo_tour_schedule import MAX_TOUR_SECONDS, async_check_schedule
 from .photo_tour_state import arrived_at, free, left_parked, never_left, parked
 from .plan_model import resolve_room_reference
 from .robot_controls import RobotControls
+from .service_names import SERVICE_RETURN_TO_BASE
 from .slam_view_data import map_session_key
 from .stores import Store
 from .viewpoints import Viewpoint, near_no_go_zone, readable_zones
