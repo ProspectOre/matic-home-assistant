@@ -1,8 +1,8 @@
 # Map frame cost
 
-How the map keeps camera frames cheap, what CI holds it to, and how to measure a
-device. No phone or desktop frame rate has been measured yet; the numbers below
-come from a container and are labelled so.
+Use the frame-cost test to catch repeated work in a camera frame and the
+[device benchmark](#measuring-a-device) to measure smoothness on hardware.
+The historical container results below used software rendering.
 
 ## What a frame draws
 
@@ -15,11 +15,16 @@ the last-seen mark and the drawing tools. A browser without WebGL2, or one
 whose overlay programs do not link, paints the same shapes on the 2D canvas;
 so do forced colours for the robot.
 
-A frame reads no layout: the resize observer caches the canvas size, and only
-input measures the canvas, for its position. Matrices and overlay buffers are
-reused; a layer is rebuilt and uploaded when its data changes, not when the
-camera moves. A pointer that only moves the cursor mark redraws the 2D canvas
-and leaves WebGL alone. A still map draws nothing.
+A pan from the keyboard uses the cached viewport. An anchored pan or zoom
+reads the canvas position once and reuses it for both ends of the gesture.
+The map measures its floating controls when their layout changes. Each
+scene keeps the widths of its room names for as long as it owns the rooms.
+Moving a control redraws the labels without uploading the scene again.
+
+WebGL applies each point’s color adjustment once, before shading its pixels.
+Matrices and overlay buffers stay in use across camera changes. Moving the
+cursor alone redraws the 2D canvas. A still map draws nothing, including
+when Ride along is waiting for the robot to move.
 
 The robot moves on every frame between the poses Home Assistant pushes. Each
 pose carries the robot's own time, so the map plays them back on that clock a
@@ -50,7 +55,7 @@ view.
 | 2D canvas redraws | 1 | 1 |
 | Draw calls | 32 | 32 |
 | WebGL calls | 385 | 381 to 385 |
-| Text measurements | 4 | 4 |
+| Room name measurements after warm-up | 0 | 0 |
 | Median script time | 8 ms | 0.5 ms |
 
 The photo appearance draws room outlines without filling their interiors,
@@ -63,7 +68,10 @@ varies by machine. Three runs in a loaded four-core container gave a median of
 0.5 ms, a 95th percentile of 0.7 to 3.8 ms and a maximum of 4.8 ms; the 8 ms
 ceiling, half a 60 Hz frame, is a proposal until the owner agrees a limit.
 
-The same spec checks that a still map draws nothing, that a cursor move makes
+The fixture includes the floating controls in a shadow root. It checks
+that an anchored gesture reads layout only once, a centered gesture needs
+no layout read, resizing a control repacks labels, and hiding them
+disconnects their observers. The same spec checks that a cursor move makes
 no WebGL call, and that the frames of a 400,000-point upload redraw the 2D
 canvas at most twice and read no layout. A frame of a moving robot makes the
 draw calls of a camera frame and no more WebGL calls, one 2D canvas redraw, no
@@ -86,7 +94,14 @@ mean interval over four frames ([frame-governor.ts](../frontend/map-studio-v4/fr
 | Recover | 30 samples in a row under 0.8 of the limit: detail + 0.25 |
 | Undone recovery | the next waits twice as long, up to 16 times |
 | Timed frames | those that move the camera |
-| Small scenes | thinning never leaves under 50,000 points |
+| Touch point budget | 350,000 points before any reduction |
+| Small scenes | Auto keeps all points up to 50,000 |
+
+A slow touch device reduces detail from its existing budget. Otherwise
+lowering the scale on a 1.2 million point scene could still draw the same
+300,000 points at every setting. The point and close-zoom renderers use the
+same budget. An idle frame delayed by other work cannot raise the refresh
+interval beyond the duration of the preceding frame.
 
 Only camera frames are timed because a still map's frames are slow from page
 work that less detail does not buy back: opening the gallery in headless
@@ -102,17 +117,28 @@ map at full detail is a separate change.
 
 ```sh
 npm run build:map-studio-v4
-node scripts/measure_frame_rate.mjs --host 0.0.0.0
+node scripts/measure_frame_rate.mjs --tracking --seconds 60
 ```
 
-Open the printed address in the browser under test; a phone on USB can use
-`adb reverse tcp:<port> tcp:<port>` and the default host instead. The page
-loads the built gallery with a deterministic 1.2 million point scene and every
-layer, moves the camera for ten seconds in the 3D view and in the top view at
-Auto detail, and reports the intervals between animation frames. Each run
-prints one JSON line with the commit, browser, graphics adapter, canvas size
-and, per view, frames a second, interval percentiles and the detail Auto ended
-on. It contacts no Home Assistant, robot or external origin.
+Open the printed address in the browser under test and keep the tab visible.
+On an authorized Android device you can use `adb reverse tcp:<port> tcp:<port>`
+over USB. Remove that forwarding rule afterward. The server checks the build
+against its source stamp and serves a fixed copy of its JavaScript, including
+the modules the camera loads later. The page uses synthetic data throughout.
+
+The default run pans, rotates and zooms a 1.2 million point scene for ten
+seconds per view in 3D and overhead. The scene includes room names, zones,
+floor types, a Wi-Fi survey, a trail and the robot. Use `--tracking` to add
+Ride along with poses arriving ten times per second. Compare Auto with
+`--quality maximum` at the same viewport and point count. Use `--points 1500000`
+for the largest supported scene.
+
+Each result gives the commit, local changes flag, source and bundle hashes,
+browser, adapter and canvas size. Compare camera changes per second with the
+animation frame rate. Check the 95th and 99th percentiles, intervals over
+25 and 50 ms, and the number of points actually drawn. Browser callbacks
+alone cannot establish how many frames reached the display. A hidden tab,
+a page error or a stationary camera invalidates the run.
 
 `node scripts/measure_android_latency.mjs` measures touch-to-present latency on
 the same scene, on an Android device attached over USB.
