@@ -1,4 +1,5 @@
 import type { SceneModel } from "./backend-contracts";
+import { pointBudget } from "./frame-governor";
 import type { CameraState } from "./renderer-controller";
 
 const TILE_CELLS = 32;
@@ -6,7 +7,6 @@ const MAX_TILE_RUNS = 8_192;
 const QUAD_VERTICES = 6;
 const FLOOR_FACES = 1;
 const SURFACE_FACES = 3;
-const MIN_AUTO_VISIBLE_POINTS = 50_000;
 
 type SurfaceDetail = "complete" | "limited" | "sampled";
 
@@ -308,9 +308,7 @@ export class SurfaceGeometry {
     // In Auto, preserve every visible source cell whenever the current view
     // fits its budget. Sustained slow frames reduce that budget, rather than
     // immediately striding every small scene as soon as the scale drops.
-    const adaptiveCap = frame.adaptiveQuality && scale < 1
-      ? Math.max(MIN_AUTO_VISIBLE_POINTS, Math.floor(Math.min(visible, initialCap ?? visible) * scale)) : null;
-    const cap = adaptiveCap === null ? initialCap : Math.min(initialCap ?? adaptiveCap, adaptiveCap);
+    const cap = frame.adaptiveQuality && scale < 1 ? pointBudget(visible, scale, initialCap) : initialCap;
     let step = Math.max(frame.adaptiveQuality ? 1 : Math.ceil(1 / scale), cap ? Math.ceil(visible / cap) : 1);
     const alignedCount = (items: Uint32Array, rangeCount: number, stride: number): number => {
       let count = 0;

@@ -162,7 +162,8 @@ export class RendererGl {
       uniform float uMetersPerCell;
       uniform float uSampleStep;
       uniform float uMaxPointPixels;
-      out vec3 vColor;
+      uniform float uSaturation;
+      flat out vec3 vColor;
       void main() {
         vec3 world = vec3(
           -(float(aXY.x) - uCenter.x) * uMetersPerCell,
@@ -184,14 +185,15 @@ export class RendererGl {
           }
         }
         gl_PointSize = clamp(cellDiameter, 1.0, uMaxPointPixels);
-        vColor = aColor;
+        vec3 colour = pow(aColor, vec3(0.94));
+        vColor = mix(vec3(dot(colour, vec3(0.213, 0.715, 0.072))), colour, uSaturation);
       }
     `);
-    // The fragment mixes toward luminance using the weights of CSS saturate().
+    // A point has one colour. Apply the photo adjustment once per vertex,
+    // leaving only antialiasing to its fragments.
     const fragment = this.#compile(gl.FRAGMENT_SHADER, `#version 300 es
       precision highp float;
-      uniform float uSaturation;
-      in vec3 vColor;
+      flat in vec3 vColor;
       out vec4 outColor;
       void main() {
         vec2 point = gl_PointCoord * 2.0 - 1.0;
@@ -199,8 +201,7 @@ export class RendererGl {
         float edgeWidth = max(fwidth(radius), 0.001);
         float edge = 1.0 - smoothstep(1.0 - edgeWidth * 0.5, 1.0 + edgeWidth * 0.5, radius);
         if (edge <= 0.0) discard;
-        vec3 colour = pow(vColor, vec3(0.94));
-        outColor = vec4(mix(vec3(dot(colour, vec3(0.213, 0.715, 0.072))), colour, uSaturation), edge);
+        outColor = vec4(vColor, edge);
       }
     `);
     const program = gl.createProgram();
