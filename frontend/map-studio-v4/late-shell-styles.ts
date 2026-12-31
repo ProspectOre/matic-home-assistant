@@ -24,6 +24,74 @@ ${messageStyles}
 .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }
 .narrow .now-pill .now-copy { flex: 1 1 auto; }
 .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
+/* Leave a single usable scroll area when text, the heading and a wrapped
+   action bar would otherwise consume the entire panel. The tabs and active
+   robot controls stay within reach. A drawing has its own tool scroller. */
+@container (min-height: 480px) and (max-height: 36rem) {
+  .root .app { --ms-app-bar-height: clamp(48px, 2.5rem, 72px); }
+  .app-bar { --ms-control: max(44px, 1.875rem); --ms-space-3: min(.75rem, 12px); }
+  .app-bar .title { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+  .inspector .panel-heading h2 { font: var(--ms-t-head); }
+  .narrow .sheet-grip .sheet-handle { inset-block-start: 5px; block-size: 4px; }
+  .root .workspace:not(.comparison) > .inspector:not([data-workflow="draw"]) {
+    --ms-space-3: min(12px, .75rem);
+    --ms-space-4: min(16px, 1rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--status-height, 4px) var(--tabs-height, 4px);
+  }
+  .root .workspace:not(.comparison) .inspector:not([data-workflow="draw"]) :is(.workflow, .workflow-body, .sheet-panel, .sheet-body, .panel-top) {
+    flex: none;
+    max-block-size: none;
+    overflow: visible;
+  }
+  .inspector .battery-ring { display: none; }
+  .inspector .now-bar { padding: var(--ms-space-1) var(--ms-space-2); }
+  .inspector .now-copy { display: flex; flex-wrap: wrap; column-gap: var(--ms-space-1); align-items: baseline; }
+  .inspector .now-title { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+  .narrow .inspector.mobile-sheet { padding-block-end: var(--ms-safe-bottom); --tabs-height: max(48px, 2.35rem); }
+  .narrow .ms-tabbar {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 2;
+    margin: auto calc(-1 * var(--ms-space-3)) 0;
+    padding-inline: var(--ms-space-3);
+  }
+  .ms-tabbar .ms-btn { min-block-size: max(44px, 2rem); }
+  .ms-tabbar .ms-icon { block-size: 1rem; }
+  .wide .space-tabs { margin-block-start: var(--ms-space-1); }
+  .wide .space-tabs .ms-btn { min-block-size: max(44px, 2rem); }
+  .inspector:has(.now-actions) { --status-height: max(56px, 2.75rem); }
+  .inspector .sheet-grip:has(.now-actions), .inspector .now-bar:has(.now-actions) { display: contents; --ms-local: inherit; }
+  .inspector .now-bar > .now-actions {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 3;
+    order: -1;
+    flex: none;
+    gap: var(--ms-space-1);
+    padding-block: var(--ms-space-1);
+    background: var(--ms-local);
+  }
+  .inspector .now-actions .ms-btn {
+    flex: 1 1 auto;
+    white-space: normal;
+    min-block-size: max(44px, 2rem);
+    padding-inline: var(--ms-space-1);
+  }
+  .inspector .now-bar:has(.now-actions) > .now-copy { flex: none; padding-block-end: var(--ms-space-1); }
+  .wide .inspector:has(.now-actions) :is(.now-copy, .now-actions) { padding-inline: var(--ms-space-4); }
+  .narrow .sheet-grip:has(.now-actions) .sheet-handle {
+    position: relative;
+    inset: auto;
+    align-self: center;
+    flex: none;
+    order: -2;
+    margin-block: 8px;
+    transform: none;
+    touch-action: none;
+  }
+}
 /* At 400% zoom the heading and Back would shrink to a sliver, so the panel scrolls whole and reaches the sheet's edges. */
 @media (max-height: 320px) {
   .narrow .mobile-sheet[data-detent="full"] { padding-block-end: var(--ms-safe-bottom); }

@@ -289,3 +289,74 @@ test.describe("200% text", () => {
     await expect(ride).toBeVisible();
   });
 });
+
+// Text can wrap correctly and still push a control underneath another one.
+// Check the actual hit target, including the fixed edges of a scrolling panel.
+async function reachable(control) {
+  await expect(control).toBeInViewport({ ratio: 0.98 });
+  await expect.poll(() => control.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const top = element.getRootNode().elementFromPoint(x + width / 2, y + height / 2);
+    return element.contains(top);
+  })).toBe(true);
+}
+
+test.describe("large text keeps actions reachable", () => {
+  for (const size of [[320, 568], [390, 844], [1024, 600]]) {
+    test(`Pause and Stop stay available throughout a clean at ${size.join("×")}`, async ({ page }) => {
+      const gallery = await stage(page, "cleaning-progress", size, LARGE_TEXT);
+      const panel = gallery.locator(".inspector");
+      const stop = panel.getByRole("button", { name: "Stop cleaning", exact: true });
+      const pause = panel.getByRole("button", { name: "Pause", exact: true });
+      await reachable(stop);
+      await reachable(pause);
+      await panel.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+      expect(await panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      await reachable(stop);
+      await reachable(pause);
+      if (size[0] < 768) {
+        await reachable(panel.getByRole("button", { name: "Activity", exact: true }));
+        const floor = gallery.getByRole("combobox", { name: "Choose floor" });
+        const options = gallery.getByRole("button", { name: "Map options", exact: true });
+        const ride = gallery.getByRole("button", { name: "Ride along", exact: true });
+        const [picker, menu] = await Promise.all([floor.boundingBox(), options.boundingBox()]);
+        expect(picker.x + picker.width).toBeLessThanOrEqual(menu.x);
+        for (const control of [options, ride, ...await gallery.locator(".camera-tools-float button:visible").all()]) {
+          await reachable(control);
+          const box = await control.boundingBox();
+          expect(box.y + box.height).toBeLessThanOrEqual((await panel.boundingBox()).y);
+        }
+      }
+    });
+  }
+
+  test("choose a room, reach the last room and the clean action, then change spaces", async ({ page }) => {
+    for (const [width, height, font] of [[320, 568, LARGE_TEXT], [320, 640, "21px"], [375, 667, LARGE_TEXT], [390, 844, LARGE_TEXT]]) {
+      const gallery = await stage(page, "ready", [width, height], font);
+      const panel = gallery.locator(".inspector");
+      await reachable(panel.getByRole("button", { name: "Plans", exact: true }));
+      await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
+      const room = panel.getByRole("checkbox", { name: "Bedroom", exact: true });
+      await room.click();
+      await expect(room).toBeChecked();
+      const clean = panel.getByRole("button", { name: "Clean 1 room", exact: true });
+      await panel.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+      await reachable(clean);
+      await panel.getByRole("button", { name: "Plans", exact: true }).click();
+      await expect(panel.getByRole("heading", { name: "Plans", exact: true })).toBeInViewport();
+      await panel.getByRole("button", { name: "Photos", exact: true }).click();
+      await expect(panel.getByRole("heading", { name: "Photos", exact: true })).toBeInViewport();
+    }
+  });
+
+  test("expanding a phone panel never makes it smaller", async ({ page }) => {
+    const gallery = await stage(page, "rooms-ready", [320, 568], LARGE_TEXT);
+    const panel = gallery.locator(".inspector");
+    const half = (await panel.boundingBox()).height;
+    const expand = panel.getByRole("button", { name: "Expand panel" });
+    await expand.focus();
+    await expand.press("Enter");
+    await expect(panel).toHaveAttribute("data-detent", "full");
+    await expect.poll(async () => (await panel.boundingBox()).height).toBeGreaterThan(half);
+  });
+});

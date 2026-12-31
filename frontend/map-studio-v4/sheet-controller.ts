@@ -184,6 +184,8 @@ export class SheetController {
 
   /** The sheet goes where `state`'s workflow starts; with `only`, just when it starts there. */
   resetForWorkflow(state: WorkspaceState, instant: boolean, only?: SheetDetent): void {
+    const panel = this.#host.renderRoot.querySelector(".inspector");
+    if (panel?.scrollTop) panel.scrollTop = 0;
     const detent = startingDetent(state, this.#compact);
     if (detent === this.#detent || (only && detent !== only)) return;
     this.#move(detent, instant);
@@ -237,7 +239,7 @@ export class SheetController {
     const chrome = [":scope>.sheet-grip", ":scope>.sheet-tools", ":scope>.action-bar"]
       .map((selector) => sheet.querySelector<HTMLElement>(selector)?.offsetHeight ?? 0)
       .reduce((sum, height) => sum + height, 0) + rem * 0.75;
-    const full = this.#compact ? available * 0.72 : Math.min(available * 0.92, available - rem * 9);
+    const full = this.#compact ? available * 0.72 : Math.min(available * 0.92, available - Math.min(rem * 9, available * 0.2));
     // Mirrors the CSS detents in shell-styles.ts (.narrow .mobile-sheet[data-detent]).
     // The tab bar adds a control (at least 44 px) and its 1px rule.
     const home = sheet.dataset.workflow === "none";
@@ -346,7 +348,7 @@ export class SheetController {
   // It steps the sheet only while that scroller is at its top, or with none.
   #swipeScroller(event: PointerEvent): HTMLElement | null {
     for (const node of event.composedPath()) {
-      if (node === event.currentTarget) break;
+      if (node === this.#observedSheet?.parentElement) break;
       if (node instanceof HTMLElement && node.scrollHeight > node.clientHeight
         && /auto|scroll/u.test(getComputedStyle(node).overflowY)) return node;
     }
@@ -357,7 +359,7 @@ export class SheetController {
     if (event.pointerType === "mouse") return;
     if (this.#startsOnInteractiveSheetDescendant(event)) return;
     const scroller = this.#swipeScroller(event);
-    this.#bodySwipe = scroller?.scrollTop ? null : {
+    this.#bodySwipe = this.#observedSheet?.scrollTop || scroller?.scrollTop ? null : {
       pointerId: event.pointerId,
       startY: event.clientY,
       scroller,
