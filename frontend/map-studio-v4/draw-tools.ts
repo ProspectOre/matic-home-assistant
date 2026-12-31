@@ -1,3 +1,4 @@
+import { numberFormatter } from "./formatters";
 import { mdiCircleOutline as iconBrush, mdiDeleteSweepOutline as iconClear, mdiEraser as iconErase, mdiCursorMove as iconMoveMap, mdiBrush as iconPaint, mdiRedo as iconRedo, mdiUndo as iconUndo } from "@mdi/js";
 import { html, nothing, type TemplateResult } from "lit";
 
@@ -82,7 +83,7 @@ const renderDrawTools = (
   const { draw } = state;
   // Brush settings left open as the page widened would take the next Escape or Back.
   if (!handlers.openBrush && state.precisionOpen) queueMicrotask(() => handlers.intent({ type: "set-precision-open", value: false }));
-  const brush = new Intl.NumberFormat(state.locale, { style: "unit", unit: "centimeter", unitDisplay: "short" }).format(Math.round(draw.brushMeters * 100));
+  const brush = numberFormatter(state.locale, { style: "unit", unit: "centimeter", unitDisplay: "short" }).format(Math.round(draw.brushMeters * 100));
   const key = heldReasonKey(state);
   const held = state.areaDraft.zone?.busy ? handlers.t("v4_zone_sending", "Waiting for the robot's map to show it…")
     : key ? handlers.t(key.reasonKey, key.reason) : null;

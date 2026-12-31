@@ -1,3 +1,4 @@
+import { listFormatter, numberFormatter } from "./formatters";
 import { css, html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
@@ -86,11 +87,11 @@ export class MaticPlansSpaceV4 extends SpaceView {
   #areaReviewSummary() {
     const circles = this.state.draw.circles;
     if (!circles.length) return nothing;
-    const area = new Intl.NumberFormat(this.state.locale, { maximumFractionDigits: 1 }).format(circleUnionArea(circles));
+    const area = numberFormatter(this.state.locale, { maximumFractionDigits: 1 }).format(circleUnionArea(circles));
     const roomCatalog = this.state.resources.areas.value;
     const covered = roomCatalog ? roomsTouchedByCircles(circles, roomCatalog.rooms) : null;
     const names = covered?.length
-      ? new Intl.ListFormat(this.state.locale, { type: "conjunction" }).formatToParts(covered.map((room) => room.name))
+      ? listFormatter(this.state.locale).formatToParts(covered.map((room) => room.name))
       : [];
     const fact = (title: string, value: unknown) => html`<div class="ms-row"><span class="ms-row__body">${title}</span>
       <span class="ms-meta fact">${value}</span></div>`;

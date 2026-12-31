@@ -1,3 +1,4 @@
+import { listFormatter } from "./formatters";
 import { withDirtyState } from "./plan-draft-edit";
 import { PlanLimits, planLimitStyles } from "./plan-limits";
 import { sensorRows } from "./plan-sensors";
@@ -134,7 +135,7 @@ export class MaticPlanViewsV4 extends LitElement {
         : this.#t("v4_smart_stop_areas", "{count} custom areas", { count: this.#count(areas) })] : []),
     ];
     return this.#t("v4_smart_stop_plan_summary", "Smart Stop in {entries}.", {
-      entries: new Intl.ListFormat(this.state.locale, { type: "conjunction" }).format(parts),
+      entries: listFormatter(this.state.locale).format(parts),
     });
   }
 

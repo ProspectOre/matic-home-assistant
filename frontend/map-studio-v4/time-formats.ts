@@ -1,3 +1,4 @@
+import { dateFormatter, listFormatter, numberFormatter, relativeFormatter } from "./formatters";
 import type { DateFormat } from "./contracts";
 import { DATE_TIME, formatDateTime } from "./localize";
 
@@ -14,13 +15,13 @@ export const formatDuration = (language: string, seconds: number): string => {
     [minutes % 60, "minute"],
   ];
   const parts = units.filter(([count]) => count > 0).map(([count, unit]) =>
-    new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: 0 }).format(count));
+    numberFormatter(language, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: 0 }).format(count));
   if (parts.length === 0) {
-    return new Intl.NumberFormat(language, { style: "unit", unit: "minute", unitDisplay: "short", maximumFractionDigits: 0 }).format(0);
+    return numberFormatter(language, { style: "unit", unit: "minute", unitDisplay: "short", maximumFractionDigits: 0 }).format(0);
   }
   return parts.length === 1
     ? parts[0]!
-    : new Intl.ListFormat(language, { style: "long", type: "conjunction" }).format(parts);
+    : listFormatter(language).format(parts);
 };
 
 /** Compare calendar days in Home Assistant's display time zone, including DST changes. */
@@ -28,7 +29,7 @@ export const formatRelativeDate = (value: string, dates?: DateFormat, options = 
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "";
   try {
-    const dayFormat = new Intl.DateTimeFormat("en", {
+    const dayFormat = dateFormatter("en", {
       timeZone: dates?.timeZone, year: "numeric", month: "numeric", day: "numeric",
     });
     const dayNumber = (instant: Date) => {
@@ -37,7 +38,7 @@ export const formatRelativeDate = (value: string, dates?: DateFormat, options = 
     };
     const days = dayNumber(date) - dayNumber(new Date());
     if (days === -1 || days === 0) {
-      return new Intl.RelativeTimeFormat(dates?.language, { numeric: "auto" }).format(days, "day");
+      return relativeFormatter(dates?.language).format(days, "day");
     }
   } catch {
     // Home Assistant may supply a locale or time zone this browser cannot format.

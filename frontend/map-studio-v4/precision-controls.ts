@@ -1,3 +1,4 @@
+import { numberFormatter } from "./formatters";
 import { LitElement, css, html, nothing } from "lit";
 import { controls } from "./controls";
 import { formControls } from "./form-controls";
@@ -81,7 +82,7 @@ class MaticPrecisionControlsV4 extends LitElement {
 
   protected override render() {
     const cm = brushCentimeters(this.state.draw.brushMeters);
-    const size = (value: number) => new Intl.NumberFormat(this.state.locale, { style: "unit", unit: "centimeter", unitDisplay: "short" }).format(value);
+    const size = (value: number) => numberFormatter(this.state.locale, { style: "unit", unit: "centimeter", unitDisplay: "short" }).format(value);
     const label = this.#t("brush_size", "Brush width");
     const end = (delta: -1 | 1) => {
       const reason = delta < 0

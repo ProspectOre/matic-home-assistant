@@ -1,3 +1,4 @@
+import { listFormatter } from "./formatters";
 import { css, html, nothing } from "lit";
 import { AsyncDirective, directive } from "lit/async-directive.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -230,7 +231,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     // The last clean itself can be one that can't run again; the first here is then older.
     const last = history.repeatTarget?.id === first.id;
     const label = last ? t("v4_repeat_last_clean", "Repeat last clean") : title;
-    const allRooms = new Intl.ListFormat(state.locale).format(first.rooms);
+    const allRooms = listFormatter(state.locale).format(first.rooms);
     const date = last ? formatRelativeDate(first.endedAt, dates, { dateStyle: "medium" }) : "";
     const dismiss = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -265,7 +266,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
             menu.hidePopover();
             host.dispatchAction({ id: "repeat-clean", token: item.id, entryId: history.entryId });
           }}>
-          <span class="ms-row__body"><bdi>${new Intl.ListFormat(state.locale).format(item.rooms)}</bdi>
+          <span class="ms-row__body"><bdi>${listFormatter(state.locale).format(item.rooms)}</bdi>
             <small>${formatDateTime(item.endedAt, dates)}</small></span>
           <span class="repeat-run">${t("v4_run", "Run")}</span>
         </button>`)}

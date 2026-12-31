@@ -1,3 +1,4 @@
+import { dateFormatter, listFormatter } from "./formatters";
 import type { DateFormat, Localize, NoticePlaceholders } from "./contracts";
 
 const PREFIX = "component.matic_robot.common.";
@@ -29,7 +30,7 @@ export const translate = (
 
 /** Joins names as the language does, e.g. "Kitchen, Hall and Bath". */
 export const formatList = (language: string, items: readonly string[]): string =>
-  new Intl.ListFormat(language, { style: "long", type: "conjunction" }).format(items);
+  listFormatter(language).format(items);
 
 export const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
@@ -41,7 +42,7 @@ export const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: "medium", time
 export const formatDateTime = (value: string, dates?: DateFormat, options = DATE_TIME): string => {
   const date = new Date(value);
   const format = (locale?: string, zone?: string): string =>
-    new Intl.DateTimeFormat(locale, { ...options, timeZone: zone }).format(date);
+    dateFormatter(locale, { ...options, timeZone: zone }).format(date);
   try {
     return format(dates?.language, dates?.timeZone);
   } catch {

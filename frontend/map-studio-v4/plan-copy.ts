@@ -1,3 +1,4 @@
+import { numberFormatter } from "./formatters";
 import type { NextRunPreviewStep, PlanAreaEntry, PlanRoom, SavedPlan } from "./backend-contracts";
 import type { PlanDraft, PlanDraftArea } from "./contracts";
 import { formatList } from "./localize";
@@ -10,7 +11,7 @@ import { quoted } from "./quotes";
 export type Translate = (key: string, fallback: string, placeholders?: Readonly<Record<string, string | number>>) => string;
 
 /** A count as the language writes it. */
-export const formatNumber = (locale: string, value: number): string => new Intl.NumberFormat(locale).format(value);
+export const formatNumber = (locale: string, value: number): string => numberFormatter(locale, {}).format(value);
 
 export const shortRoomList = (t: Translate, locale: string, names: string[]): string => names.length <= 3
     ? formatList(locale, names)
