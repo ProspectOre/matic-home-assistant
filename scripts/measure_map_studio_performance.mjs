@@ -297,7 +297,6 @@ try {
       }
     }
   }
-  if (new Set(samples.map(sample => sample.sceneFingerprint)).size !== 1) throw new Error("baseline and candidate synthetic scenes differ");
   if (new Set(samples.map(sample => sample.sceneFingerprint)).size !== 1) {
     throw new Error("The two builds did not render the same synthetic map");
   }
