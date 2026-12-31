@@ -1,3 +1,4 @@
+import { linkProgram } from "./gl-program";
 import { PERSPECTIVE_FIELD_OF_VIEW } from "./renderer-math";
 import type { RendererCamera } from "./renderer-camera";
 import type { RobotPose } from "./renderer-overlays";
@@ -220,7 +221,7 @@ void main() { outColor = vColor; }`;
 /** The robot's GPU resources; throws when the context cannot build them. */
 export class RobotMesh {
   readonly #gl: WebGL2RenderingContext;
-  readonly #program: WebGLProgram | null;
+  readonly #program: WebGLProgram;
   readonly #vertexArray: WebGLVertexArrayObject | null;
   readonly #buffers: readonly (WebGLBuffer | null)[];
   readonly #count: number;
@@ -231,21 +232,12 @@ export class RobotMesh {
 
   constructor(gl: WebGL2RenderingContext) {
     this.#gl = gl;
-    const program = gl.createProgram();
+    const program = linkProgram(gl, VERTEX, FRAGMENT, "robot-program-failed");
     this.#program = program;
     this.#vertexArray = gl.createVertexArray();
     this.#buffers = [gl.createBuffer(), gl.createBuffer()];
-    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
-      const shader = gl.createShader(type);
-      if (!program || !shader) continue;
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      gl.attachShader(program, shader);
-      gl.deleteShader(shader);
-    }
-    if (program) gl.linkProgram(program);
     const [vertexBuffer, indexBuffer] = this.#buffers;
-    if (!program || !this.#vertexArray || !vertexBuffer || !indexBuffer || !gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    if (!this.#vertexArray || !vertexBuffer || !indexBuffer) {
       this.dispose();
       throw new Error("robot-program-failed");
     }
