@@ -94,6 +94,36 @@ test("@safety a device link leaves a robot whose map is still verifying", async 
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
+test("@safety a device link waits for its robot while another map verifies", async ({ page }) => {
+  const { fixture } = await mountTwoRobotPanel(page, { verifying: true });
+  const panel = page.locator(fixture.panelTag);
+  await panel.evaluate(el => {
+    const { states } = el.hass;
+    window.__showSecond = () => { el.hass = { ...el.hass, states }; };
+    el.hass = { ...el.hass, states: { "vacuum.synthetic": states["vacuum.synthetic"] } };
+  });
+  const state = () => panel.evaluate(el => el.getWorkspaceSnapshot());
+  await expect.poll(async () => [(await state()).robots.length, (await state()).coherence]).toEqual([1, "verifying"]);
+  await page.evaluate(() => { location.hash = "#robot/synthetic-entry-b"; });
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("");
+  await page.evaluate(() => window.__showSecond());
+  await expect.poll(async () => (await state()).resources.entry?.entryId).toBe("synthetic-entry-b");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("@safety Activity offers recovery when history code fails before map verification", async ({ page }) => {
+  await page.route("**/map_studio_v4/chunks/run-history-resources-*.js", route => route.abort());
+  const { fixture } = await mountTwoRobotPanel(page, { verifying: true });
+  const panel = page.locator(fixture.panelTag);
+  await spaceTab(panel, "Activity").click();
+  await expect.poll(() => panel.evaluate(el => {
+    const { coherence, resources } = el.getWorkspaceSnapshot();
+    return [coherence, resources.runs.problem];
+  })).toEqual(["verifying", "runs-module-unavailable"]);
+  await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
 async function hideRobot(panel, entryA) {
   await panel.evaluate((element, entry) => {
     const { states } = element.hass;

@@ -111,12 +111,15 @@ export class SpaceLinkOpener {
       this.#asked = false;
       return this.#advance();
     }
+    const starting = state.coherence === "booting" || state.coherence === "verifying";
     if ("type" in step && step.type === "select-entry") {
-      // HA names the robots. Choosing one never needs the previous robot's map.
+      // Vacuum states can arrive one at a time. Follow a known robot without
+      // waiting for another map, but don't consume its link on a partial list.
       if (!state.robots.some(robot => robot.entryId === step.entryId)) {
-        return state.robots.length ? this.#advance() : undefined;
+        if (!starting && state.robots.length) this.#done();
+        return;
       }
-    } else if (state.coherence === "booting" || state.coherence === "verifying") return;
+    } else if (starting) return;
     if ("room" in step ? state.workflow !== "none" : step.type === "open-workflow" && landed(state, step)) {
       return "room" in step ? this.#done() : this.#advance();
     }

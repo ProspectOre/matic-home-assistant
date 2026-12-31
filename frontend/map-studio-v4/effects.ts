@@ -61,6 +61,12 @@ type CatalogNotices = typeof import("./catalog-action-notices").catalogActionNot
 
 const MUTATION_RESOURCES = ["plan-mutation", "area-mutation", "setting-mutation"] as const;
 
+// Activity reads the robot's history even before its floor is verified.
+// A failed import must expose the same recovery action wherever we read it.
+const canReadRuns = (state: WorkspaceState): boolean => state.workflow === "runs"
+  ? state.pageActive && state.host.connected && state.host.administrator && !!state.resources.entry
+  : canReadFloorResources(state);
+
 export class EffectController {
   readonly #store: WorkspaceStore;
   readonly #coherence: CoherenceMachine;
@@ -310,9 +316,7 @@ export class EffectController {
         && state.resources.plans.status === "idle" && canReadFloorResources(state)) void this.loadPlans();
       this.#observeQueueLive(state);
       const activity = state.workflow === "runs";
-      // Activity's history belongs to the robot, even before its floor is verified.
-      if (activity ? state.pageActive && state.host.connected && state.host.administrator && state.resources.entry
-        : state.workflow === "none" && state.optionalUiReady && canReadFloorResources(state)) {
+      if ((activity || (state.workflow === "none" && state.optionalUiReady)) && canReadRuns(state)) {
         const status = state.resources.runs.status;
         if (status === "idle" && (activity || state.activity !== "cleaning")) void this.#runResources().then((runs) => runs?.loadRuns());
         if (status === "ready") void this.#runResources().then((runs) => runs?.watchHistory());
@@ -454,8 +458,9 @@ export class EffectController {
   /** Reports a failed effects chunk on the read it stops; whether it said so. */
   #unavailable(read: "plans" | "areas" | "history" | "runs", problem: string): boolean {
     const state = this.#store.value;
-    if (this.#disposed || !this.#pageLifecycle.active
-      || (read === "history" ? !state.host.connected : !canReadFloorResources(state))) return false;
+    if (this.#disposed || !this.#pageLifecycle.active) return false;
+    const readable = read === "history" ? state.host.connected : read === "runs" ? canReadRuns(state) : canReadFloorResources(state);
+    if (!readable) return false;
     if (state.resources[read].problem !== problem) {
       this.#store.dispatch({ type: "result", resources: { [read]: resource("error", state.resources[read].value, problem) } });
     }
