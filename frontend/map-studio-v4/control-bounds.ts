@@ -34,33 +34,40 @@ export function watchControls(canvas: HTMLCanvasElement, redraw: () => void): Co
     if (ready) redraw();
   };
   const sizes = new ResizeObserver(measure);
+  // Observe the canvas afresh to schedule one read after layout, even when a
+  // replacement control has the same size. Opening a panel can cause several
+  // mutations and a scroll before the browser paints it.
+  const invalidate = () => {
+    sizes.unobserve(canvas);
+    sizes.observe(canvas);
+  };
   const refresh = () => {
     sizes.disconnect();
     sizes.observe(canvas);
     controls = [...root.querySelectorAll(FLOATING)];
     for (const element of controls) sizes.observe(element);
     for (const container of root.querySelectorAll(".map-rail, .map-tools, .map-legends")) sizes.observe(container);
-    measure();
   };
   // Lit can replace a panel without resizing it. Ignore text changes and the
   // rotating compass's transform, neither of which moves its bounding box.
   const changes = new MutationObserver((records) => {
     if (records.some((record) => record.type === "childList"
       && [...record.addedNodes, ...record.removedNodes].some((node) => node.nodeType === Node.ELEMENT_NODE))) refresh();
-    else if (records.some((record) => record.type === "attributes")) measure();
+    else if (records.some((record) => record.type === "attributes")) invalidate();
   });
   changes.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "hidden", "dir"] });
   changes.observe(root.host, { attributes: true, attributeFilter: ["dir", "narrow", "data-sheet-full", "style"] });
   changes.observe(canvas.ownerDocument.documentElement, { attributes: true, attributeFilter: ["dir"] });
-  root.addEventListener("scroll", measure, true);
+  root.addEventListener("scroll", invalidate, true);
   refresh();
+  measure();
   ready = true;
   return {
     get boxes() { return boxes; },
     dispose() {
       changes.disconnect();
       sizes.disconnect();
-      root.removeEventListener("scroll", measure, true);
+      root.removeEventListener("scroll", invalidate, true);
     },
   };
 }

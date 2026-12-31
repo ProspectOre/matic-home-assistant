@@ -28,7 +28,7 @@ ${messageStyles}
    action bar would otherwise consume the entire panel. The tabs and active
    robot controls stay within reach. A drawing has its own tool scroller.
    Below 480px the landscape layout already owns scrolling. */
-@container (min-height: 480px) and (max-height: 36rem) {
+@container (min-height: 480px) and (max-height: 35rem) {
   .root .app { --ms-app-bar-height: clamp(48px, 2.5rem, 72px); }
   .app-bar { --ms-control: max(44px, 1.875rem); --ms-space-3: min(.75rem, 12px); }
   .app-bar .title { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }

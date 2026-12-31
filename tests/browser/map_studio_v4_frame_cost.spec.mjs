@@ -235,6 +235,33 @@ test("one viewport read per pointer event, none for a centered pan or zoom", asy
   for (const key of ["x", "y"]) expect(result.after[key]).toBeCloseTo(result.before[key], 3);
 });
 
+test("a control replacement, toggle and scroll share one layout read before paint", async ({ page }) => {
+  await loadRenderer(page);
+  const result = await page.evaluate(async () => {
+    const { renderer, state, root, frames, settle, frame } = window.__frameCost;
+    renderer.setState(state);
+    await settle();
+    const box = root.querySelector(".map-context");
+    const tools = root.querySelector(".map-tools");
+    const read = box.getBoundingClientRect.bind(box);
+    let reads = 0;
+    box.getBoundingClientRect = () => { reads += 1; return read(); };
+    frames.clear();
+    // Lit can replace a button with one of equal size in a different place.
+    tools.style.right = "64px";
+    tools.replaceChildren(tools.firstElementChild.cloneNode(true));
+    await Promise.resolve();
+    tools.toggleAttribute("open");
+    tools.dispatchEvent(new Event("scroll"));
+    await frame();
+    await settle();
+    renderer.dispose();
+    return { reads, drawn: [...frames.values()].filter((item) => item.overlayRedraws || item.drawCalls) };
+  });
+  expect(result.reads).toBe(1);
+  expect(result.drawn).toMatchObject([{ overlayRedraws: 1, drawCalls: 0 }]);
+});
+
 test("resizing a control updates only the overlay and releasing labels stops observing", async ({ page }) => {
   await loadRenderer(page);
   const result = await page.evaluate(async () => {
