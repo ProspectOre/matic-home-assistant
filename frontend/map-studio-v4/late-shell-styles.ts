@@ -62,7 +62,7 @@ ${messageStyles}
   .ms-tabbar .ms-icon { block-size: 1rem; }
   .wide .space-tabs { margin-block-start: var(--ms-space-1); }
   .wide .space-tabs .ms-btn { min-block-size: max(44px, 2rem); }
-  .inspector:has(.now-actions) { --status-height: max(56px, 2.75rem); }
+  .inspector:has(.now-actions) { --status-height: var(--actions-height, max(56px, 2.75rem)); }
   .inspector .sheet-grip:has(.now-actions), .inspector .now-bar:has(.now-actions) { display: contents; --ms-local: inherit; }
   .inspector .now-bar > .now-actions {
     position: sticky;

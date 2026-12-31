@@ -316,6 +316,33 @@ test.describe("large text keeps actions reachable", () => {
     });
   }
 
+  test("Map history returns focus to a visible launcher at double text size @mobile", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-10-30T12:00:00Z"));
+    const gallery = await stage(page, "runs", [320, 568], LARGE_TEXT);
+    await expect(gallery.locator(".week")).toContainText("3 cleans");
+    const history = gallery.getByRole("button", { name: "Map history", exact: true });
+    await history.press("Enter");
+    await gallery.getByRole("button", { name: "Back to Activity" }).press("Enter");
+    await expect(history).toBeFocused();
+    await reachable(history);
+  });
+
+  test("a wrapped action bar leaves focused queue controls in view @mobile", async ({ page }) => {
+    const gallery = await stage(page, "cleaning-live-queue", [320, 720], LARGE_TEXT);
+    const panel = gallery.locator(".inspector");
+    const actions = panel.locator(".now-actions");
+    await expect(actions.getByRole("button", { name: "Finish after this room" })).toBeVisible();
+    const change = panel.getByRole("button", { name: /^Change / }).first();
+    await change.focus();
+    await change.evaluate(button => button.scrollIntoView({ block: "start" }));
+    await expect(change).toBeFocused();
+    await expect.poll(async () => {
+      const bar = await actions.boundingBox();
+      return (await change.boundingBox()).y - (bar.y + bar.height);
+    }).toBeGreaterThanOrEqual(-1);
+    await reachable(change);
+  });
+
   test("Home leaves the first action above the tabs at double text size", async ({ page }) => {
     const gallery = await stage(page, "ready", [320, 480], LARGE_TEXT);
     const clean = gallery.getByRole("button", { name: "Clean everything", exact: true });

@@ -138,7 +138,14 @@ export class SheetController {
       const next = Math.ceil(entry.target.getBoundingClientRect().height);
       if (next !== this.#offset) { this.#offset = next; this.#host.requestUpdate(); }
     });
-    this.#scrollerResizeObserver = new ResizeObserver(() => this.#syncScrollers());
+    this.#scrollerResizeObserver = new ResizeObserver(entries => {
+      // A second row of actions must not cover a control scrolled into view.
+      for (const { target, borderBoxSize } of entries) {
+        if (!borderBoxSize[0] || !target.matches(".now-actions")) continue;
+        target.closest<HTMLElement>(".inspector")?.style.setProperty("--actions-height", `${borderBoxSize[0].blockSize}px`);
+      }
+      this.#syncScrollers();
+    });
     this.#host.requestUpdate();
   }
 
@@ -177,7 +184,7 @@ export class SheetController {
     }
     // Re-observing the same children schedules a second layout check on
     // every status update. Keep the live nodes and release replaced views.
-    const targets = new Set<Element>();
+    const targets = new Set(this.#host.renderRoot.querySelectorAll(".inspector .now-actions"));
     for (const scroller of this.#host.renderRoot.querySelectorAll(SCROLLERS)) {
       targets.add(scroller);
       for (const child of scroller.children) targets.add(child);
