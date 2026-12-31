@@ -25,7 +25,6 @@ test("Go to this spot parks the robot where the map was tapped and leaves the pa
   for (const [x, y] of [[3.4, 1.1], [2.5, 0.4]]) {
     const sent = await userCommands(robot);
     await tapMap(page, x, y);
-    // Home Assistant takes half a minute after it starts to call the map complete.
     await expect(go).toBeEnabled({ timeout: 60_000 });
     await robot.step("hold_drive");
     await go.click();

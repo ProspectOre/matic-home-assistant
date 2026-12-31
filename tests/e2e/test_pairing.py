@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 from base64 import b64encode
-from ipaddress import ip_address
 from typing import Any
 from uuid import uuid4
 
@@ -24,7 +23,6 @@ from homeassistant.data_entry_flow import (
     EVENT_DATA_ENTRY_FLOW_PROGRESSED,
     FlowResultType,
 )
-from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from pytest_homeassistant.common import (
     MockConfigEntry,
     async_capture_events,
@@ -32,9 +30,6 @@ from pytest_homeassistant.common import (
 
 from custom_components.matic_robot import config_flow
 from custom_components.matic_robot.client import HermesCredential
-from custom_components.matic_robot.client.proto.hermes_bot_info_pb2 import (
-    BotInformation,
-)
 from custom_components.matic_robot.const import (
     CONF_BLUETOOTH_ADDRESS,
     CONF_CERTIFICATE_FINGERPRINT,
@@ -45,7 +40,13 @@ from custom_components.matic_robot.const import (
 )
 
 from .hermes_sim import RunningSimulator, SimulatedRobot
-from .sim_pairing import ADDRESS, PairingWindow, issue_token, user_data_app_ids
+from .sim_pairing import (
+    ADDRESS,
+    PairingWindow,
+    discovery_record,
+    issue_token,
+    user_data_app_ids,
+)
 
 # A paired entry loads at once; its empty reads do not wait out the timeout.
 pytestmark = pytest.mark.usefixtures("fast_empty_reads")
@@ -70,27 +71,10 @@ def window(robot: SimulatedRobot, monkeypatch: pytest.MonkeyPatch) -> PairingWin
 
 async def _discover(hass: HomeAssistant, simulator: RunningSimulator) -> dict[str, Any]:
     """Hand Home Assistant the robot's mDNS record and return its first step."""
-    robot = simulator.robot
-    advertised = BotInformation(
-        serial_number=robot.serial_number,
-        name=robot.name,
-        hostname=robot.hostname,
-        port=simulator.port,
-    )
     result = await hass.config_entries.flow.async_init(
         DOMAIN,
         context={"source": SOURCE_ZEROCONF},
-        data=ZeroconfServiceInfo(
-            ip_address=ip_address(simulator.host),
-            ip_addresses=[ip_address(simulator.host)],
-            port=simulator.port,
-            hostname=f"{robot.hostname}.",
-            type="_matic_hermes._tcp.local.",
-            name=f"{robot.hostname}._matic_hermes._tcp.local.",
-            properties={
-                "bot_information": b64encode(advertised.SerializeToString()).decode()
-            },
-        ),
+        data=discovery_record(simulator),
     )
     assert (result["type"], result["step_id"]) in (
         (FlowResultType.FORM, "pair"),

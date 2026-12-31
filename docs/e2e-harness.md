@@ -12,18 +12,15 @@ covers them on hosted `ubuntu-latest`.
 
 ## Live and development server
 
-`tests/live` puts Matic Map in front of the same simulator. `server.py` writes
-a throwaway, already onboarded Home Assistant configuration with the robot
-paired, runs Home Assistant Core and its frontend in-process on 127.0.0.1:8123,
-and serves a control endpoint on 8124 that moves the robot. Test's `live` job
-runs `npx playwright test --config playwright.live.config.mjs` against it on the
-locked Home Assistant and on the newest stable one, and `ci` requires both.
-Locally, run the same command after `npm ci` and `pip install -e '.[test]'`.
+`tests/live/server.py` runs Core with a throwaway owner and a paired robot on
+http://127.0.0.1:8123. On port 8124, `POST /step/<name>` runs a step from
+`STEPS` and `GET /state` returns the phase, queued rooms and commands.
 
-`python tests/live/server.py` is also the development server: open
-http://127.0.0.1:8123 (loopback is signed in as the owner) and move the robot
-with `curl -X POST http://127.0.0.1:8124/step/<name>` for a name in `STEPS`;
-`GET /state` returns the phase, queued rooms and commands received.
+After `npm ci`, `pip install -e '.[test]'` and building Matic Map, run
+`npx playwright test --config playwright.live.config.mjs`. CI runs this on
+the locked Core and the latest stable one. Run
+`npx playwright test --config playwright.pairing.config.mjs` separately
+to pair from scratch in the browser and select a room without sending a command.
 
 ## What is simulated
 

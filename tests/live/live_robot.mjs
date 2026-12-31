@@ -55,15 +55,14 @@ export const cleaningPanel = (page) => page.getByRole("complementary", { name: "
 export const statusBar = (page) => page.getByRole("region", { name: "Robot status and action", exact: true });
 
 /** Opens Matic Map, at `hash`, and waits until the docked robot can be sent out. */
-export async function openMaticMap(page, hash = "") {
+export async function openMaticMap(page, hash = "", { readyTimeout = 60_000 } = {}) {
   // An editor closes by going back in history, which can cancel this load.
   await expect(async () => { await page.goto(`/matic-map${hash}`); }).toPass({ timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Matic Map", exact: true })).toBeVisible({ timeout: 30_000 });
-  // Home Assistant takes half a minute after it starts to call the map complete.
   await expect.poll(async () => {
     const state = await workspaceState(page);
     return { activity: state?.activity, command: state?.command, scene: state?.resources.scene.status, map: state?.map.complete };
-  }, { timeout: 60_000 }).toEqual({ activity: "docked", command: "idle", scene: "ready", map: true });
+  }, { timeout: readyTimeout }).toEqual({ activity: "docked", command: "idle", scene: "ready", map: true });
 }
 
 /**

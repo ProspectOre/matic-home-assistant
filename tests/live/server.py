@@ -1,10 +1,10 @@
 """Run Home Assistant with the integration against the simulated robot.
 
-Usage: ``python tests/live/server.py [--port 8123] [--control-port 8124]``
+Usage: ``python tests/live/server.py [--port 8123] [--control-port 8124] [--unpaired]``
 
 This is the backend for the live browser tests. It starts the simulated
 robot from ``tests/e2e/hermes_sim.py`` on loopback, writes a throwaway Home
-Assistant configuration with the Matic config entry already paired, and runs
+Assistant configuration (paired unless --unpaired is set), and runs
 Home Assistant Core with its frontend in this process. The robot's trust
 anchor and ``.local`` name are substituted exactly as in the pytest harness.
 
@@ -244,8 +244,10 @@ def write_config(
     directory: Path,
     simulator: RunningSimulator,
     port: int,
-) -> str:
-    """Write a configuration that is onboarded and has the robot paired."""
+    *,
+    unpaired: bool,
+) -> None:
+    """Onboard the owner. The setup test pairs the robot from the browser."""
     time_zone = os.environ.get("MATIC_LIVE_TIME_ZONE", "UTC")
     (directory / "configuration.yaml").write_text(
         "homeassistant:\n"
@@ -319,6 +321,9 @@ def write_config(
             },
         )
     )
+    if unpaired:
+        _offer_pairing(simulator)
+        return
     credential = simulator.robot.add_credential(str(uuid4()))
     entry_id = uuid4().hex
     simulator.robot.entry_id = entry_id
@@ -351,7 +356,27 @@ def write_config(
             minor=5,
         )
     )
-    return entry_id
+
+
+def _offer_pairing(simulator: RunningSimulator) -> None:
+    """Stand in for network discovery and the Bluetooth bond in this process."""
+    from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+
+    from custom_components.matic_robot import config_flow
+    from custom_components.matic_robot.config_flow_discovery import (
+        MANUAL_DISCOVERY_SECONDS,
+    )
+    from tests.e2e.sim_pairing import PairingWindow, discovery_record
+
+    async def discover(_hass: Any) -> list[ZeroconfServiceInfo]:
+        # Mirror the real browse interval so Core delivers a progress step.
+        await asyncio.sleep(MANUAL_DISCOVERY_SECONDS)
+        return [discovery_record(simulator)]
+
+    pairing = PairingWindow(simulator.robot, "042137")
+    config_flow.async_discover_robots = discover
+    config_flow.async_has_local_bluetooth_adapter = lambda _hass: True
+    config_flow.async_request_bluetooth_credential = pairing.request_credential
 
 
 def _record_robot_state_trace(
@@ -673,10 +698,40 @@ def start_robot_thread(
     return ready["robot"], ready["simulator"]
 
 
+def _isolate_discovery() -> None:
+    """Keep real mDNS traffic out of the simulator, including across restarts."""
+    from homeassistant.components import zeroconf
+    from zeroconf import IPVersion
+
+    # Core redirects the base constructor to its shared instance until process
+    # exit. Here the same process can host another Core after the old loop closes.
+    initialize = zeroconf.HaZeroconf.__init__
+
+    class IsolatedZeroconf(zeroconf.HaZeroconf):
+        def __new__(cls, **_kwargs: Any) -> IsolatedZeroconf:
+            return object.__new__(cls)
+
+        def __init__(self, **_kwargs: Any) -> None:
+            initialize(
+                self,
+                # No senders, and no multicast listener on the host network.
+                interfaces=[],
+                unicast=True,
+                ip_version=IPVersion.V4Only,
+            )
+
+    zeroconf.HaZeroconf = IsolatedZeroconf
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", type=int, default=8123)
     parser.add_argument("--control-port", type=int, default=8124)
+    parser.add_argument(
+        "--unpaired",
+        action="store_true",
+        help="Pair from setup with the simulated code 042137",
+    )
     args = parser.parse_args()
 
     with tempfile.TemporaryDirectory(prefix="matic-live-") as temporary:
@@ -688,6 +743,7 @@ def main() -> int:
             Path(temporary),
             args.port,
             args.control_port,
+            unpaired=args.unpaired,
             robot_trace=robot_trace,
             session_trace=session_trace,
             trace_lock=trace_lock,
@@ -700,6 +756,7 @@ def run(
     port: int,
     control_port: int,
     *,
+    unpaired: bool,
     robot_trace: deque[dict[str, Any]],
     session_trace: deque[dict[str, Any]],
     trace_lock: threading.Lock,
@@ -729,29 +786,19 @@ def run(
     socket.getaddrinfo = getaddrinfo
     config = workspace / "config"
     config.mkdir()
-    write_config(config, simulator, port)
+    write_config(config, simulator, port, unpaired=unpaired)
     _session_state_trace(session_trace, trace_lock, started_at)
     _late_setup(robot)
 
     from homeassistant import __main__ as hass_main
     from homeassistant import block_async_io
     from homeassistant.const import RESTART_EXIT_CODE
-    from zeroconf import Zeroconf
 
-    # Core redirects the constructor to a shared instance until process exit.
-    # A restart here stays in-process. Allocate a fresh instance for the next
-    # event loop instead of reusing the one the old loop closed.
-    init_zeroconf = Zeroconf.__init__
-
-    def new_zeroconf(cls: type[Zeroconf], *_args: Any, **_kwargs: Any) -> Zeroconf:
-        return object.__new__(cls)
-
+    _isolate_discovery()
     sys.argv = ["hass", "--config", str(config)]
     # The robot keeps its own thread, so it carries on while this restarts.
     while (exit_code := hass_main.main()) == RESTART_EXIT_CODE:
         block_async_io._BLOCKED_CALLS.calls.clear()  # It refuses a second start.
-        Zeroconf.__new__ = new_zeroconf
-        Zeroconf.__init__ = init_zeroconf
     return exit_code
 
 
