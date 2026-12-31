@@ -1032,7 +1032,9 @@ export class MaticMapShellV4 extends LitElement {
     const key = this.#homeLauncher;
     if (this.state.command !== "starting") this.#homeLauncher = null;
     const target = key ? this.renderRoot.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(key)}"]`) : null;
-    if (isVisible(target)) target.focus({ preventScroll: true });
+    // Returning Home resets the panel scroll. Let the browser reveal the
+    // launcher again, even when large text put it below the fold.
+    if (isVisible(target)) target.focus();
     else this.#focusPanel();
   }
 

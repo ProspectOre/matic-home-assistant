@@ -32,10 +32,11 @@ const secondEntry = () => ({
   native_session_active: false,
 });
 
-async function mountTwoRobotPanel(page, { hash = "", administrator = true, shown = "synthetic-entry" } = {}) {
+async function mountTwoRobotPanel(page, { hash = "", administrator = true, shown = "synthetic-entry", floors = 2 } = {}) {
   const entryB = secondEntry();
   const entryA = {
     ...entryB,
+    history_floor_count: floors,
     entry_id: "synthetic-entry",
     map_session_key: "a".repeat(64),
     scene_url: entryB.scene_url.replace("synthetic-b", "synthetic"),
@@ -82,12 +83,7 @@ for (const administrator of [true, false]) {
   });
 }
 
-test("@safety a reload keeps the tab but releases the missing robot's data and commands", async ({ page }) => {
-  const { fixture, entryA } = await mountTwoRobotPanel(page, { hash: "#robot/synthetic-entry" });
-  const panel = page.locator(fixture.panelTag);
-  await spaceTab(page, "Plans").click();
-  const create = panel.getByRole("button", { name: "Create a plan", exact: true });
-  await expect(create).toBeVisible();
+async function hideRobot(panel, entryA) {
   await panel.evaluate((element, entry) => {
     const { states } = element.hass;
     window.__restoreRobot = () => {
@@ -97,6 +93,31 @@ test("@safety a reload keeps the tab but releases the missing robot's data and c
     window.__panelFixture.setCatalogEntries([]);
     element.hass = { ...element.hass, states: { "vacuum.synthetic_b": states["vacuum.synthetic_b"] } };
   }, entryA);
+}
+
+test("@safety Activity reloads saved maps when the same single-floor robot returns", async ({ page }) => {
+  const { fixture, entryA } = await mountTwoRobotPanel(page, { hash: "#robot/synthetic-entry", floors: 1 });
+  const panel = page.locator(fixture.panelTag);
+  const savedMaps = () => panel.evaluate(element => element.getWorkspaceSnapshot().resources.history.value?.entryId ?? null);
+  await spaceTab(page, "Activity").click();
+  await expect.poll(savedMaps).toBe("synthetic-entry");
+  const reads = await page.evaluate(() => window.__panelFixture.historyReads);
+  await hideRobot(panel, entryA);
+  await expect.poll(savedMaps).toBeNull();
+  await page.evaluate(() => window.__restoreRobot());
+  await expect.poll(savedMaps).toBe("synthetic-entry");
+  await expect(spaceTab(page, "Activity")).toHaveAttribute("aria-selected", "true");
+  expect(await page.evaluate(() => window.__panelFixture.historyReads)).toBe(reads + 1);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("@safety a reload keeps the tab but releases the missing robot's data and commands", async ({ page }) => {
+  const { fixture, entryA } = await mountTwoRobotPanel(page, { hash: "#robot/synthetic-entry" });
+  const panel = page.locator(fixture.panelTag);
+  await spaceTab(page, "Plans").click();
+  const create = panel.getByRole("button", { name: "Create a plan", exact: true });
+  await expect(create).toBeVisible();
+  await hideRobot(panel, entryA);
   await expect.poll(() => panel.evaluate((element) => {
     const { resources, workflow, selection, map } = element.getWorkspaceSnapshot();
     return [workflow, selection.entryId, map.available, resources.plans.value, resources.entry];

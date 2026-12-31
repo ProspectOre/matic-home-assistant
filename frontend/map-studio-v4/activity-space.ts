@@ -98,7 +98,8 @@ export class MaticActivitySpaceV4 extends SpaceView {
     const state = this.state;
     const entryId = state.resources.entry?.entryId;
     if (state.workflow !== "runs" || !state.host.administrator || !state.host.connected || !entryId) return;
-    const key = `${state.owner?.userKey ?? ""}:${entryId}`;
+    // The tab can outlive its catalog when the same robot reloads.
+    const key = `${state.owner?.userKey ?? ""}:${entryId}:${state.generation}`;
     if (key === this.#historyRequestKey) return;
     this.#historyRequestKey = key;
     if (state.resources.history.value?.entryId !== entryId

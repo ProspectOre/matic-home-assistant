@@ -302,6 +302,20 @@ async function reachable(control) {
 }
 
 test.describe("large text keeps actions reachable", () => {
+  for (const size of [[390, 844], [1024, 600]]) {
+    test(`Back keeps the focused shortcut in view at double text size ${size.join("×")}${size[0] < 768 ? " @mobile" : ""}`, async ({ page }) => {
+      const gallery = await stage(page, "ready", size, LARGE_TEXT);
+      const shortcut = gallery.getByRole("button", { name: /^Daily clean 3 rooms/ });
+      await shortcut.scrollIntoViewIfNeeded();
+      await shortcut.focus();
+      await page.keyboard.press("Enter");
+      await expect(gallery.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(shortcut).toBeFocused();
+      await reachable(shortcut);
+    });
+  }
+
   test("Home leaves the first action above the tabs at double text size", async ({ page }) => {
     const gallery = await stage(page, "ready", [320, 480], LARGE_TEXT);
     const clean = gallery.getByRole("button", { name: "Clean everything", exact: true });
