@@ -130,10 +130,10 @@ export class MaticMapShellV4 extends LitElement {
   constructor() {
     super();
     new RovingFocusController(this, {
-      container: () => this.renderRoot?.querySelector<HTMLElement>(".draw-tools") ?? null,
+      container: () => this.#query(".draw-tools"),
       items: "button",
     });
-    new RovingFocusController(this, { container: () => this.renderRoot?.querySelector<HTMLElement>(".space-tabs") ?? null, items: "button", enterSelected: true });
+    new RovingFocusController(this, { container: () => this.#query(".space-tabs"), items: "button", enterSelected: true });
   }
 
   readonly #sheet = new SheetController(this, {
@@ -201,12 +201,8 @@ export class MaticMapShellV4 extends LitElement {
     return help;
   });
   readonly #drawTools = new LazyChunk(this, async () => {
-    const [tools, { OutlineEditor }, geometry] = await Promise.all([
-      import("./draw-tools"),
-      import("./outline-editor"),
-      import("./area-outline"),
-    ]);
-    return { tools, editor: new OutlineEditor(geometry) };
+    const tools = await import("./outline-editor");
+    return { tools, editor: new tools.OutlineEditor() };
   });
   // The workflow a Try again reload was pressed in (lazy-chunk.ts).
   #resume = takeResume();
@@ -238,9 +234,13 @@ export class MaticMapShellV4 extends LitElement {
   // The tab pressed. It keeps focus, as tabs do, and the sheet's height unless its place starts at peek.
   #tabbed: HTMLElement | null = null;
 
+  #query<T extends HTMLElement = HTMLElement>(selector: string): T | null {
+    return this.renderRoot?.querySelector<T>(selector) ?? null;
+  }
+
   #focusRoomCandidates(): void {
     const picker = this.#candidateFocusPending && this.state.roomCandidates.length
-      ? this.renderRoot.querySelector<HTMLElement>("[data-room-candidate-picker]") : null;
+      ? this.#query("[data-room-candidate-picker]") : null;
     if (picker) { picker.focus(); this.#candidateFocusPending = false; }
   }
 
@@ -376,7 +376,7 @@ export class MaticMapShellV4 extends LitElement {
       if (this.state.notice !== next) return;
       // A toast replaced in place gets no new pointerenter or focusin, so
       // read the live hover and focus before the timer starts.
-      const toast = this.renderRoot.querySelector<HTMLElement>("[data-notice-toast]");
+      const toast = this.#query("[data-notice-toast]");
       this.#toastHover = Boolean(toast?.matches(":hover"));
       this.#toastFocus = Boolean(toast?.contains(this.shadowRoot?.activeElement ?? null));
       this.#armToast();
@@ -468,7 +468,7 @@ export class MaticMapShellV4 extends LitElement {
         this.#focusRoomCandidates();
       } else if (!this.state.roomCandidates.length && previous?.roomCandidates.length) {
         this.#candidateFocusPending = false;
-        this.renderRoot.querySelector(MAP_CANVAS_TAG)?.shadowRoot?.querySelector<HTMLElement>(".map-root")?.focus();
+        this.#query(MAP_CANVAS_TAG)?.shadowRoot?.querySelector<HTMLElement>(".map-root")?.focus();
       }
       // A shortcut's run returns home once it starts; one that is idle (its
       // check was refused, or nothing took the action) shows its Run view
@@ -492,9 +492,9 @@ export class MaticMapShellV4 extends LitElement {
         // another workflow opened and owns focus (settings or a run).
         if (this.state.fullMap || previous.workflow === this.state.workflow) {
           void this.updateComplete.then(() => requestAnimationFrame(() => {
-            const target = this.renderRoot.querySelector<HTMLElement>(".workspace-toggle")
-              ?? this.renderRoot.querySelector<HTMLElement>(".robot-name")
-              ?? this.renderRoot.querySelector<HTMLElement>(".skip-link");
+            const target = this.#query(".workspace-toggle")
+              ?? this.#query(".robot-name")
+              ?? this.#query(".skip-link");
             target?.focus({ preventScroll: true });
           }));
         }
@@ -600,16 +600,16 @@ export class MaticMapShellV4 extends LitElement {
   // that leaves it, which Full map entry focuses too. `first` goes before them.
   #focusPanel(...first: string[]): HTMLElement | undefined {
     const target = [...first, ".panel-heading h2", ".action-bar .ms-btn--primary", ".workspace-toggle"]
-      .map((selector) => this.renderRoot.querySelector<HTMLElement>(selector))
+      .map((selector) => this.#query(selector))
       .find(isVisible);
     target?.focus({ preventScroll: true });
     return target;
   }
 
   #brushLauncher(): HTMLElement | null {
-    const own = this.renderRoot.querySelector<HTMLElement>(".draw-brush");
+    const own = this.#query(".draw-brush");
     if (isVisible(own)) return own;
-    const canvas = this.renderRoot.querySelector<HTMLElement>(MAP_CANVAS_TAG);
+    const canvas = this.#query(MAP_CANVAS_TAG);
     return canvas?.shadowRoot?.querySelector<HTMLElement>(".draw-brush") ?? null;
   }
 
@@ -618,7 +618,7 @@ export class MaticMapShellV4 extends LitElement {
     // Schedules handle their own discard question and keep the form open.
     if (!this.#left()) return null;
     this.#resume = null;
-    if ("room" in step) this.renderRoot.querySelector<MaticMapCanvasV4>(MAP_CANVAS_TAG)?.inspectRoom(step.room);
+    if ("room" in step) this.#query<MaticMapCanvasV4>(MAP_CANVAS_TAG)?.inspectRoom(step.room);
     else this.#intent(step);
     return this.#pendingNavigation !== step;
   }
@@ -781,7 +781,7 @@ export class MaticMapShellV4 extends LitElement {
 
   #restoreSelectors(): void {
     void this.updateComplete.then(() => {
-      const floor = this.renderRoot.querySelector<HTMLSelectElement>("select[name=map-floor]");
+      const floor = this.#query<HTMLSelectElement>("select[name=map-floor]");
       if (floor) floor.value = this.state.selection.floorId;
     });
   }
@@ -813,7 +813,7 @@ export class MaticMapShellV4 extends LitElement {
   #enterFullMap(): void {
     this.#intent({ type: "enter-full-map" });
     // The root, not .app: its dialogs and toasts are .app's siblings.
-    Promise.resolve(this.renderRoot.querySelector<HTMLElement>(".root")?.requestFullscreen?.()).catch(() => undefined);
+    Promise.resolve(this.#query(".root")?.requestFullscreen?.()).catch(() => undefined);
   }
 
   readonly #exitFullMap = (): void => {
@@ -907,11 +907,11 @@ export class MaticMapShellV4 extends LitElement {
 
   #dialogLauncherFor(dialog: NonNullable<WorkspaceState["dialog"]>): HTMLElement | null {
     if (dialog === "confirmDeletePlan" || dialog === "confirmDeleteArea") {
-      const tools = this.renderRoot.querySelector<HTMLElement>(PLAN_TOOLS_TAG);
+      const tools = this.#query(PLAN_TOOLS_TAG);
       const launcher = tools?.shadowRoot?.querySelector<HTMLElement>(`[data-dialog-launcher="${dialog}"]`);
       if (launcher) return launcher;
     }
-    const workflow = this.renderRoot.querySelector<HTMLElement>(SPACE_TAGS[chunkOf(this.state)]);
+    const workflow = this.#query(SPACE_TAGS[chunkOf(this.state)]);
     return workflow?.shadowRoot?.querySelector<HTMLElement>(
       `[data-dialog-launcher="${dialog}"]`,
     ) ?? null;
@@ -959,7 +959,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   #skipToMap(): void {
-    const canvas = this.renderRoot.querySelector<HTMLElement>(MAP_CANVAS_TAG);
+    const canvas = this.#query(MAP_CANVAS_TAG);
     const root = canvas?.shadowRoot?.querySelector<HTMLElement>(".map-root");
     (root ?? canvas)?.focus();
   }
@@ -1034,7 +1034,7 @@ export class MaticMapShellV4 extends LitElement {
   #focusHomeLauncher(): void {
     const key = this.#homeLauncher;
     if (this.state.command !== "starting") this.#homeLauncher = null;
-    const target = key ? this.renderRoot.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(key)}"]`) : null;
+    const target = key ? this.#query(`[data-launcher="${CSS.escape(key)}"]`) : null;
     // Returning Home resets the panel scroll. Let the browser reveal the
     // launcher again, even when large text put it below the fold.
     if (isVisible(target)) target.focus();
@@ -1176,7 +1176,7 @@ export class MaticMapShellV4 extends LitElement {
     return this.#views(state).value?.renderWorkflow(state, narrow, {
       draftOwner: state.workflow === "photos" ? this.#photoDraftOwner : this,
       backend: this.backend, localize: this.localize, dates: this.dates, retry: this.#retry,
-      mapCanvas: state.workflow === "robot" ? this.renderRoot.querySelector(".map-canvas") : null,
+      mapCanvas: state.workflow === "robot" ? this.#query<MaticMapCanvasV4>(".map-canvas") : null,
       captureDialogLauncher: this.#captureDialogLauncher,
       runPlan: (event) => {
         this.#intent({ type: "select-plan", planId: event.detail.planId });

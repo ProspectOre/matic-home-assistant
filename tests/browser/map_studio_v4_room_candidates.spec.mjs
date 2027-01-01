@@ -218,7 +218,6 @@ test("selected area points support accessible numeric editing, keyboard use and 
       contents: `export { OutlineEditor } from "./frontend/map-studio-v4/outline-editor";
         export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";
         export { reduceWorkspace, captureCoordinateEdit } from "./frontend/map-studio-v4/state";
-        export { validOutline, edgeDistance } from "./frontend/map-studio-v4/area-outline";
         export { render } from "lit";`,
       resolveDir: process.cwd(),
     },
@@ -230,7 +229,7 @@ test("selected area points support accessible numeric editing, keyboard use and 
   await page.route(`**${module}`, (route) => route.fulfill({ contentType: "text/javascript", body: bundle.outputFiles[0].text }));
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.evaluate(async (modulePath) => {
-    const { OutlineEditor, createGalleryState, reduceWorkspace, validOutline, edgeDistance, render } = await import(modulePath);
+    const { OutlineEditor, createGalleryState, reduceWorkspace, render } = await import(modulePath);
     const state = createGalleryState("draw-points");
     state.draw = { ...state.draw, tool: "outline", circles: [], outline: {
       closed: true, points: [{ x: 1, y: 1 }, { x: 3.5, y: 1 }, { x: 3.5, y: 2.5 }, { x: 1, y: 2.5 }],
@@ -247,7 +246,7 @@ test("selected area points support accessible numeric editing, keyboard use and 
       screenToMap: (x, y) => ({ x: x / 20, y: y / 20 }),
       offsetMapPoint: (point, dx, dy) => ({ x: point.x + dx, y: point.y + dy }),
     };
-    const editor = new OutlineEditor({ validOutline, edgeDistance });
+    const editor = new OutlineEditor();
     editor.attach(canvas, () => renderer, (intent) => {
       canvas.state = reduceWorkspace(canvas.state, intent);
       render(editor.render(), root);

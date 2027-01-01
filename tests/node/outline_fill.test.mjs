@@ -15,7 +15,7 @@ const geometry = await import(`data:text/javascript;base64,${Buffer.from(outputF
 const { edgeDistance, inOnePiece, insideOutline, outlineCircles } = geometry;
 
 const points = (...pairs) => pairs.map(([x, y]) => ({ x, y }));
-const fill = (outline) => outlineCircles(geometry, { closed: true, points: outline }, () => true);
+const fill = (outline) => outlineCircles({ closed: true, points: outline }, () => true);
 const turned = (outline, angle) => outline.map(({ x, y }) => ({
   x: 3 + x * Math.cos(angle) - y * Math.sin(angle), y: -2 + x * Math.sin(angle) + y * Math.cos(angle) }));
 const arms = (length, width) => points([0, 0], [length, 0], [length, width], [width, width], [width, length], [0, length]);

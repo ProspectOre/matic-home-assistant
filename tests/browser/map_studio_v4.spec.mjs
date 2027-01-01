@@ -299,8 +299,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     ["plans-space", "draw", false],
     ["plans-space", "draw", true],
     ["activity-space", "history", false],
-    ["draw-tools", "draw", false],
-    ["draw-tools", "draw", true],
+    // The editor and brush controls now share this import.
     ["outline-editor", "draw", false],
     ["outline-editor", "draw", true],
     ["diagnostics-panel", "robot", false],
@@ -403,7 +402,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("only Draw needs the outline editor", async ({ page }) => {
     const outlineRequests = [];
     page.on("request", (request) => {
-      if (request.url().includes("/chunks/outline-editor-")) outlineRequests.push(request.url());
+      if (/\/chunks\/(?:outline-editor|draw-tools)-/u.test(request.url())) outlineRequests.push(request.url());
     });
     await page.route("**/chunks/outline-editor-*.js", (route) => route.abort());
     const gallery = await loadGallery(page, { scenario: "ready" });
@@ -419,6 +418,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "draw" });
     });
     await expect(failure).toHaveCount(1);
+    expect(outlineRequests).toHaveLength(1);
   });
 
   test("Try again in Draw reloads into Draw, and Back works as after a fresh entry @safety", async ({ page }) => {
@@ -8750,7 +8750,7 @@ test("zone geometry and saved perimeter survive the authenticated backend round 
   const result = await page.evaluate(async () => {
     const m = await import("/zone-contract.js");
     const outline = { closed: true, points: [{x:1,y:1},{x:3,y:1},{x:3,y:3},{x:1,y:3}] };
-    const circles = m.outlineCircles(m, outline, () => true);
+    const circles = m.outlineCircles(outline, () => true);
     const inscribed = circles.every(c => m.insideOutline(c, outline.points) && outline.points.every((a,i) => m.edgeDistance(c,a,outline.points[(i+1)%4]) >= c.radius));
     const crossed = m.validOutline({closed:true,points:[outline.points[0],outline.points[2],outline.points[1],outline.points[3]]});
     const store = new m.WorkspaceStore(); store.replace(m.createGalleryState("draw"));
