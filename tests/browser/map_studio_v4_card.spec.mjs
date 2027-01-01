@@ -221,6 +221,23 @@ test("a robot that is gone or out of reach offers no button, and never another r
   await expect(button(card, "Clean everything")).toHaveCount(0);
 });
 
+test("@safety a mapless card notices Core finishing startup with the same unavailable vacuum", async ({ page }) => {
+  const card = await loadCard(page, { config: { show_map: false, entity: "vacuum.synthetic_robot" } });
+  await expect(button(card, "Clean everything")).toBeVisible();
+  await page.evaluate(() => {
+    const { hass, patch } = window.__card;
+    const id = "vacuum.synthetic_robot";
+    patch({ config: { ...hass.config, state: "STARTING" },
+      entities: { ...hass.entities, [id]: { platform: "matic_robot" } },
+      states: { [id]: { state: "unavailable", attributes: {} } } });
+  });
+  await expect(card.locator(".now-title")).toHaveText("Reconnecting to Home Assistant");
+  await page.evaluate(() => window.__card.patch({ config: { ...window.__card.hass.config, state: "RUNNING" } }));
+  await expect(card.locator(".now-title")).toHaveText("Robot offline");
+  await expect(card.getByRole("button")).toHaveCount(0);
+  expect(await calls(page)).toEqual([]);
+});
+
 for (const fresh of [false, true]) {
   test(`a card${fresh ? " opened" : ""} while Home Assistant starts waits for its robot, even when another is back first`, async ({ page }) => {
     const card = await loadCard(page, { config: { entity: "vacuum.synthetic_robot" } });

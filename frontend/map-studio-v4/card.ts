@@ -78,7 +78,7 @@ class MaticMapCardBody extends LitElement {
     const now = this.hass;
     if (!before || !now || changed.size > 1) return true;
     return before.localize !== now.localize || before.themes !== now.themes || before.entities !== now.entities
-      || before.connected !== now.connected || before.connection !== now.connection
+      || before.connected !== now.connected || before.connection !== now.connection || before.config?.state !== now.config?.state
       || before.user !== now.user || before.locale !== now.locale
       || (before.states !== now.states && Object.keys(now.entities ?? {})
         .some((id) => before.states?.[id] !== now.states?.[id] && isMatic(now, id)));

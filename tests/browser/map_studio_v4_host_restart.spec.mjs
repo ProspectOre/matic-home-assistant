@@ -177,6 +177,20 @@ test("a page opened while Home Assistant starts waits for the robot, and a remov
   await expect(panel.getByRole("link", { name: "Open integration settings" })).toBeVisible();
 });
 
+test("@safety Core can still report RUNNING when a reconnect clears the state list", async ({ page }) => {
+  const panel = await open(page);
+  const config = { state: "RUNNING" };
+  await expect(everything(panel)).toBeEnabled();
+  await host(page, { connected: false, config });
+  await expect(status(panel)).toHaveText("Reconnecting to Home Assistant");
+  await host(page, { states: {}, connected: true, config });
+  await expect(status(panel)).toHaveText("Reconnecting to Home Assistant");
+  await expect(everything(panel)).toBeDisabled();
+  await host(page, { config });
+  await expect(everything(panel)).toBeEnabled();
+  expect(await calls(page)).toBe(0);
+});
+
 for (const known of [false, true]) {
   test(`@safety a failed robot setup explains what is offline after Core starts (known: ${known})`, async ({ page }) => {
     const states = { "vacuum.synthetic": { state: "unavailable", attributes: { restored: true } } };

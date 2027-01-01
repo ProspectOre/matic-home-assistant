@@ -226,11 +226,11 @@ const robotChoices = (hass: HassLike | undefined, robots: ReadonlyMap<string, st
  * During startup HA can list a vacuum before its first state, or supply an
  * unavailable placeholder without an entry ID. A removed vacuum is unlisted.
  */
-const isStarting = (hass: HassLike | undefined, entityId: string): boolean =>
+export const isStarting = (hass: HassLike | undefined, entityId: string): boolean =>
   entityId.startsWith("vacuum.") && hass?.entities?.[entityId]?.platform === "matic_robot" && !maticEntryKey(hass.states?.[entityId]);
 
-export const hasStartingRobot = (hass: HassLike | undefined): boolean =>
-  Object.keys(hass?.entities ?? {}).some((entityId) => isStarting(hass, entityId));
+const hasStartingRobot = (hass: HassLike | undefined, unavailable = false): boolean =>
+  Object.keys(hass?.entities ?? {}).some(id => isStarting(hass, id) && (!unavailable || hass?.states?.[id]?.state === "unavailable"));
 
 // Match HA's own menu visibility. The drawer belongs to HA, and the panel
 // can be narrower than HA's viewport when the sidebar is docked.
@@ -281,6 +281,8 @@ export class HassAdapter {
     const language = hass?.selectedLanguage || hass?.language || "en";
     const userKey = safeUserKey(hass?.user?.id);
     const known = this.#projection;
+    // On reconnect HA can briefly pair the old RUNNING config with an
+    // empty state list. Only a reported unavailable vacuum is offline.
     const running = hass?.connected !== false && hass?.config?.state === "RUNNING";
     // The page keeps the robot it last knew, as it does while the connection itself is gone.
     // The dashboard card asks for a robot without a state by its entity (card.ts).
@@ -291,14 +293,15 @@ export class HassAdapter {
       // snapshot, including a robot that just started cleaning during reload.
       robots.set(known.entryKey, known.vacuumEntityId);
       return this.#settle({ ...known, robots: robotChoices(hass, robots, language),
-        host: { ...known.host, connected: false, robotConnected: false, robotCount: robots.size, waitingForRobot: running || undefined } });
+        host: { ...known.host, connected: false, robotConnected: false, robotCount: robots.size,
+          waitingForRobot: (running && states[known.vacuumEntityId]?.state === "unavailable") || undefined } });
     }
     const starting = !selectedVacuum && hasStartingRobot(hass);
 
     const { settings, details, metrics, history, nextSchedule } = reportsFor(entities, selectedEntryKey);
     const host = {
       connected: hass?.connected !== false && !starting,
-      waitingForRobot: (starting && running) || undefined,
+      waitingForRobot: (starting && running && hasStartingRobot(hass, true)) || undefined,
       administrator: hass?.user?.is_admin === true,
       robotConnected: selectedVacuum !== null
         && selectedVacuum.state !== "unavailable"
