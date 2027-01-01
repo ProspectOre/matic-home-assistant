@@ -568,6 +568,7 @@
     "v4_history_unavailable": "Map history is unavailable right now.",
     "v4_rooms_plans_unavailable": "Home Assistant couldn't load rooms and plans.",
     "v4_unknown": "Unknown",
+    "v4_photo_access": "Sign in to Home Assistant as an administrator to view this photo.",
     "v4_waiting_robot": "Waiting for the robot",
     "v4_home_reconnect": "You can clean once it's connected again.",
     "v4_yes": "Yes",

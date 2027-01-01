@@ -106,9 +106,16 @@ export class SpaceLinkOpener {
   // the link. Cancel returns to the same view, including any unsaved draft.
   get waiting(): boolean { return this.#waiting; }
 
-  waitingView() {
+  waitingView(retry: () => void) {
     if (!this.#waiting) return null;
     const localize = this.#panel.hass?.localize;
+    const { resources: { catalog }, host, rechecking } = this.#store.value;
+    if (this.#photo && host.connected && catalog.status === "error" && catalog.problem !== "no-loaded-robot") {
+      return html`<p role="alert">${catalog.problem === "access-required"
+        ? translate(localize, "v4_photo_access", "Sign in to Home Assistant as an administrator to view this photo.")
+        : translate(localize, "v4_map_load_failed", "Home Assistant couldn't load the map.")}</p>
+        <button type="button" class="ms-btn ms-btn--primary" ?disabled=${rechecking} @click=${retry}>${translate(localize, "v4_retry", "Try again")}</button>`;
+    }
     return html`<p role="status">${translate(localize, "v4_waiting_robot", "Waiting for the robot")}</p>`;
   }
 
@@ -124,6 +131,8 @@ export class SpaceLinkOpener {
     this.#steps = [];
     const link = this.#photo;
     this.#photo = null;
+    // Photos may still be reading the gallery after it accepted the target.
+    if (this.#store.value.linkedPhoto) this.#store.dispatch({ type: "transition", linkedPhoto: null });
     const current = link && photoLink();
     if (current && link.entryId === current.entryId && link.photoId === current.photoId) forgetPhotoLink();
   }
@@ -136,7 +145,7 @@ export class SpaceLinkOpener {
     if (!this.#panel.isConnected) return;
     // Back abandons the pending address. A confirmed draft departure
     // owns its target even if closing the dialog takes the query away.
-    if (!hash && this.#waiting && !this.#confirmed) return this.cancel();
+    if (!hash && (this.#store.value.linkedPhoto || (this.#waiting && !this.#confirmed))) return this.cancel();
     if (hash === "#photo") {
       const photo = photoLink();
       if (!photo || (this.#photo?.photoId === photo.photoId && this.#photo.entryId === photo.entryId)) return;
@@ -161,6 +170,7 @@ export class SpaceLinkOpener {
     if (!step || this.#following || !this.#panel.isConnected) return;
     const state = this.#store.value;
     if (this.#photo && this.#panel.hass?.user?.is_admin === false) return this.cancel();
+    if (this.#photo && state.resources.catalog.problem === "access-required") return this.#wait(true);
     if (this.#asked) {
       if (state.dialog === "discardDraft") return;
       if ("room" in step || needsDraftConfirmation(state, step)) return this.cancel();

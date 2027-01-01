@@ -245,6 +245,53 @@ test("@safety Back abandons a notification while the selected map is loading", a
   expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
 });
 
+test("@safety Back cancels a notification that the open gallery is still reading", async ({ page }) => {
+  const panel = await mount(page, null);
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
+  await panel.evaluate(el => {
+    const fetch = el.hass.fetchWithAuth.bind(el.hass);
+    el.hass = { ...el.hass, fetchWithAuth: async (path, ...args) => {
+      if (path.endsWith("/photo_gallery/synthetic-entry")) await new Promise(resolve => { window.releaseGallery = resolve; });
+      return fetch(path, ...args);
+    } };
+  });
+  await openPhotos(panel);
+  await expect.poll(() => page.evaluate(() => !!window.releaseGallery)).toBe(true);
+  await notify(panel);
+  const pending = () => panel.evaluate(el => el.getWorkspaceSnapshot().linkedPhoto?.photoId ?? null);
+  await expect.poll(pending).toBe("q65");
+  await page.evaluate(() => history.back());
+  await expect.poll(pending).toBeNull();
+  await page.evaluate(() => window.releaseGallery());
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await expect(gallery.locator(".shot").first()).toBeVisible();
+  await expect(gallery.getByRole("dialog")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__photoReads ?? [])).not.toContain(`${ROUTE}/q65`);
+});
+
+for (const status of [401, 403]) {
+  test(`@safety a photo notification can retry denied access (${status})`, async ({ page }) => {
+    const { panelTag } = await installPanelFixture(page, { photoGallery: GALLERY });
+    await page.evaluate(status => {
+      const panel = window.__panelFixture.createPanel();
+      const fetch = panel.hass.fetchWithAuth.bind(panel.hass);
+      panel.hass = { ...panel.hass, fetchWithAuth: async (path, ...args) =>
+        path.endsWith("slam_entries") && !window.allowCatalog ? new Response(null, { status }) : fetch(path, ...args) };
+      history.replaceState(null, "", "/matic-map?entry=synthetic-entry&photo=q65");
+      document.body.append(panel);
+    }, status);
+    const panel = page.locator(panelTag);
+    const dialog = panel.getByRole("dialog", { name: "Matic Map" });
+    await expect(dialog.getByRole("alert")).toContainText("administrator");
+    expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+    await page.evaluate(() => { window.allowCatalog = true; });
+    await dialog.getByRole("button", { name: "Try again" }).click();
+    await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall · /);
+    expect(await address(page)).toBe("/matic-map");
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
+
 test("@safety removing a notification target during catalog loading frees the other robot", async ({ page }) => {
   const { panel, other } = await withSecondRobot(page);
   await page.evaluate(() => window.__panelFixture.deferNextCatalog());

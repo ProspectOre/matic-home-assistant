@@ -568,6 +568,7 @@
     "v4_history_unavailable": "L’historique des cartes n’est pas disponible pour le moment.",
     "v4_rooms_plans_unavailable": "Home Assistant n’a pas pu charger les pièces et les plans.",
     "v4_unknown": "Inconnu",
+    "v4_photo_access": "Connectez-vous à Home Assistant avec un compte administrateur pour voir cette photo.",
     "v4_waiting_robot": "En attente du robot",
     "v4_home_reconnect": "Vous pourrez nettoyer une fois la connexion rétablie.",
     "v4_yes": "Oui",

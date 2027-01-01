@@ -516,7 +516,7 @@ class MaticMapPanelV4 extends LitElement {
     // The default robot is not a substitute for a device link, even while
     // the code that resolves the link is in flight or has failed to load.
     const waiting = this.#linkHash && (this.#linkHash === "#photo" || this.#linkHash.startsWith("#robot/") || this.#linkModule.status === "failed")
-      ? chunkStatus(this.#linkModule.status, this.hass?.localize, this.#retryLink) : this.#spaceLink?.waitingView();
+      ? chunkStatus(this.#linkModule.status, this.hass?.localize, this.#retryLink) : this.#spaceLink?.waitingView(() => this.#effects?.executeAction("recheck-status"));
     return html`
       ${waiting ? html`<dialog class="waiting" aria-label="Matic Map" @cancel=${this.#cancelLink}>
         ${waiting}
