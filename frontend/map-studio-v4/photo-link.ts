@@ -1,12 +1,15 @@
 /**
  * A link to one photo, /matic-map?entry=<entry id>&photo=<photo id>, such as
  * a photo check's notification opens. It stays in the address until Photos
- * shows the photo, so a link that arrives before the map is in still opens it.
+ * takes the request, so a link that arrives before the map is in still opens it.
  */
 export interface PhotoLink {
   readonly entryId: string;
   readonly photoId: string;
 }
+
+/** Only the linked gallery can acknowledge a request, including a missing photo. */
+export const PHOTO_LINK_HANDLED = "matic-photo-link-handled";
 
 export const photoLink = (): PhotoLink | null => {
   if (!location.search) return null;

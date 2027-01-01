@@ -2,7 +2,7 @@ import { html, type LitElement } from "lit";
 import type { HassLike, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { needsDraftConfirmation } from "./draft-navigation";
 import { SHELL_TAG } from "./element-tags";
-import { photoLink, forgetPhotoLink, type PhotoLink } from "./photo-link";
+import { PHOTO_LINK_HANDLED, photoLink, forgetPhotoLink, type PhotoLink } from "./photo-link";
 import { robotPending } from "./robot-link";
 import { translate } from "./localize";
 import type { MaticMapShellV4 } from "./shell";
@@ -87,12 +87,19 @@ export class SpaceLinkOpener {
   #waiting = false;
   #photo: PhotoLink | null = null;
   #asked = false;
+  #confirmed = false;
   #following = false;
 
   constructor(store: WorkspaceStore, panel: LitElement & { hass?: HassLike }) {
     this.#store = store;
     this.#panel = panel;
     store.subscribe(() => this.#next());
+    panel.addEventListener(PHOTO_LINK_HANDLED, (event) => {
+      const link = store.value.linkedPhoto;
+      if (link && link === (event as CustomEvent<PhotoLink>).detail) {
+        store.dispatch({ type: "transition", linkedPhoto: null });
+      }
+    });
   }
 
   // Keep the previous robot's controls out of reach until HA has resolved
@@ -113,6 +120,7 @@ export class SpaceLinkOpener {
 
   cancel(): void {
     this.#wait(false);
+    this.#confirmed = false;
     this.#steps = [];
     const link = this.#photo;
     this.#photo = null;
@@ -126,6 +134,9 @@ export class SpaceLinkOpener {
 
   check(hash: string): void {
     if (!this.#panel.isConnected) return;
+    // Back abandons the pending address. A confirmed draft departure
+    // owns its target even if closing the dialog takes the query away.
+    if (!hash && this.#photo && this.#waiting && !this.#confirmed) return this.cancel();
     if (hash === "#photo") {
       const photo = photoLink();
       if (!photo || (this.#photo?.photoId === photo.photoId && this.#photo.entryId === photo.entryId)) return;
@@ -149,12 +160,13 @@ export class SpaceLinkOpener {
     const step = this.#steps[0];
     if (!step || this.#following || !this.#panel.isConnected) return;
     const state = this.#store.value;
-    if (this.#photo && (!state.owner || !state.optionalUiReady)) return;
+    if (this.#photo && this.#panel.hass?.user?.is_admin === false) return this.cancel();
     if (this.#asked) {
       if (state.dialog === "discardDraft") return;
       if ("room" in step || needsDraftConfirmation(state, step)) return this.cancel();
       if (!landed(state, step)) return;
       this.#asked = false;
+      this.#confirmed = true;
       return this.#advance();
     }
     const starting = state.coherence === "booting" || state.coherence === "verifying";
@@ -174,10 +186,19 @@ export class SpaceLinkOpener {
         }
         return;
       }
+      if (this.#photo && landed(state, step)) {
+        // A registered placeholder can keep the last robot's entry and map.
+        // Wait for that robot only if the notification actually targets it.
+        if (!state.host.connected) return this.#wait(true);
+        this.#wait(false);
+        return this.#advance();
+      }
       this.#wait(false);
     } else if (this.#photo) {
       if (state.selection.entryId !== this.#photo.entryId) return this.cancel();
-      if (state.resources.entry?.entryId !== this.#photo.entryId) return;
+      if (!state.host.connected || !state.optionalUiReady || state.owner?.entryKey !== this.#photo.entryId
+        || state.resources.entry?.entryId !== this.#photo.entryId) return this.#wait(true);
+      this.#wait(false);
     } else if (starting && !("type" in step && step.type === "open-space" && step.space === "home")) return;
     if ("room" in step ? state.workflow !== "none" : step.type === "open-workflow" && landed(state, step)) {
       return "room" in step ? this.cancel() : this.#advance();
@@ -219,10 +240,10 @@ export class SpaceLinkOpener {
     // query before the gallery mounts. Keep its target for this visit only.
     if (!this.#steps.length && this.#photo) {
       const link = this.#photo;
-      this.#photo = null;
+      this.cancel();
       const state = this.#store.value;
       if (state.workflow === "photos" && state.selection.entryId === link.entryId) {
-        this.#store.dispatch({ type: "transition", linkedPhotoId: link.photoId });
+        this.#store.dispatch({ type: "transition", linkedPhoto: link });
       }
     }
     this.#next();

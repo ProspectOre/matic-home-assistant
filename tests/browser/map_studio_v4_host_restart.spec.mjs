@@ -91,7 +91,10 @@ test("a restart never asks for a robot or calls the map missing, and keeps the l
     expect(await panel.evaluate((element) => {
       const { host, map, robots, resources } = element.getWorkspaceSnapshot();
       return { host, map: map.available, robots: robots.length, scene: !!resources.scene.value };
-    })).toEqual({ host: { connected: false, administrator: true, robotConnected: true, robotCount: 1 }, map: true, robots: 1, scene: true });
+    })).toEqual({ host: { connected: false, administrator: true, robotConnected: false, robotCount: 1 }, map: true, robots: 1, scene: true });
+    await expect(everything(panel)).toBeDisabled();
+    await everything(panel).dispatchEvent("click");
+    expect(await calls(page)).toBe(0);
   });
   await expect(everything(panel)).toBeEnabled();
 });

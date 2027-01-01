@@ -12,7 +12,7 @@ import { onPhotoDeleted, withoutPhoto } from "./photo-deletions";
 import { cleanTripTitle, momentName } from "./clean-photos";
 import { downloadName, earlierOfSamePlace, withStar } from "./photo-compare";
 import type { GalleryPhoto, GalleryRoute, GalleryViewpoint, PhotoAlbum, PhotoGallery } from "./photo-gallery-data";
-import { forgetPhotoLink, photoLink } from "./photo-link";
+import { PHOTO_LINK_HANDLED, type PhotoLink } from "./photo-link";
 import { lastOfRoute } from "./photo-route-list";
 import type { Translate } from "./plan-copy";
 import { readPhotoPreview } from "./photo-preview-cache";
@@ -55,6 +55,7 @@ export class MaticPhotoGalleryV4 extends LitElement {
     sessionKey: { attribute: false },
     mapData: { attribute: false },
     entryId: { attribute: false },
+    linkedPhoto: { attribute: false },
     localize: { attribute: false },
     dates: { attribute: false },
     emit: { attribute: false },
@@ -187,6 +188,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   entryId: string | null = null;
   // Activity opens a fresh gallery. Its selection must never enter browser history.
   initialPhotoId: string | null = null;
+  linkedPhoto: PhotoLink | null = null;
   #initialConsumed = false;
   localize?: Localize;
   dates?: DateFormat;
@@ -259,6 +261,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this._starredOnly = false;
       this._linkMissing = false;
       void this.#read();
+    } else if (changed.has("linkedPhoto") && this.linkedPhoto) {
+      void this.#openLinked();
     }
   }
 
@@ -274,15 +278,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     }
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    // Home Assistant fires this when it navigates an open panel to a new link.
-    window.addEventListener("location-changed", this.#linkArrived);
-  }
-
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    window.removeEventListener("location-changed", this.#linkArrived);
     this.#reset();
   }
 
@@ -327,7 +324,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       // Start the requested photo before spending connections on thumbnails.
       const requested = !this.#initialConsumed ? this.initialPhotoId : null;
       this.#initialConsumed = true;
-      if (photoLink()?.entryId === entryId) await this.#openLinked(true);
+      if (this.linkedPhoto?.entryId === entryId) await this.#openLinked(true);
       else if (requested) await this.#openLinked(true, requested);
       else {
         this.#readCovers();
@@ -473,21 +470,21 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     return sections;
   }
 
-  readonly #linkArrived = (): void => void this.#openLinked();
-
   /**
    * Opens the photo a link names, with its tile in the grid, and forgets the
    * link. A photo taken since the last read reads the photos again first.
    */
   async #openLinked(fresh = false, requested?: string): Promise<void> {
     if (this.runViewer) return;
-    const link = requested ? { entryId: this.entryId, photoId: requested } : photoLink();
+    const link = requested ? { entryId: this.entryId, photoId: requested } : this.linkedPhoto;
     if (!link || link.entryId !== this.entryId || !this._gallery) return;
     this._roomFilter = null;
     this._starredOnly = false;
     const linked = this.#photos().find((photo) => photo.id === link.photoId);
     if (!linked && !fresh) return this.#read();
-    if (!requested) forgetPhotoLink();
+    if (!requested) this.dispatchEvent(new CustomEvent(PHOTO_LINK_HANDLED, {
+      detail: link, bubbles: true, composed: true,
+    }));
     this._linkMissing = !linked;
     const older = this.#olderPhotos();
     if (!linked) {

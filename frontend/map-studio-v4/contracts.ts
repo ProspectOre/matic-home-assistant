@@ -1,3 +1,4 @@
+import type { PhotoLink } from "./photo-link";
 import type { PhotoTap, RouteMarks } from "./photo-route-marks";
 import type { AreaOutline } from "./area-outline";
 import type { ManualRoomSequencePreview, QueueSnapshot } from "./backend-contracts";
@@ -531,8 +532,8 @@ export interface ViewState {
   readonly workflow: Workflow;
   readonly floorOrigin?: Workflow;
   readonly photoFromActivity?: boolean;
-  /** The notification survives stepping back over a dialog, only for this visit to Photos. */
-  readonly linkedPhotoId?: string | null;
+  /** A notification awaiting its first read in Photos, even after a draft dialog has closed. */
+  readonly linkedPhoto?: PhotoLink | null;
   /** The last workflow open in each space; a space opens where it was left. */
   readonly places: Readonly<Record<Space, Workflow>>;
   /** The space robot settings were opened from, and return to. */

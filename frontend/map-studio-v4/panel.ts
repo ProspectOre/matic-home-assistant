@@ -136,6 +136,7 @@ class MaticMapPanelV4 extends LitElement {
     // A link wins over the workflow a Try again reload would resume. The
     // shell takes the resume before the link's module loads.
     if (this.#linkTarget(location.hash)) takeResume();
+    for (const event of ["popstate", "location-changed"]) window.addEventListener(event, () => this.#followLink(""), options);
     window.addEventListener("hashchange", (event) => this.#followLink(new URL(event.newURL).hash), options);
     this.addEventListener(POSE_MOTION_EVENT, (event) => {
       event.stopPropagation();
@@ -171,10 +172,10 @@ class MaticMapPanelV4 extends LitElement {
 
   #followLink(hash = location.hash): void {
     hash = this.#linkTarget(hash);
-    if (!hash) return;
     if (this.#spaceLink) return this.#spaceLink.check(hash);
+    if (!hash && this.#linkHash !== "#photo") return;
     this.#linkHash = hash;
-    this.#linkModule.request();
+    if (hash) this.#linkModule.request();
     this.requestUpdate();
   }
 
