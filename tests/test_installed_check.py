@@ -582,12 +582,21 @@ async def test_client_authenticates_and_matches_replies_by_id(
                 )
         return socket
 
-    async def asset(_: web.Request) -> web.Response:
+    async def asset(request: web.Request) -> web.Response:
+        assert "Authorization" not in request.headers
         return web.Response(body=b"icons")
+
+    async def plans(request: web.Request) -> web.Response:
+        if request.headers.get("Authorization") != "Bearer token":
+            raise web.HTTPUnauthorized
+        if request.match_info["entry"] == "redirect":
+            raise web.HTTPFound("/asset.js")
+        return web.json_response({"plans": []})
 
     app = web.Application()
     app.router.add_get("/api/websocket", websocket)
     app.router.add_get("/asset.js", asset)
+    app.router.add_get("/api/matic_robot/plans/{entry}", plans)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0)
@@ -618,6 +627,10 @@ async def test_client_authenticates_and_matches_replies_by_id(
             with pytest.raises(CheckFailed, match="fails failed"):
                 await ha.call("fails")
             assert await ha.get("/asset.js") == (200, b"icons")
+            response, _ = await ha.get("/api/matic_robot/plans/robot_entry")
+            assert response == 200
+            response, _ = await ha.get("/api/matic_robot/plans/redirect")
+            assert response == 302
             ha.poll_interval = 0
             assert await ha.wait_until_running() == "2026.10.4"
             await ha.close()

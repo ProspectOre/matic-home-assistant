@@ -378,10 +378,14 @@ class HomeAssistant:
         return reply.get("result")
 
     async def get(self, path: str) -> tuple[int, bytes]:
-        """Fetch one served path."""
+        """Authenticate the local plan read only. Assets stay public."""
+        plans = re.fullmatch(r"/api/matic_robot/plans/[A-Za-z0-9_-]+", path)
+        headers = {"Authorization": f"Bearer {self._token}"} if plans else {}
         try:
             async with asyncio.timeout(self.request_timeout):
-                async with self._session.get(f"{self._url}{path}") as response:
+                async with self._session.get(
+                    f"{self._url}{path}", headers=headers, allow_redirects=not plans
+                ) as response:
                     return response.status, await response.read()
         except TimeoutError:
             raise CheckFailed(f"Home Assistant did not serve {path} in time") from None
