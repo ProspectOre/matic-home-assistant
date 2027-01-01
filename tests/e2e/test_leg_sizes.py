@@ -15,8 +15,7 @@ from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
-from custom_components.matic_robot import managed_run, session, stop_return
-from custom_components.matic_robot.client import hermes_collections, hermes_connection
+from custom_components.matic_robot import managed_run, stop_return
 from custom_components.matic_robot.const import DOMAIN
 
 from .hermes_sim import DOCK_PAYLOAD, STOP_PAYLOAD, RunningSimulator, SimulatedRobot
@@ -233,9 +232,7 @@ async def test_lost_contact_sends_nothing(
     monkeypatch: pytest.MonkeyPatch,
     rooms: tuple[str, ...],
 ) -> None:
-    monkeypatch.setattr(hermes_collections, "RPC_TIMEOUT", 0.2)
-    monkeypatch.setattr(hermes_connection, "RPC_TIMEOUT", 0.2)
-    monkeypatch.setattr(session, "STATE_PROBE_INTERVAL_SECONDS", 0.2)
+    # Cutting the link closes the connection and refuses new dials immediately.
     monkeypatch.setattr(managed_run, "RECONNECT_SECONDS", 0.5)
     await _start(plan, rooms)
     received = robot.received()

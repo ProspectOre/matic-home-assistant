@@ -380,7 +380,7 @@ async def test_partial_proof_survives_real_remaining_timeout(
         asdict(CleaningRoom("hall", "Hall", "vacuum", "standard"))
     )
     checkpoint["verification_deadline"] = (
-        dt_util.utcnow() + timedelta(seconds=0.05)
+        dt_util.utcnow() + timedelta(seconds=60)
     ).isoformat()
     checkpoint["stop_intent"] = stop
     manager.repository.robot("serial")["last_run"]["room_count"] = 2
@@ -388,11 +388,53 @@ async def test_partial_proof_survives_real_remaining_timeout(
     entry.runtime_data.client.async_get_cleaning_session_records.return_value = (
         completed_record(),
     )
-    await async_recover_managed_run(hass, entry, "serial")
+    events = record_events(
+        hass, "matic_robot_room_ended_unverified", "matic_robot_room_cancelled"
+    )
+
+    # Expire the timer at the first retry so a slow checkpoint write cannot
+    # prevent the initial history read.
+    timer = asyncio.timeout(60)
+
+    async def expire_on_retry(delay):
+        timer.reschedule(asyncio.get_running_loop().time())
+        await asyncio.sleep(delay)
+
+    with patch(
+        "custom_components.matic_robot.managed_observation.asyncio", wraps=asyncio
+    ) as clock:
+        clock.timeout.return_value = timer
+        clock.sleep.side_effect = expire_on_retry
+        async with asyncio.timeout(5):
+            await async_recover_managed_run(hass, entry, "serial")
+    clock.timeout.assert_called_once()
+    (remaining,) = clock.timeout.call_args.args
+    assert 0 < remaining <= 60
+    if stop:
+        # Smart Stop removed the unvisited hall, so the first record is complete.
+        clock.sleep.assert_not_called()
+        assert not timer.expired()
+    else:
+        assert timer.expired()
     run = manager.history.snapshot("serial")["last_run"]
     assert run["completed_room_count"] == 1
     assert run["outcome"] == ("cancelled" if stop else "unverified")
     assert run["reason_code"] == ("managed_stop" if stop else "partial_native_result")
+    await hass.async_block_till_done()
+    assert [
+        (event.event_type, event.data["room_id"], event.data["reason_code"])
+        for event in events
+    ] == [
+        (
+            "matic_robot_room_cancelled",
+            "hall",
+            "managed_cancelled",
+        )
+        if stop
+        else ("matic_robot_room_ended_unverified", "hall", "unverified_completion")
+    ]
+    rooms = manager.repository.robot("serial")["rotations"]["plan"]["rooms"]
+    assert rooms["hall"]["last_result"] == ("cancelled" if stop else "ended_unverified")
     entry.runtime_data.client.async_send_user_command.assert_not_awaited()
 
 
@@ -540,47 +582,6 @@ async def test_recovered_credit_keeps_the_robot_session(hass, recovery_state):
     assert [receipt.get("session_hash") for receipt in receipts] == [
         native_session_hash(b"finished")
     ]
-
-
-@pytest.mark.parametrize("stop", [None, "after_room"])
-async def test_recovery_closes_an_unproven_room_as_the_leg_runner_does(
-    hass, recovery_state, stop
-):
-    """A room the history leaves due ends unverified; on a Smart Stop the run
-    cancels each room the robot never entered."""
-    manager, entry, checkpoint, _ = recovery_state
-    checkpoint["rooms"].append(
-        asdict(CleaningRoom("hall", "Hall", "vacuum", "standard"))
-    )
-    checkpoint["verification_deadline"] = (
-        dt_util.utcnow() + timedelta(seconds=0.05)
-    ).isoformat()
-    checkpoint["stop_intent"] = stop
-    manager.repository.robot("serial")["last_run"]["room_count"] = 2
-    await manager.recovery.async_set_recovery_checkpoint("serial", "run", checkpoint)
-    entry.runtime_data.client.async_get_cleaning_session_records.return_value = (
-        completed_record(),
-    )
-    events = record_events(
-        hass, "matic_robot_room_ended_unverified", "matic_robot_room_cancelled"
-    )
-    await async_recover_managed_run(hass, entry, "serial")
-    await hass.async_block_till_done()
-    assert [
-        (event.event_type, event.data["room_id"], event.data["reason_code"])
-        for event in events
-    ] == [
-        (
-            "matic_robot_room_cancelled",
-            "hall",
-            "managed_cancelled",
-        )
-        if stop
-        else ("matic_robot_room_ended_unverified", "hall", "unverified_completion")
-    ]
-    rooms = manager.repository.robot("serial")["rotations"]["plan"]["rooms"]
-    assert rooms["hall"]["last_result"] == ("cancelled" if stop else "ended_unverified")
-    entry.runtime_data.client.async_send_user_command.assert_not_awaited()
 
 
 @pytest.mark.parametrize("during_write", [False, True])
