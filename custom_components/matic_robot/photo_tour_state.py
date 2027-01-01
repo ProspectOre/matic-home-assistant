@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+from datetime import datetime
+
 from .client import RobotOperationalState, room_name_key
 
 # The robot reports this code while it waits at a Go to room destination,
@@ -22,33 +25,63 @@ def busy(state: RobotOperationalState) -> bool:
     return state.cleaning or state.paused or (state.returning and not parked(state))
 
 
-def free(state: RobotOperationalState, arrivals: list[str]) -> bool:
-    """Return whether the robot is still where the check found or left it."""
-    return left_parked(state, arrivals[-1]) if arrivals else not busy(state)
+@dataclass(slots=True)
+class TourObservations:
+    """Track the starting location, departures and unanswered snaps for one trip."""
 
+    origin: str | None = None
+    parked_origin: str | None = None
+    set_out: bool = False
+    unanswered: list[datetime] = field(default_factory=list)
+    _started: bool = False
 
-def never_left(state: RobotOperationalState, origin: str | None) -> bool:
-    """Return whether a robot that reached no stop is still where it started.
+    def may_visit(self, state: RobotOperationalState, arrivals: list[str]) -> bool:
+        """Check control again just before each drive, including after a miss."""
+        if arrivals:
+            return left_parked(state, arrivals[-1])
+        if self._started:
+            return self.never_left(state)
+        if busy(state):
+            return False
+        self._started = True
+        self.origin = state.current_area or self.origin
+        if parked(state):
+            self.parked_origin = state.current_area
+        return True
 
-    One parked anywhere else may have been sent there by someone else.
-    """
-    return not busy(state) and (
-        state.is_charging or same_area(state.current_area, origin)
-    )
+    def observe(self, state: RobotOperationalState) -> None:
+        """A different parked location also proves departure between polls."""
+        self.set_out |= not (
+            state.is_charging or left_parked(state, self.parked_origin)
+        )
+
+    def never_left(self, state: RobotOperationalState) -> bool:
+        """Only retry from the original area or a dock the robot never left."""
+        area = None if self.set_out else self.parked_origin
+        return not taken_over(state, area, set_out=self.set_out) and (
+            state.is_charging or same_area(state.current_area, self.origin)
+        )
+
+    def is_late(self, captured_at: datetime) -> bool:
+        """An older snap ends halfway to the next, allowing for clock skew."""
+        if len(self.unanswered) < 2:
+            return False
+        earlier, latest = self.unanswered[-2:]
+        return captured_at < earlier + (latest - earlier) / 2
 
 
 def taken_over(
     state: RobotOperationalState, area: str | None, *, set_out: bool
 ) -> bool:
-    """Return whether a robot a check has let go of was given something else.
+    """Refuse a new task when the robot left the check's last known stop.
 
-    ``area`` is the last one the check reached. A robot that set out is parked
-    there; one that is driving, home again or parked elsewhere was sent there
-    by someone else.
+    A whole trip can fall between polls. A new parked location is evidence
+    on its own, even if no sample ever showed the robot driving.
     """
-    return busy(state) or (
-        set_out
-        and (state.is_charging or (parked(state) and not left_parked(state, area)))
+    return (
+        busy(state)
+        or ((set_out or area is not None) and state.is_charging)
+        or (parked(state) and not left_parked(state, area))
     )
 
 

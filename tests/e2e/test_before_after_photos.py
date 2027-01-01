@@ -313,7 +313,10 @@ async def test_a_clean_from_the_matic_app_keeps_the_robot(
     assert plan.coverage_commands() == []
 
 
-@pytest.mark.parametrize("sent", ["home", "home and docked", "to another room"])
+@pytest.mark.parametrize(
+    "sent",
+    ["home", "home and docked", "to another room", "parked before the first poll"],
+)
 async def test_a_robot_sent_elsewhere_during_the_photos_is_left_alone(
     plan: PlanRun, robot: SimulatedRobot, sent: str
 ) -> None:
@@ -323,14 +326,17 @@ async def test_a_robot_sent_elsewhere_during_the_photos_is_left_alone(
     def end() -> None:
         if sent == "home and docked":
             robot.arrive_at_dock()
-        elif sent == "to another room":
+        elif sent in {"to another room", "parked before the first poll"}:
             robot.current_area = "Kitchen"
             robot._set_phase(Phase.PARKED)
 
     async def set_out(*_args: object) -> None:
         # Someone sends the robot elsewhere while it drives to the room.
         robot._set_phase(Phase.RETURNING)
-        plan.hass.loop.call_later(0.1, end)
+        if sent == "parked before the first poll":
+            end()
+        else:
+            plan.hass.loop.call_later(0.1, end)
 
     with patch.object(RobotControls, "async_go_to_room", set_out):
         start = plan.hass.async_create_task(

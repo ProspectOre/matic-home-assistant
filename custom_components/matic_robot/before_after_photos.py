@@ -161,7 +161,11 @@ class BeforeAfterPhotos:
         except MaticError:
             return None
         if (
-            taken_over(state, check.area, set_out=check.set_out)
+            taken_over(
+                state,
+                check.area if check.set_out else check.parked_origin,
+                set_out=check.set_out,
+            )
             or control.motion_generation(self._serial) != generation
         ):
             raise _taken_over()

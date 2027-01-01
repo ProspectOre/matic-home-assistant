@@ -872,7 +872,7 @@ async def test_tour_rechecks_robot_after_schedule_refresh(
             entry,
             "vacuum.matic",
             photo_tours._Shot(TourStop(room="Kitchen"), "Kitchen"),
-            *([], "album", photo_tours._Seen()),
+            *([], "album", photo_tour_state.TourObservations()),
         )
 
     assert raised.value.translation_key == expected

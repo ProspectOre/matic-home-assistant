@@ -248,6 +248,36 @@ async def test_a_robot_sent_elsewhere_before_the_first_stop_is_left_alone() -> N
     assert [name for _, name, _ in _commands(hass)] == ["go_to_room"]
 
 
+async def test_parking_in_the_docks_room_is_still_a_change_of_task() -> None:
+    # The last area report is Study. Going from charging to parked there
+    # cannot be mistaken for a robot that stayed on its dock.
+    robot = _Robot({"Den": _parked_in("Study")})
+    failed, hass, _ = await _check(robot, ["Den", "Kitchen"])
+    assert isinstance(failed, PhotoCheckFailed)
+    assert failed.check.set_out
+    assert [name for _, name, _ in _commands(hass)] == ["go_to_room"]
+
+
+async def test_a_new_destination_after_a_miss_stops_the_next_drive(monkeypatch) -> None:
+    robot = _Robot({"Den": DOCKED})
+    photograph = photo_tours._async_photograph
+    visits = 0
+
+    async def interrupt(*args):
+        nonlocal visits
+        visits += 1
+        if visits == 2:
+            robot.state = _parked_in("Hall")
+        return await photograph(*args)
+
+    monkeypatch.setattr(photo_tours, "_async_photograph", interrupt)
+    failed, hass, _ = await _check(robot, ["Den", "Kitchen"])
+    assert visits == 2
+    assert isinstance(failed, PhotoCheckFailed)
+    assert failed.translation_key == "photo_tour_robot_busy"
+    assert [name for _, name, _ in _commands(hass)] == ["go_to_room"]
+
+
 @pytest.mark.parametrize("start", [DOCKED, _parked_in("Study")])
 async def test_a_robot_that_never_left_is_sent_to_the_second_stop(start) -> None:
     robot = _Robot({"Den": start})

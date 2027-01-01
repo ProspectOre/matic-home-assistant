@@ -27,6 +27,8 @@ class PhotoCheck:
     # Whether the robot set out, and the last area it reached.
     set_out: bool = False
     area: str | None = None
+    # A robot already parked before the trip can still be at that same spot.
+    parked_origin: str | None = None
 
 
 class PhotoCheckFailed(HomeAssistantError):

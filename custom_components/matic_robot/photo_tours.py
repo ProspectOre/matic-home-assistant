@@ -7,7 +7,6 @@ import logging
 import math
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime
 from time import monotonic
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
@@ -41,7 +40,7 @@ from .photo_check_result import (
 from .photo_links import photo_map_url, photo_preview_url, photo_url
 from .photo_records import CheckShot, CleanPhoto
 from .photo_tour_schedule import MAX_TOUR_SECONDS, async_check_schedule
-from .photo_tour_state import arrived_at, free, left_parked, never_left, parked
+from .photo_tour_state import TourObservations, arrived_at, left_parked, parked
 from .plan_model import resolve_room_reference
 from .robot_controls import RobotControls
 from .service_names import SERVICE_RETURN_TO_BASE
@@ -291,16 +290,6 @@ class _TourQuestion:
 
 
 @dataclass(slots=True)
-class _Seen:
-    """What the check has seen on its way that decides whether it goes on."""
-
-    # When each snap that has no photo yet was sent.
-    unanswered: list[datetime] = field(default_factory=list)
-    # It was off its dock, so one that charges again was sent home.
-    set_out: bool = False
-
-
-@dataclass(slots=True)
 class _Tour:
     """One running tour: where it is allowed to go and where it has been."""
 
@@ -317,11 +306,9 @@ class _Tour:
     route_id: str | None = None
     clean: CleanTrip | None = None
     album: str = field(default_factory=lambda: uuid4().hex)
-    # The area the robot reported when the check set off.
-    origin: str | None = None
     # The area the robot reported at each stop it reached.
     arrivals: list[str] = field(default_factory=list)
-    seen: _Seen = field(default_factory=_Seen)
+    seen: TourObservations = field(default_factory=TourObservations)
     photos: list[dict[str, Any]] = field(default_factory=list)
     # By the stop's index.
     missed: dict[int, MissedStop] = field(default_factory=dict)
@@ -344,7 +331,13 @@ class _Tour:
     def result(self) -> PhotoCheck:
         area = self.arrivals[-1] if self.arrivals else None
         set_out = self.seen.set_out or area is not None
-        return PhotoCheck(self.photos, list(self.missed.values()), set_out, area)
+        return PhotoCheck(
+            self.photos,
+            list(self.missed.values()),
+            set_out,
+            area,
+            self.seen.parked_origin,
+        )
 
     def stop_states(self) -> list[dict[str, Any]]:
         """Name each stop and say whether its photos are saved, for Matic Map."""
@@ -515,7 +508,7 @@ class _Tour:
             _last_tour_started[self.entry.entry_id] = monotonic()
         self.started = True
         operational = self.entry.runtime_data.session.state.value.operational
-        self.origin = operational.current_area
+        self.seen.origin = operational.current_area
         try:
             for position, shot in enumerate(self.shots):
                 self.position = position
@@ -566,8 +559,7 @@ class _Tour:
             self.arrivals.append(state.current_area)
             return True
         if not self.arrivals:
-            gone_home = self.seen.set_out and state.is_charging
-            return not gone_home and never_left(state, self.origin)
+            return self.seen.never_left(state)
         return left_parked(state, self.arrivals[-1])
 
     def operation_timeout(self) -> asyncio.Timeout:
@@ -654,7 +646,7 @@ async def _async_photograph(
     shot: _Shot,
     arrivals: list[str],
     album: str,
-    seen: _Seen,
+    seen: TourObservations,
 ) -> PhotoRecord:
     client = entry.runtime_data.client
     robot = RobotControls(hass, entry, entity_id)
@@ -670,7 +662,7 @@ async def _async_photograph(
         raise _error("photo_tour_low_battery", battery=str(battery))
     # Between stops the tour leaves the robot parked where it took the last
     # photo. A robot that has moved since was given something else to do.
-    if not free(state, arrivals):
+    if not seen.may_visit(state, arrivals):
         raise _error("photo_tour_robot_busy")
     # A parked robot shows it has set off only by leaving the parked state,
     # unless it is away from the viewpoint's spot or heading before it is sent.
@@ -686,7 +678,7 @@ async def _async_photograph(
     label = shot.viewpoint.name if shot.viewpoint is not None else room_area
 
     async def at_stop(candidate: RobotOperationalState) -> bool:
-        seen.set_out |= not (parked(candidate) or candidate.is_charging)
+        seen.observe(candidate)
         if not arrived_at(candidate, room_area):
             return False
         return shot.viewpoint is None or _at_viewpoint(
@@ -694,6 +686,7 @@ async def _async_photograph(
         )
 
     async def left(candidate: RobotOperationalState) -> bool:
+        seen.observe(candidate)
         return not parked(candidate)
 
     if must_leave:
@@ -745,7 +738,7 @@ async def _async_photograph(
         if shots := [
             photo
             for photo in photos.album(album)
-            if photo.photo_id not in before and not _is_late(photo, seen.unanswered)
+            if photo.photo_id not in before and not seen.is_late(photo.captured_at)
         ]:
             # The robot can be redirected while its photo is being saved.
             # Check the room again before returning a label for that image.
@@ -754,17 +747,6 @@ async def _async_photograph(
             seen.unanswered.clear()
             return shots[-1]
     raise _error("photo_tour_no_photo", room=label)
-
-
-def _is_late(photo: PhotoRecord, unanswered: list[datetime]) -> bool:
-    """Return whether a photo answers an earlier stop's snap, not the last one.
-
-    Halfway between the two snaps leaves the most room for the robot's clock.
-    """
-    if len(unanswered) < 2:
-        return False
-    earlier, latest = unanswered[-2:]
-    return photo.captured_at < earlier + (latest - earlier) / 2
 
 
 async def _async_image(entry: MaticConfigEntry, photo_id: str, room: str) -> bytes:
