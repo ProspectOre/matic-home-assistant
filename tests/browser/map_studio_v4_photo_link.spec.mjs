@@ -269,17 +269,17 @@ test("@safety Back cancels a notification that the open gallery is still reading
   expect(await page.evaluate(() => window.__photoReads ?? [])).not.toContain(`${ROUTE}/q65`);
 });
 
-for (const status of [401, 403]) {
-  test(`@safety a photo notification can retry denied access (${status})`, async ({ page }) => {
+for (const [path, status] of [["slam_entries", 401], ["slam_entries", 403], ["photo_gallery/synthetic-entry", 403]]) {
+  test(`@safety a photo notification can retry denied access (${path}, ${status})`, async ({ page }) => {
     const { panelTag } = await installPanelFixture(page, { photoGallery: GALLERY });
-    await page.evaluate(status => {
+    await page.evaluate(({ resource, status }) => {
       const panel = window.__panelFixture.createPanel();
       const fetch = panel.hass.fetchWithAuth.bind(panel.hass);
       panel.hass = { ...panel.hass, fetchWithAuth: async (path, ...args) =>
-        path.endsWith("slam_entries") && !window.allowCatalog ? new Response(null, { status }) : fetch(path, ...args) };
+        path.endsWith(resource) && !window.allowCatalog ? new Response(null, { status }) : fetch(path, ...args) };
       history.replaceState(null, "", "/matic-map?entry=synthetic-entry&photo=q65");
       document.body.append(panel);
-    }, status);
+    }, { resource: path, status });
     const panel = page.locator(panelTag);
     const dialog = panel.getByRole("dialog", { name: "Matic Map" });
     await expect(dialog.getByRole("alert")).toContainText("administrator");
@@ -291,6 +291,28 @@ for (const status of [401, 403]) {
     expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   });
 }
+
+test("@safety a household photo notification explains access without opening the gallery", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, { photoGallery: GALLERY });
+  await page.evaluate(() => {
+    const panel = window.__panelFixture.createPanel();
+    const fetch = panel.hass.fetchWithAuth.bind(panel.hass);
+    window.galleryReads = 0;
+    panel.hass = { ...panel.hass, user: { id: "guest", is_admin: false }, fetchWithAuth: (path, ...args) => {
+      if (path.includes("photo_gallery")) window.galleryReads++;
+      return fetch(path, ...args);
+    } };
+    history.replaceState(null, "", "/matic-map?entry=synthetic-entry&photo=q65");
+    document.body.append(panel);
+  });
+  const dialog = page.locator(panelTag).getByRole("dialog", { name: "Matic Map" });
+  await expect(dialog.getByRole("alert")).toContainText("administrator");
+  await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await address(page)).toBe("/matic-map");
+  expect(await page.evaluate(() => window.galleryReads)).toBe(0);
+});
 
 test("@safety removing a notification target during catalog loading frees the other robot", async ({ page }) => {
   const { panel, other } = await withSecondRobot(page);

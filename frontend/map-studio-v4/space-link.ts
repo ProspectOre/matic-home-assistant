@@ -97,7 +97,7 @@ export class SpaceLinkOpener {
     panel.addEventListener(PHOTO_LINK_HANDLED, (event) => {
       const link = store.value.linkedPhoto;
       if (link && link === (event as CustomEvent<PhotoLink>).detail) {
-        store.dispatch({ type: "transition", linkedPhoto: null });
+        this.cancel();
       }
     });
   }
@@ -110,12 +110,14 @@ export class SpaceLinkOpener {
     if (!this.#waiting) return null;
     const localize = this.#panel.hass?.localize;
     const { resources: { catalog }, host, rechecking } = this.#store.value;
-    if (this.#photo && host.connected && catalog.status === "error" && catalog.problem !== "no-loaded-robot") {
-      return html`<p role="alert">${catalog.problem === "access-required"
+    const household = this.#panel.hass?.user?.is_admin === false;
+    if (this.#photo && (household || (host.connected && catalog.status === "error" && catalog.problem !== "no-loaded-robot"))) {
+      return html`<p role="alert">${household || catalog.problem === "access-required"
         ? translate(localize, "v4_photo_access", "Sign in to Home Assistant as an administrator to view this photo.")
         : translate(localize, "v4_map_load_failed", "Home Assistant couldn't load the map.")}</p>
-        <button type="button" class="ms-btn ms-btn--primary" ?disabled=${rechecking} @click=${retry}>${translate(localize, "v4_retry", "Try again")}</button>`;
+        ${household ? null : html`<button type="button" class="ms-btn ms-btn--primary" ?disabled=${rechecking} @click=${retry}>${translate(localize, "v4_retry", "Try again")}</button>`}`;
     }
+    if (host.waitingForRobot) return html`<p role="status">${translate(localize, "v4_robot_offline_body", "Check the robot's power and Wi-Fi.")}</p>`;
     return html`<p role="status">${translate(localize, "v4_waiting_robot", "Waiting for the robot")}</p>`;
   }
 
@@ -167,10 +169,18 @@ export class SpaceLinkOpener {
 
   #next(): void {
     const step = this.#steps[0];
-    if (!step || this.#following || !this.#panel.isConnected) return;
+    if (this.#following || !this.#panel.isConnected || (!step && !this.#photo)) return;
     const state = this.#store.value;
-    if (this.#photo && this.#panel.hass?.user?.is_admin === false) return this.cancel();
-    if (this.#photo && state.resources.catalog.problem === "access-required") return this.#wait(true);
+    if (this.#photo && (this.#panel.hass?.user?.is_admin === false || state.resources.catalog.problem === "access-required")) {
+      // A denial closes the gallery and clears its private data. The opener
+      // still owns this request until the gallery acknowledges it.
+      if (!step) this.#steps = [{ type: "open-workflow", workflow: "photos" }];
+      return this.#wait(true);
+    }
+    if (!step) {
+      if (state.linkedPhoto !== this.#photo) this.cancel();
+      return;
+    }
     if (this.#asked) {
       if (state.dialog === "discardDraft") return;
       if ("room" in step || needsDraftConfirmation(state, step)) return this.cancel();
@@ -239,7 +249,11 @@ export class SpaceLinkOpener {
     const shell = this.#panel.renderRoot.querySelector<MaticMapShellV4>(SHELL_TAG);
     await shell?.updateComplete;
     if (this.#steps[0] !== step || !this.#panel.isConnected) return;
-    if (shell) return shell.followLink(step);
+    if (shell) {
+      const followed = shell.followLink(step);
+      if (followed === null) return void this.cancel();
+      return followed;
+    }
     // The household view has one space, and only its robot to choose.
     if ("type" in step && step.type === "select-entry") this.#store.dispatch(step);
     return true;
@@ -251,11 +265,10 @@ export class SpaceLinkOpener {
     // query before the gallery mounts. Keep its target for this visit only.
     if (!this.#steps.length && this.#photo) {
       const link = this.#photo;
-      this.cancel();
       const state = this.#store.value;
       if (state.workflow === "photos" && state.selection.entryId === link.entryId) {
         this.#store.dispatch({ type: "transition", linkedPhoto: link });
-      }
+      } else this.cancel();
     }
     this.#next();
   }

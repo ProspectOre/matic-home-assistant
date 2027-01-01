@@ -24,9 +24,9 @@ const SCHEDULES = [
 const NOW = "2026-12-25T08:30:00Z";
 test.use({ timezoneId: "UTC" });
 
-const openSchedules = async (page, schedules = SCHEDULES) => {
+const openSchedules = async (page, schedules = SCHEDULES, fixture = {}) => {
   await page.clock.setFixedTime(new Date(NOW));
-  const { panelTag } = await installPanelFixture(page);
+  const { panelTag } = await installPanelFixture(page, fixture);
   await page.evaluate(async ({ tag, schedules }) => {
     window.__schedules = schedules;
     const panel = window.__panelFixture.createPanel();
@@ -117,6 +117,24 @@ test("the arrow, Escape and browser Back go one page back, and unsaved changes a
   await expect(plans).toBeVisible();
   await expect(section.getByRole("button", { name: /^Schedules/ })).toBeFocused();
 });
+
+for (const retry of [false, true]) {
+  test(`@safety a photo link protects a dirty schedule (retry: ${retry})`, async ({ page }) => {
+    if (retry) await page.route("**/chunks/space-link-*.js", route => route.abort(), { times: 1 });
+    const section = await openSchedules(page, SCHEDULES, { moduleSource: "packaged" });
+    await section.getByRole("button", { name: "Change Morning" }).click();
+    const monday = section.getByRole("button", { name: "Monday" });
+    await monday.click();
+    await page.evaluate(() => {
+      history.pushState(null, "", "/matic-map?entry=synthetic-entry&photo=q1");
+      window.dispatchEvent(new Event("location-changed"));
+    });
+    if (retry) await page.getByRole("button", { name: "Try again" }).click();
+    await section.getByRole("button", { name: "Keep editing" }).click();
+    await expect(monday).toHaveAttribute("aria-pressed", "false");
+    expect(await edits(page)).toEqual([]);
+  });
+}
 
 test("schedules show their days, time and rooms, and a switch turns one off @mobile", async ({ page }) => {
   const section = await openSchedules(page);

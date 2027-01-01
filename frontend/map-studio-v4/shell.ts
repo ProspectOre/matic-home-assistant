@@ -614,7 +614,9 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   /** A link's step (space-link.ts) as a tap: it drops the resumed workflow, a draft asks first (false), and a room's card opens on the map. */
-  followLink(step: WorkspaceIntent | { readonly room: string }): boolean {
+  followLink(step: WorkspaceIntent | { readonly room: string }): boolean | null {
+    // Schedules handle their own discard question and keep the form open.
+    if (!this.#left()) return null;
     this.#resume = null;
     if ("room" in step) this.renderRoot.querySelector<MaticMapCanvasV4>(MAP_CANVAS_TAG)?.inspectRoom(step.room);
     else this.#intent(step);
@@ -688,6 +690,7 @@ export class MaticMapShellV4 extends LitElement {
   // Every Try again (chunkStatus) reloads the page, which loses a dirty
   // draft, so it asks first, as every other way out of the workflow does.
   readonly #retry = (event: Event, resumeWorkflow: Workflow = this.state.workflow, target = this.state.linkedPhoto?.href): void => {
+    if (!this.#left()) return;
     if (!needsDraftConfirmation(this.state, { type: "open-workflow", workflow: "none" })) {
       reloadInto(resumeWorkflow, target);
       return;
