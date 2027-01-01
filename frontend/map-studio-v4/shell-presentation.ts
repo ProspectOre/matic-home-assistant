@@ -68,18 +68,20 @@ export const showsOnRow = (state: WorkspaceState): boolean =>
     && state.map.available && state.resources.queue.value?.steps.length && readyPlans(state));
 
 /** What the robot does with its map; a stage that only waits for map work has no title. */
-const mappingTitle = (t: (key: string, fallback: string) => string, stage: string | null): string | undefined => ({
-  mapping: t("v4_exploring", "Exploring the floor"),
-  labeling_rooms: t("v4_labeling_rooms", "Labeling rooms"),
-  clearing_map: t("v4_clearing_map", "Clearing the map"),
-})[stage!];
+const mappingTitle = (t: (key: string, fallback: string) => string, stage: string | null): string | undefined => {
+  if (stage === "mapping") return t("v4_exploring", "Exploring the floor");
+  if (stage === "labeling_rooms") return t("v4_labeling_rooms", "Labeling rooms");
+  if (stage === "clearing_map") return t("v4_clearing_map", "Clearing the map");
+  return undefined;
+};
 
 /** What the Robot alert sensor's state is called and what to do about it; `unknown`, `none` and an unavailable sensor name nothing. */
-export const alertCopy = (t: (key: string, fallback: string) => string, alert: string | null): StatusPresentation | undefined => ({
-  bag_full: { title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid.") },
-  bag_missing: { title: t("v4_bag_missing", "Bag not detected"), detail: t("v4_bag_insert", "Insert the bag fully and close the lid.") },
-  lid_open: { title: t("v4_lid_open", "Lid is open"), detail: t("v4_lid_close", "Close the lid to carry on.") },
-})[alert!];
+export const alertCopy = (t: (key: string, fallback: string) => string, alert: string | null): StatusPresentation | undefined => {
+  if (alert === "bag_full") return { title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid.") };
+  if (alert === "bag_missing") return { title: t("v4_bag_missing", "Bag not detected"), detail: t("v4_bag_insert", "Insert the bag fully and close the lid.") };
+  if (alert === "lid_open") return { title: t("v4_lid_open", "Lid is open"), detail: t("v4_lid_close", "Close the lid to carry on.") };
+  return undefined;
+};
 
 /** `runUnderway`: whether a run goes on while the robot stands still, which the household view reads from Home Assistant instead of the catalog. */
 export const statusCopy = (

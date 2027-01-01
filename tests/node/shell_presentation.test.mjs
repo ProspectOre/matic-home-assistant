@@ -10,6 +10,17 @@ const { outputFiles } = await build({
 });
 const { mapOffsets, statusCopy, shouldToast, createGalleryState } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
+test("ordinary status updates skip unrelated robot alerts and mapping translations", () => {
+  const state = createGalleryState("ready");
+  const keys = [];
+  const localize = key => { keys.push(key); return key; };
+  const normal = statusCopy(state);
+  assert.deepEqual(statusCopy(state, localize), normal);
+  assert.ok(keys.length);
+  assert.ok(!keys.some(key => /v4_(?:bag_|lid_|exploring|labeling_rooms|clearing_map)/.test(key)));
+  assert.deepEqual(statusCopy({ ...state, mapping: "constructor" }), normal);
+});
+
 test("comparison status is read-only and connectivity gates retain priority", () => {
   const ready = createGalleryState("ready");
   const comparing = { ...ready, comparisonActive: true };
