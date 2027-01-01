@@ -136,7 +136,7 @@ class MaticMapPanelV4 extends LitElement {
     // A link wins over the workflow a Try again reload would resume. The
     // shell takes the resume before the link's module loads.
     if (this.#linkTarget(location.hash)) takeResume();
-    for (const event of ["popstate", "location-changed"]) window.addEventListener(event, () => this.#followLink(""), options);
+    window.addEventListener("location-changed", this.#readPhotoAddress, options);
     window.addEventListener("hashchange", (event) => this.#followLink(new URL(event.newURL).hash), options);
     this.addEventListener(POSE_MOTION_EVENT, (event) => {
       event.stopPropagation();
@@ -169,6 +169,8 @@ class MaticMapPanelV4 extends LitElement {
     const query = new URLSearchParams(location.search);
     return query.get("photo") && query.get("entry") ? "#photo" : "";
   }
+
+  readonly #readPhotoAddress = (): void => this.#followLink("");
 
   #followLink(hash = location.hash): void {
     hash = this.#linkTarget(hash);
@@ -218,7 +220,7 @@ class MaticMapPanelV4 extends LitElement {
     this.#projection = this.#project();
     this.#backend = new MaticBackend(() => this.hass);
     this.#effects = new EffectController(this.#store, this.#backend, this.hass?.connection ?? null, () => this.#poseMotion);
-    this.#layers = new LayerHistoryController(this.#store);
+    this.#layers = new LayerHistoryController(this.#store, this.#readPhotoAddress);
     this.#layers.start();
     if (this.#store.value.optionalUiReady) this.#extras.request();
     if (this.#projection) {
