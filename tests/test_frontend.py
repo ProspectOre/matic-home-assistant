@@ -597,9 +597,9 @@ def test_tabular_numbers_are_one_shared_control_style() -> None:
 
 
 def test_the_shell_root_renders_one_dialog() -> None:
-    """The shell and each isolated viewer manage one native modal in their own root."""
+    """The shell, viewers and link recovery each own one modal per shadow root."""
     sources = _studio_sources()
-    isolated = {"photo-gallery.ts", "rooms-view.ts", "cleaning-coverage.ts"}
+    isolated = {"panel.ts", "photo-gallery.ts", "rooms-view.ts", "cleaning-coverage.ts"}
     sites = {
         name: len(re.findall(r"<dialog\b", text))
         for name, text in sources.items()
@@ -607,6 +607,11 @@ def test_the_shell_root_renders_one_dialog() -> None:
     }
     assert sites == dict.fromkeys({"dialog-view.ts", *isolated}, 1)
     assert "renderDialog(" in sources["shell.ts"]
+    # The panel can receive a device link while a viewer already owns focus.
+    # Keep recovery inside its own modal when HA reattaches the panel.
+    assert 'this.renderRoot.querySelector("dialog")' in sources["panel.ts"]
+    assert 'dialog.matches(":modal")' in sources["panel.ts"]
+    assert "dialog.showModal()" in sources["panel.ts"]
     for name in isolated:
         assert "extends LitElement" in sources[name]
         assert "createRenderRoot(" not in sources[name]
