@@ -454,6 +454,46 @@ async def test_an_unreachable_first_photo_stop_does_not_cancel_the_clean(
     await _finish(plan)
 
 
+@pytest.mark.parametrize(
+    "end", [Phase.STOPPED, Phase.DOCKED, Phase.PARKED, Phase.RETURNING, Phase.CLEANING]
+)
+async def test_a_missed_second_photo_stop_yields_only_to_another_task(
+    plan: PlanRun, robot: SimulatedRobot, end: Phase
+) -> None:
+    await _allow_trips(plan)
+    await _save_plan(plan, "Kitchen", "Study")
+    _queue_photos(robot, 1)
+    drive = RobotControls.async_go_to_room
+    stops: list[str] = []
+
+    async def miss_second(controls: RobotControls, room: str) -> None:
+        stops.append(room)
+        if len(stops) == 1:
+            await drive(controls, room)
+        else:
+            robot.current_area = "Hall" if end is Phase.PARKED else None
+            robot._set_phase(end)
+
+    with patch.object(RobotControls, "async_go_to_room", miss_second):
+        if end is Phase.STOPPED:
+            await plan.start_service("run_selected_plan", plan="photographed")
+            assert plan.coverage_commands()
+        else:
+            with pytest.raises(HomeAssistantError) as caught:
+                await plan.hass.services.async_call(
+                    DOMAIN,
+                    "run_selected_plan",
+                    {ATTR_ENTITY_ID: VACUUM, "plan": "photographed"},
+                    blocking=True,
+                )
+            assert caught.value.translation_key == "photos_before_clean_ended"
+            assert plan.coverage_commands() == []
+    assert len(stops) == 2
+    assert len(_photos(plan, "before")) == 1
+    if end is Phase.STOPPED:
+        await _finish(plan, 2)
+
+
 async def test_a_robot_that_never_left_its_dock_still_cleans(
     plan: PlanRun, robot: SimulatedRobot
 ) -> None:

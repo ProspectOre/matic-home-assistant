@@ -315,6 +315,7 @@ class _Tour:
     photos: list[dict[str, Any]] = field(default_factory=list)
     # By the stop's index.
     missed: dict[int, MissedStop] = field(default_factory=dict)
+    missed_arrival: bool = False
     taken: dict[int, list[str]] = field(default_factory=dict)
 
     phase: str = "preparing"
@@ -340,6 +341,7 @@ class _Tour:
             set_out,
             area,
             self.seen.start,
+            missed_arrival=self.missed_arrival,
         )
 
     def stop_states(self) -> list[dict[str, Any]]:
@@ -516,6 +518,7 @@ class _Tour:
                 # The rest of a look-around can't be taken either.
                 if shot.index in self.missed:
                     continue
+                self.missed_arrival = False
                 self.phase = "visiting"
                 self.current = self._label(shot)
                 following = self._following(shot)
@@ -525,6 +528,7 @@ class _Tour:
                 except HomeAssistantError as err:
                     if err.translation_key not in _STOP_FAILURES:
                         raise
+                    self.missed_arrival = err.translation_key == "photo_tour_no_arrival"
                     self.missed[shot.index] = MissedStop(
                         _stop_fields(self.entry, shot), err
                     )

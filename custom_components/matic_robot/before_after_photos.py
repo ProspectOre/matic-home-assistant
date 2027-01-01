@@ -160,18 +160,17 @@ class BeforeAfterPhotos:
             state = await self._entry.runtime_data.client.async_get_state()
         except MaticError:
             return None
-        if check.area is not None:
+        if check.area is not None and (not check.missed_arrival or parked(state)):
             retained = left_parked(state, check.area)
         elif check.set_out:
-            # The first stop can be unreachable. An idle robot in the
-            # middle of the trip can still clean, but give way to a new
-            # task, a return to the dock or a different parking place.
+            # After an unreachable stop the robot can be idle between
+            # rooms. An earlier photo does not put it back in that room.
             retained = not (busy(state) or parked(state) or state.is_charging)
         else:
             retained = at_origin(state, check.start)
         if not retained or control.motion_generation(self._serial) != generation:
             raise _taken_over()
-        return check.area
+        return check.area if parked(state) else None
 
     async def _async_dock(self, entity_id: str, area: str, context: Context) -> None:
         """Send the robot home if it still waits where the photos left it."""

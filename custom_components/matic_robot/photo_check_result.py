@@ -31,6 +31,8 @@ class PhotoCheck:
     area: str | None = None
     # Compare the fresh state before a clean with the one before preflight.
     start: RobotOperationalState | None = None
+    # An earlier arrival need not be where a later drive ended.
+    missed_arrival: bool = False
 
 
 class PhotoCheckFailed(HomeAssistantError):
