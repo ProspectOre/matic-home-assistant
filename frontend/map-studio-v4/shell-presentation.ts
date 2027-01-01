@@ -83,6 +83,15 @@ export const alertCopy = (t: (key: string, fallback: string) => string, alert: s
   return undefined;
 };
 
+function connectionProblem(state: WorkspaceState) {
+  const { host } = state;
+  if (!host.connected) return host.waitingForRobot ? "offline" : "reconnecting";
+  if (host.robotCount === 0) return "setup";
+  if (isSelectedRobotUnavailable(state)) return "robot-unavailable";
+  if (!host.robotConnected) return "offline";
+  return undefined;
+}
+
 /** `runUnderway`: whether a run goes on while the robot stands still, which the household view reads from Home Assistant instead of the catalog. */
 export const statusCopy = (
   state: WorkspaceState, localize?: Localize, dates?: DateFormat,
@@ -97,10 +106,11 @@ export const statusCopy = (
       && (area === roomKey(timing.room) || area === roomKey(timing.roomId))
       ? t("v4_room_estimate", "About {percent}% of this room", { percent: timing.percent }) : undefined;
   };
-  if (!state.host.connected) return { title: t("v4_reconnecting", "Reconnecting to Home Assistant"), detail: canShowLiveMap(state) ? t("v4_last_map_read_only", "Last known map · read only") : "" };
-  if (state.host.robotCount === 0) return { title: t("v4_no_robot_short", "Connect a robot"), detail: t("v4_no_robot_body", "Add a robot you’ve set up in the Matic app or check its connection.") };
-  if (isSelectedRobotUnavailable(state)) return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
-  if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state)
+  const unavailable = connectionProblem(state);
+  if (unavailable === "reconnecting") return { title: t("v4_reconnecting", "Reconnecting to Home Assistant"), detail: canShowLiveMap(state) ? t("v4_last_map_read_only", "Last known map · read only") : "" };
+  if (unavailable === "setup") return { title: t("v4_no_robot_short", "Connect a robot"), detail: t("v4_no_robot_body", "Add a robot you’ve set up in the Matic app or check its connection.") };
+  if (unavailable === "robot-unavailable") return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
+  if (unavailable === "offline") return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state)
     ? t("v4_offline_map", "Showing the last map. Check power and Wi-Fi.")
     : t("v4_robot_offline_body", "Check the robot's power and Wi-Fi.") };
   // Nobody confirmed the last command: Matic Map asks the robot by itself (motion-status.ts).
@@ -267,11 +277,8 @@ type HomeKind =
 export const readyPlans = (state: WorkspaceState) => (state.resources.plans.status === "ready" ? state.resources.plans.value : null);
 
 export const homeState = (state: WorkspaceState): HomeKind => {
-  const { host } = state;
-  if (!host.connected) return "reconnecting";
-  if (host.robotCount === 0) return "setup";
-  if (isSelectedRobotUnavailable(state)) return "robot-unavailable";
-  if (!host.robotConnected) return "offline";
+  const unavailable = connectionProblem(state);
+  if (unavailable) return unavailable;
   if (state.activity === "problem") return "problem";
   if (isReadOnlyWorkspace(state)) return "read-only";
   if (smartStopEnding(state) || (hasStoppableWork(state) && state.activity !== "paused")

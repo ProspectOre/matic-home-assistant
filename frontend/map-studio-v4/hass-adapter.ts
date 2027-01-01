@@ -281,6 +281,7 @@ export class HassAdapter {
     const language = hass?.selectedLanguage || hass?.language || "en";
     const userKey = safeUserKey(hass?.user?.id);
     const known = this.#projection;
+    const running = hass?.connected !== false && hass?.config?.state === "RUNNING";
     // The page keeps the robot it last knew, as it does while the connection itself is gone.
     // The dashboard card asks for a robot without a state by its entity (card.ts).
     if (known?.vacuumEntityId && known.userKey === userKey && known.host.administrator === (hass?.user?.is_admin === true)
@@ -290,13 +291,14 @@ export class HassAdapter {
       // snapshot, including a robot that just started cleaning during reload.
       robots.set(known.entryKey, known.vacuumEntityId);
       return this.#settle({ ...known, robots: robotChoices(hass, robots, language),
-        host: { ...known.host, connected: false, robotConnected: false, robotCount: robots.size } });
+        host: { ...known.host, connected: false, robotConnected: false, robotCount: robots.size, waitingForRobot: running || undefined } });
     }
     const starting = !selectedVacuum && hasStartingRobot(hass);
 
     const { settings, details, metrics, history, nextSchedule } = reportsFor(entities, selectedEntryKey);
     const host = {
       connected: hass?.connected !== false && !starting,
+      waitingForRobot: (starting && running) || undefined,
       administrator: hass?.user?.is_admin === true,
       robotConnected: selectedVacuum !== null
         && selectedVacuum.state !== "unavailable"

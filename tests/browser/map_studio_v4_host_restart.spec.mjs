@@ -177,6 +177,27 @@ test("a page opened while Home Assistant starts waits for the robot, and a remov
   await expect(panel.getByRole("link", { name: "Open integration settings" })).toBeVisible();
 });
 
+for (const known of [false, true]) {
+  test(`@safety a failed robot setup explains what is offline after Core starts (known: ${known})`, async ({ page }) => {
+    const states = { "vacuum.synthetic": { state: "unavailable", attributes: { restored: true } } };
+    const panel = await open(page, known ? {} : { states });
+    if (known) await expect(everything(panel)).toBeEnabled();
+    await host(page, { states, config: { state: "STARTING" } });
+    await expect(status(panel)).toHaveText("Reconnecting to Home Assistant");
+    await host(page, { states, config: { state: "RUNNING" } });
+    await expect(status(panel)).toHaveText("Robot offline");
+    await expect(panel.locator(".now-detail")).toContainText("Wi-Fi");
+    if (known) await expect(everything(panel)).toBeDisabled();
+    else await expect(everything(panel)).toHaveCount(0);
+    await expect(panel.getByRole("link", { name: "Open integration settings" })).toHaveCount(0);
+    await host(page, { states, connected: false, config: { state: "RUNNING" } });
+    await expect(status(panel)).toHaveText("Reconnecting to Home Assistant");
+    await host(page);
+    await expect(everything(panel)).toBeEnabled();
+    expect(await calls(page)).toBe(0);
+  });
+}
+
 test("one changed battery report scans the household only once", async ({ page }) => {
   const app = await open(page);
   await expect(app.getByRole("button", { name: "Map options" })).toBeVisible();

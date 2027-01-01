@@ -192,7 +192,10 @@ export interface MapSafetyState {
 }
 
 interface HostState {
+  /** Whether the integration is ready to answer requests. */
   readonly connected: boolean;
+  /** Core is running, but the registered vacuum has no integration state. */
+  readonly waitingForRobot?: true | undefined;
   readonly administrator: boolean;
   readonly robotConnected: boolean;
   readonly robotCount: number;
@@ -770,7 +773,7 @@ export interface HassLike {
   readonly kioskMode?: boolean;
   /** The user's number and date formatting; `time_zone: "server"` means config.time_zone. */
   readonly locale?: { readonly language?: string; readonly time_zone?: string };
-  readonly config?: { readonly time_zone?: string; readonly unit_system?: { readonly length?: string } };
+  readonly config?: { readonly state?: string; readonly time_zone?: string; readonly unit_system?: { readonly length?: string } };
   /** Home Assistant's theme state; `darkMode` is the mode its frontend shows. */
   readonly themes?: { readonly darkMode?: boolean };
   readonly states?: Readonly<Record<string, HassEntityLike>>;
