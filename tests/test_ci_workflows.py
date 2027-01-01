@@ -188,7 +188,9 @@ def test_pairing_refuses_an_occupied_home_assistant_port(
         with pytest.raises(SystemExit) as exc:
             server.main()
         assert exc.value.code == 2
-        assert f"Cannot start the test server on port {port}:" in capsys.readouterr().err
+        assert (
+            f"Cannot start the test server on port {port}:" in capsys.readouterr().err
+        )
 
 
 def test_live_server_imports_without_pytest() -> None:
