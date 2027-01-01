@@ -1,18 +1,15 @@
-// Custom-area decoding is loaded only when a workflow or pinned area needs it.
-// Runtime helpers arrive from the backend so this module adds no startup edge.
-import type { AreaOutline } from "./area-outline";
-import type { AreaCircle, AreaBindingStatus, AreasCatalog, FloorHazard, MapZoneOverlay, SavedArea, Unchecked } from "./backend-contracts";
+import { type AreaOutline, validOutline } from "./area-outline";
+import {
+  ContractError, booleanValue, boundedNumber, boundedString, objectValue, privatePath,
+  type AreaCircle, type AreaBindingStatus, type AreasCatalog, type FloorHazard, type MapZoneOverlay, type SavedArea, type Unchecked,
+} from "./backend-contracts";
 import type * as wire from "./backend-schema";
-type AreaCatalogHelpers = typeof import("./plan-catalog").areaCatalogHelpers;
-type AreaCatalogGeometry = Pick<typeof import("./area-outline"), "validOutline">;
+import { parseCleaningMode, parseCoverage, parseRooms } from "./catalog-fields";
 
 const KINDS: readonly wire.ZoneKind[] = ["no_go", "stairs", "pass_through", "carpet", "hard_floor"];
 const HAZARDS: readonly wire.HazardKind[] = ["pet_waste", "cord", "cloth"];
 
-export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, geometry: AreaCatalogGeometry): AreasCatalog => {
-  const { ContractError, objectValue, boundedString, boundedNumber, booleanValue,
-    privatePath, parseRooms, parseCleaningMode, parseCoverage } = helpers;
-  const { validOutline } = geometry;
+export const parseAreasCatalog = (value: unknown): AreasCatalog => {
   const parseOutline = (value: unknown): AreaOutline | null => {
     if (value === undefined || value === null) return null;
     if (!Array.isArray(value) || value.length < 3 || value.length > 64) throw new ContractError("invalid-area-outline");
@@ -118,8 +115,3 @@ export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, g
         : (() => { throw new ContractError("invalid-hazard"); })(),
   };
 };
-
-export async function readAreas(value: unknown): Promise<AreasCatalog> {
-  const [{ areaCatalogHelpers }, geometry] = await Promise.all([import("./plan-catalog"), import("./area-outline")]);
-  return parseAreasCatalog(value, areaCatalogHelpers, geometry);
-}

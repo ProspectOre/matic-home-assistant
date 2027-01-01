@@ -110,20 +110,20 @@ serve photos and previews, [photo clearing](../custom_components/matic_robot/pho
 
 ## Map Studio
 
-The frontend's [HA adapter](../frontend/map-studio-v4/hass-adapter.ts) projects Home Assistant state, with the current room and run status from their sensors and the managed run, its target and its Smart Stop phase from the `run` summary that History publishes on the Cleaning history sensor;
-the [workspace store and coherence machine](../frontend/map-studio-v4/state.ts)
-manage state, identity and admission. The [effect controller](../frontend/map-studio-v4/effects.ts)
-routes Home Assistant admission and actions around that shared state. Separate
-controllers own [workspace synchronization](../frontend/map-studio-v4/workspace-synchronizer.ts),
-[catalog resources](../frontend/map-studio-v4/catalog-resources.ts),
-[spatial reads and recovery](../frontend/map-studio-v4/spatial-resources.ts),
-[motion](../frontend/map-studio-v4/robot-motion-controller.ts), room previews,
-home shortcuts and run history. The [sheet controller](../frontend/map-studio-v4/sheet-controller.ts)
-owns sheet interaction. The [renderer](../frontend/map-studio-v4/renderer-controller.ts)
-owns the canvases and the frame loop; its camera, GPU resources, overlays,
-robot mesh and hit-testing are modules beside it, held to a [frame cost](performance-frame-cost.md).
-The [gesture controller](../frontend/map-studio-v4/gesture-controller.ts)
-owns map interaction. Workflow, history and drawing assets load on demand.
+The [HA adapter](../frontend/map-studio-v4/hass-adapter.ts) reads room and run status from sensors.
+The Cleaning history sensor's `run` summary supplies the managed run, target and Smart Stop phase.
+The [workspace store](../frontend/map-studio-v4/state.ts) tracks identity and decides which data to accept.
+The [effect controller](../frontend/map-studio-v4/effects.ts) coordinates [catalog reads](../frontend/map-studio-v4/catalog-resources.ts),
+[map recovery](../frontend/map-studio-v4/spatial-resources.ts), [motion](../frontend/map-studio-v4/robot-motion-controller.ts), room previews, shortcuts and history.
+
+Once the map is ready, the [synchronizer](../frontend/map-studio-v4/workspace-synchronizer.ts) opens a stream for one user and robot.
+Its [snapshot handler](../frontend/map-studio-v4/workspace-snapshot-projection.ts) loads with the transport and tracks revisions.
+Switching users or robots drops unfinished updates. Reconnecting a removed robot requires a fresh catalog.
+[Map readiness](../custom_components/matic_robot/workspace_map_readiness.py) signals a status change when both layers settle, even if the robot sends no more pages.
+
+The [sheet controller](../frontend/map-studio-v4/sheet-controller.ts) handles the panel and the [gesture controller](../frontend/map-studio-v4/gesture-controller.ts) handles the map.
+The [renderer](../frontend/map-studio-v4/renderer-controller.ts) owns both canvases and the frame loop.
+Camera, GPU resources, overlays, robot mesh and hit testing share a [frame budget](performance-frame-cost.md).
 The [dashboard card](../frontend/map-studio-v4/card.ts) and the household view share their [controls](../frontend/map-studio-v4/household-controls.ts) and [map feed](../frontend/map-studio-v4/household-map.ts). Home Assistant loads the card's small [loader](../frontend/map-studio-v4/card-loader.ts) on every page; it registers the card and imports the rest once a dashboard shows one.
 
 The [map store](../custom_components/matic_robot/slam_map_store.py) owns live

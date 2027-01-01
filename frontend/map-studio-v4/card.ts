@@ -5,7 +5,7 @@ import { CommonTranslations } from "./common-translations";
 import type { HassLike, HassProjection, Localize, WorkspaceState } from "./contracts";
 import { controls } from "./controls";
 import { MAP_CANVAS_TAG, PANEL_TAG } from "./element-tags";
-import { HassAdapter } from "./hass-adapter";
+import { HassAdapter, hostScheme } from "./hass-adapter";
 import { hostTransition } from "./host-transition";
 import { householdControlStyles, HouseholdControls, householdWork, savedPlans, underway } from "./household-controls";
 import { HouseholdMapFeed, householdMapState } from "./household-map";
@@ -66,6 +66,7 @@ class MaticMapCardBody extends LitElement {
 
   override disconnectedCallback(): void {
     this.#feed.disconnect();
+    this.#shown = null;
     super.disconnectedCallback();
   }
 
@@ -77,8 +78,10 @@ class MaticMapCardBody extends LitElement {
     const now = this.hass;
     if (!before || !now || changed.size > 1) return true;
     return before.localize !== now.localize || before.themes !== now.themes || before.entities !== now.entities
-      || before.connected !== now.connected || before.user !== now.user || before.locale !== now.locale
-      || Object.keys(now.states ?? {}).some((id) => before.states?.[id] !== now.states?.[id] && isMatic(now, id));
+      || before.connected !== now.connected || before.connection !== now.connection || before.config?.state !== now.config?.state
+      || before.user !== now.user || before.locale !== now.locale
+      || (before.states !== now.states && Object.keys(now.entities ?? {})
+        .some((id) => before.states?.[id] !== now.states?.[id] && isMatic(now, id)));
   }
 
   protected override willUpdate(): void {
@@ -96,12 +99,14 @@ class MaticMapCardBody extends LitElement {
     const state = this.#state;
     const { entryId } = state.selection;
     const mapped = config?.show_map !== false && this.#controls.mapOffered(entryId);
-    this.#feed.follow(mapped ? entryId : null, householdWork(state, hass) || state.activity === "problem");
+    if (this.#feed.follow(mapped ? entryId : null, householdWork(state, hass) || state.activity === "problem")) {
+      this.#shown = null;
+    }
     // The map offers nothing to do here, whoever looks.
     this.#shown = householdMapState({ ...state, host: { ...state.host, administrator: false } },
       this.#feed, null, this.#shown, underway(state, hass));
-    const dark = hass?.themes?.darkMode;
-    this.style.colorScheme = dark === true ? "dark" : dark === false ? "light" : "";
+    const scheme = hostScheme(hass);
+    if (this.style.colorScheme !== scheme) this.style.colorScheme = scheme;
   }
 
   protected override updated(changed: PropertyValues<this>): void {

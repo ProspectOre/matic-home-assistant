@@ -1,3 +1,4 @@
+import { dateFormatter } from "./formatters";
 import type { DateFormat } from "./contracts";
 import { formatList } from "./localize";
 import type { Translate } from "./plan-copy";
@@ -22,9 +23,9 @@ export const sameDays = (days: readonly string[], others: readonly string[]): bo
 
 /** A weekday's name; January 1, 2024 was a Monday. */
 export const weekdayName = (language: string | undefined, day: string, weekday: "short" | "long"): string =>
-  new Intl.DateTimeFormat(language, { weekday, timeZone: "UTC" }).format(Date.UTC(2024, 0, 1 + WEEKDAYS.indexOf(day as never)));
+  dateFormatter(language, { weekday, timeZone: "UTC" }).format(Date.UTC(2024, 0, 1 + WEEKDAYS.indexOf(day as never)));
 
-const clock = (language?: string) => new Intl.DateTimeFormat(language, { timeStyle: "short", timeZone: "UTC" });
+const clock = (language?: string) => dateFormatter(language, { timeStyle: "short", timeZone: "UTC" });
 
 /** A wall-clock time; `zone` names the time zone when it isn't the one Home Assistant shows. */
 export const timeText = (language: string | undefined, minute: number, zone: string | null = null): string => {
@@ -53,7 +54,7 @@ export const whenText = (t: Translate, { weekdays, minute, timezone }: WeeklyRun
 
 /** The weekday (0 is Monday) and minute of the day it is now in a time zone. */
 const wallClock = (now: Date, timezone: string | null | undefined): { readonly day: number; readonly minute: number; readonly known: boolean; readonly zone: string | undefined } => {
-  const read = (timeZone?: string) => new Intl.DateTimeFormat("en-US", { timeZone, weekday: "long", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(now);
+  const read = (timeZone?: string) => dateFormatter("en-US", { timeZone, weekday: "long", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(now);
   let parts: Intl.DateTimeFormatPart[];
   let known = true;
   try {
@@ -112,7 +113,7 @@ export const nextRun = <Run extends WeeklyRun>(runs: readonly Run[], dates?: Dat
       timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
       hour: "2-digit", minute: "2-digit", hourCycle: "h23",
     };
-    const formatter = new Intl.DateTimeFormat("en-US", options);
+    const formatter = dateFormatter("en-US", options);
     const parts = formatter.formatToParts(now);
     const value = (type: string) => Number(parts.find((part) => part.type === type)?.value);
     const today = Date.UTC(value("year"), value("month") - 1, value("day"));
@@ -137,6 +138,6 @@ export const nextText = (t: Translate, run: WeeklyRun, days: number, dates?: Dat
   const { day: today, zone } = wallClock(now, run.timezone ?? dates?.timeZone);
   // A week from today has today's weekday, so its date tells them apart.
   const name = days < 7 ? weekdayName(language, WEEKDAYS[(today + days) % 7]!, "long")
-    : new Intl.DateTimeFormat(language, { weekday: "long", month: "short", day: "numeric", timeZone: zone }).format(now.getTime() + 7 * DAY * 60_000);
+    : dateFormatter(language, { weekday: "long", month: "short", day: "numeric", timeZone: zone }).format(now.getTime() + 7 * DAY * 60_000);
   return t("v4_schedule_days_at", "{days} at {time}", { days: name, time });
 };

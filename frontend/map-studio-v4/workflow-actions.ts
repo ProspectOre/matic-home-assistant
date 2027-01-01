@@ -12,6 +12,7 @@ import {
   hasKnownWork,
   hasStoppableWork,
   heldReasonKey,
+  lastCleanCheck,
   isLegacyPlanReduction,
   isRefilling,
   noButton,
@@ -78,7 +79,7 @@ export const motionBlockReason = (state: WorkspaceState): Reason => {
     ? { reason: "Waiting for Home Assistant to check the next run.", reasonKey: "v4_reason_run_plan_checking" }
     : state.pendingAction === "save-plan"
       ? PLAN_SAVING
-      : ROBOT_BUSY;
+      : lastCleanCheck(state) ?? ROBOT_BUSY;
 };
 
 const roomsBlockReason = (state: WorkspaceState): Reason =>

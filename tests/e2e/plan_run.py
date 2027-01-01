@@ -221,8 +221,8 @@ class PlanRun:
             assert visit.room is not None
             await self.wait_for_room_start()
 
-    async def wait_for_room_start(self) -> None:
-        """Wait for this run to confirm ownership and begin active room timing."""
+    async def wait_for_room_start(self, *, room: str | None = None) -> None:
+        """Wait for confirmed timing, optionally for a specific stop in the run."""
         assert self.task is not None
         plans = self.entry.runtime_data.cleaning_plans
         # The upgrade drill also runs this helper on 0.5, where the plan
@@ -236,12 +236,15 @@ class PlanRun:
                         "Plan ended before its room start was confirmed"
                     )
                 timing = history.current_room_timing(self.robot.serial_number)
+                # The last room's event and timing still agree while its
+                # result is being saved, even after the robot moves on.
                 if (
                     timing is not None
                     and self.run_id is not None
                     and self.room_id is not None
                     and timing.get("run_id") == self.run_id
                     and timing.get("room_id") == self.room_id
+                    and (room is None or timing.get("room") == room)
                     and timing.get("status") == "running"
                 ):
                     return

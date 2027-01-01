@@ -130,13 +130,13 @@ export class MaticMapCanvasV4 extends LitElement {
     slot[name="scrim"] { display: contents; pointer-events: none; }
     ::slotted(.sheet-scrim) { pointer-events: auto; }
     .map-context, .map-tools { position: absolute; inset-block-start: 0; display: flex; }
-    .map-context { inset-inline-start: 0; gap: var(--ms-space-2); align-items: center; max-inline-size: calc(100% - 60px); }
+    .map-context { inset-inline-start: 0; gap: var(--ms-space-2); align-items: center; max-inline-size: calc(100% - var(--ms-control) - var(--ms-space-2)); }
     ::slotted(select) { min-inline-size: 0; }
     .map-tools { inset-inline-end: 0; align-items: start; gap: var(--ms-space-1); }
     .map-control > summary { list-style: none; }
     .map-control > summary::-webkit-details-marker { display: none; }
     .map-controls-pending { position: absolute; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; z-index: 18; max-inline-size: min(20rem, calc(100vw - 1.5rem)); padding: var(--ms-space-2); }
-    :host([narrow]) .map-context { max-inline-size: calc(100% - 52px); gap: var(--ms-space-1); }
+    :host([narrow]) .map-context { gap: var(--ms-space-1); }
 
 
     /* Only the saved date needs a second row. Keep room selection above the labels. */
@@ -220,6 +220,7 @@ export class MaticMapCanvasV4 extends LitElement {
   previewMode = false;
   sceneInstalled?: (scene: WorkspaceState["resources"]["scene"]["value"]) => void;
   cameraChanged?: (camera: CameraState) => void;
+  syncCompass?: () => void;
   help: TemplateResult | typeof nothing | null = null;
   recipes: TemplateResult | null = null;
   scheme: ColorScheme = "";
@@ -275,6 +276,7 @@ export class MaticMapCanvasV4 extends LitElement {
       onMotionChange: () => this.requestUpdate(),
       onCamera: (camera, zoomPercent, origin) => {
         this.cameraChanged?.(camera);
+        this.syncCompass?.();
         // Photo handles are placed on the screen, so they follow every camera.
         if (this.state.photoMarks) this.requestUpdate();
         if (this.previewMode || this.state.followMode !== "off") return;
@@ -405,6 +407,7 @@ export class MaticMapCanvasV4 extends LitElement {
     this.#gestures?.observeState(this.state);
     this.outlineEditor?.observeState(this.state);
     this.#renderer?.setState(this.state);
+    this.syncCompass?.();
     this.#follow();
     this.#renderer?.setInspectMarker(this.#renderer.layers?.inspectMarker(this.state, this.#inspected) ?? null);
   }

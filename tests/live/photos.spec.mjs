@@ -5,7 +5,9 @@ import { cleaningPanel, entity, openMaticMap, test, workspaceState } from "./liv
 
 const photos = async (robot) => (await robot.state()).photos;
 const space = (page) => cleaningPanel(page).getByRole("region", { name: "Photos", exact: true });
-const taken = (page) => space(page).getByRole("button", { name: /\d{4}, \d/u });
+// Browsers can put either punctuation or a word between the date and time.
+const taken = (page) => space(page).getByRole("listitem")
+  .getByRole("button", { name: /\d{4}\D+\d{1,2}:\d{2}/u });
 
 test("a photo is taken, starred, and deleted from the robot", async ({ page, robot }) => {
   test.setTimeout(120_000);

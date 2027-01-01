@@ -41,7 +41,13 @@ from custom_components.matic_robot.const import (
 from tests.ha_versions import event_entity_module
 
 from .hermes_sim import RunningSimulator, SimulatedRobot
-from .plan_run import VACUUM, PlanRun, expect_finished, state_becomes
+from .plan_run import (
+    VACUUM,
+    PlanRun,
+    expect_finished,
+    firmware_snapshot_saved,
+    state_becomes,
+)
 from .sim_mission import three_room_floor
 
 RUN_ENTITY = "event.simulated_matic_cleaning_run"
@@ -261,6 +267,8 @@ async def test_the_run_entity_stays_available_while_the_robot_is_unreachable(
     simulator: RunningSimulator,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # Finish the startup reads before interrupting the steady-state connection.
+    await firmware_snapshot_saved(hass, loaded_entry)
     # A run ends in Home Assistant, so its last events must still be recorded.
     monkeypatch.setattr(hermes_collections, "RPC_TIMEOUT", 0.2)
     monkeypatch.setattr(hermes_connection, "RPC_TIMEOUT", 0.2)
@@ -276,6 +284,9 @@ async def test_the_run_entity_stays_available_while_the_robot_is_unreachable(
     assert state.attributes["event_type"] == "plan_finished"
     simulator.link.restore()
     await state_becomes(hass, VACUUM, "docked")
+    # Wait for the restored subscription to carry fresh state before unloading.
+    simulator.robot.set_battery(0.5)
+    await state_becomes(hass, "sensor.simulated_matic_battery", "50")
 
 
 async def test_device_triggers_follow_this_robots_run(

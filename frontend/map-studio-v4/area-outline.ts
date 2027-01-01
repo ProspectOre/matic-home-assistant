@@ -1,5 +1,5 @@
-// Outline geometry the startup contract check needs. Turning an outline into
-// circles is the outline editor's, so it ships in that lazy chunk.
+// Area reads, draft recovery and drawing share this geometry. Only the
+// editor turns an outline into circles.
 export interface AreaPoint { readonly x: number; readonly y: number }
 export interface AreaOutline {
   readonly points: readonly AreaPoint[];

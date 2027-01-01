@@ -58,8 +58,10 @@ Set the robot up and map your home in the Matic app first.
    and port.
 4. Place the robot near Home Assistant's Bluetooth adapter. In the Matic app,
    open **Settings > Connectivity > Add another user** and turn on Pairing mode.
-5. Enter the six-digit code shown on the robot. It expires after about 20
-   seconds; if it does, turn Pairing mode off and back on and try again.
+5. Choose **Start pairing** in Home Assistant. When prompted, enter the six-digit
+   code from the robot's screen and choose **Check code**. Keep the window
+   open until setup finishes. If the code expires after about 20 seconds, turn
+   Pairing mode off and back on, then choose **Start pairing** again.
 
 To install without HACS, download `matic_robot.zip` from a
 [release](https://github.com/ProspectOre/matic-home-assistant/releases),
@@ -73,24 +75,38 @@ what to do when a code is rejected.
 Read the [release notes](https://github.com/ProspectOre/matic-home-assistant/releases)
 first. Back up Home Assistant, let the robot dock, update through HACS and
 restart. Plans, custom areas and the pairing are kept. 0.6 updates from
-0.5.4 or a later 0.5 release; from anything older, update to 0.5.4 first. Then open
-Matic Map and check that the live map loads; a custom area on a changed map may ask you to
-confirm it. To go back to the release you had, restore that backup: an older
-release can't always read newer data.
+0.5.4 or a later 0.5 release. From anything older, update to 0.5.4 first.
+Then open Matic Map and check that the live map loads. A custom area on a
+changed map may ask you to confirm it.
+
+**To go back, restore the backup you made before the update.** Installing
+0.5.1 or 0.5.2 over 0.6 can erase saved [map history](docs/upgrade-drill.md#below-the-floor)
+even when the integration fails to start.
 
 <a id="cleaning-ux-and-automation"></a>
 
 ## Use it
 
-Open **Matic Map** from the sidebar. **Home** cleans rooms, **Plans** holds your
-plans and custom areas, and **Activity** shows past cleans, photos and saved
-maps. Use Home Assistant automations to decide when plans run.
+Open **Matic Map** from the sidebar. To open a particular robot, choose
+**Visit** under **Device info** on its Home Assistant device page.
+
+For a first clean as an administrator, go to **Home > Choose rooms**. Select one
+room on the map or in the list, check **Cleaning settings** and review the route above **Clean 1 room**.
+That button starts the robot. **Save as plan** opens a draft you can reuse.
+
+**Home** also offers **Clean everything**, which uses the robot’s defaults and
+shared routines for rooms on its floor. **Pause** and **Stop** appear with
+the robot’s status during a clean. In **Plans**, open **Schedules** to set a
+time. **Photos** holds the gallery and photo controls. **Activity** shows
+past cleans, photo trips and map history.
 
 | I want to… | Read |
 | --- | --- |
 | Build plans, choose the order and decide how Stop behaves | [Cleaning and plans](docs/cleaning.md) |
 | Mop or deep-clean a room every few cleans | [Cleaning routine](docs/room-schedules.md) |
-| Find my way around Home, Plans and Activity, the map and its layers | [Matic Map](docs/map.md) |
+| Schedule a plan, rooms or a refill | [Schedules](docs/schedules.md) |
+| Change the order during a clean | [Changing a running clean](docs/queue-changes.md) |
+| Explore the map, its layers and all four tabs | [Matic Map](docs/map.md) |
 | Clean when I leave, or when another device says so | [Automations and blueprints](docs/automation.md) |
 | Build a dashboard | [Dashboard card](docs/dashboard-card.md) and [entities](docs/entities.md) |
 | See everything else | [All guides](docs/README.md) |

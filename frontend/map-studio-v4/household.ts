@@ -80,6 +80,7 @@ class MaticHousehold extends LitElement {
 
   override disconnectedCallback(): void {
     this.#feed.disconnect();
+    this.#view = this.#shown = null;
     this.#sheet.disconnect();
     super.disconnectedCallback();
   }
@@ -95,7 +96,10 @@ class MaticHousehold extends LitElement {
     if (!state) return;
     const entryId = state.selection.entryId;
     const working = householdWork(state, this.hass);
-    this.#feed.follow(this.#controls.mapOffered(entryId) ? entryId : null, working || state.activity === "problem");
+    const offered = this.#controls.mapOffered(entryId);
+    if (this.#feed.follow(offered ? entryId : null, working || state.activity === "problem")) {
+      this.#view = this.#shown = null;
+    }
     this.#shown = householdMapState(state, this.#feed, this.#view, this.#shown, underway(state, this.hass));
     // Following can end on its own, when the robot changes floors.
     if (this.#view) this.#view = viewOf(this.#shown);

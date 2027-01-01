@@ -1,6 +1,7 @@
 import type { Unchecked } from "./backend-contracts";
 import type { RunSummary, RunTarget, SmartStopPhase } from "./backend-schema";
 import type {
+  ColorScheme,
   HassEntityLike,
   HassLike,
   HassProjection,
@@ -77,7 +78,7 @@ const durationSeconds = (sensor: HassEntityLike | undefined): number | null => {
 };
 
 // The Cleaning phase, Run progress and Time remaining sensors.
-const robotRunStatus = (metrics: ReadonlyMap<string, HassEntityLike>): RobotRunStatus | null => {
+const robotRunStatus = (metrics: ReadonlyMap<string, HassEntityLike | undefined>): RobotRunStatus | null => {
   const value = metrics.get("cleaning_phase")?.state;
   const phase = value === "interior" || value === "edges" || value === "toekicks" ? value : null;
   const percent = boundedPercent(Number(recent(metrics.get("run_progress"))?.state.trim() || NaN));
@@ -85,22 +86,37 @@ const robotRunStatus = (metrics: ReadonlyMap<string, HassEntityLike>): RobotRunS
   return phase || percent !== null || remainingSeconds !== null ? { phase, percent, remainingSeconds } : null;
 };
 
-/** The selected entry's entities, by the value of their `attribute`; a value two entities share counts as missing. */
-const entryEntities = (
-  entities: readonly (readonly [string, HassEntityLike])[],
-  entryKey: string | null,
-  attribute: "matic_metric" | "matic_setting" | "matic_detail",
-): ReadonlyMap<string, readonly [string, HassEntityLike]> => {
-  const found = new Map<string, readonly [string, HassEntityLike] | null>();
+type Entity = readonly [string, HassEntityLike];
+
+// A key shared by two or more entities is ambiguous, even after a third
+// report. Remember the collision until the next Home Assistant snapshot.
+const unique = <T>(index: Map<string, T | undefined>, key: unknown, value: T) => {
+  if (typeof key === "string") index.set(key, index.has(key) ? undefined : value);
+};
+const namedEntities = (index: Map<string, Entity | undefined>) =>
+  Object.fromEntries([...index].filter((item): item is [string, Entity] => !!item[1]));
+
+const reportsFor = (entities: readonly Entity[], entryKey: string | null) => {
+  const settings = new Map<string, Entity | undefined>();
+  const details = new Map<string, Entity | undefined>();
+  const metrics = new Map<string, HassEntityLike | undefined>();
+  let history: HassEntityLike["attributes"];
+  let nextSchedule: ScheduledRun | null = null;
   for (const item of entities) {
-    const key = item[1].attributes?.[attribute];
-    if (entryKey && typeof key === "string" && maticEntryKey(item[1]) === entryKey) found.set(key, found.has(key) ? null : item);
+    const [id, entity] = item;
+    const attrs = entity.attributes;
+    if (!attrs || attrs.matic_entry_id !== entryKey) continue;
+    unique(metrics, attrs.matic_metric, entity);
+    unique(settings, attrs.matic_setting, item);
+    unique(details, attrs.matic_detail, item);
+    if (id.startsWith("sensor.") && attrs.run !== undefined) history = attrs;
+    if (id.startsWith("calendar.") && attrs.matic_next_run !== undefined) nextSchedule = scheduledRun(attrs.matic_next_run);
   }
-  return new Map([...found].filter((item): item is [string, readonly [string, HassEntityLike]] => !!item[1]));
+  return { settings, details, metrics, history, nextSchedule };
 };
 
-const maticEntryKey = (entity: HassEntityLike): string | null => {
-  const key = entity.attributes?.matic_entry_id;
+const maticEntryKey = (entity: HassEntityLike | undefined): string | null => {
+  const key = entity?.attributes?.matic_entry_id;
   return typeof key === "string" && key ? key : null;
 };
 
@@ -207,17 +223,25 @@ const robotChoices = (hass: HassLike | undefined, robots: ReadonlyMap<string, st
 };
 
 /**
- * While Home Assistant starts, it lists a Matic vacuum before it has any state
- * for it. That robot is on its way back; one that was removed is not listed.
+ * During startup HA can list a vacuum before its first state, or supply an
+ * unavailable placeholder without an entry ID. A removed vacuum is unlisted.
  */
-const isStarting = (hass: HassLike | undefined, entityId: string): boolean =>
-  entityId.startsWith("vacuum.") && hass?.entities?.[entityId]?.platform === "matic_robot" && !hass.states?.[entityId];
+export const isStarting = (hass: HassLike | undefined, entityId: string): boolean =>
+  entityId.startsWith("vacuum.") && hass?.entities?.[entityId]?.platform === "matic_robot" && !maticEntryKey(hass.states?.[entityId]);
+
+const hasStartingRobot = (hass: HassLike | undefined, unavailable = false): boolean =>
+  Object.keys(hass?.entities ?? {}).some(id => isStarting(hass, id) && (!unavailable || hass?.states?.[id]?.state === "unavailable"));
 
 // Match HA's own menu visibility. The drawer belongs to HA, and the panel
 // can be narrower than HA's viewport when the sidebar is docked.
 export const needsDrawer = (hass: HassLike | undefined, narrow: boolean) =>
   !hass?.kioskMode && !hass?.auth?.external?.config?.hasSidebar
     && (narrow || hass?.dockedSidebar === "always_hidden");
+
+export const hostScheme = (hass?: HassLike): ColorScheme => {
+  const dark = hass?.themes?.darkMode;
+  return dark === true ? "dark" : dark === false ? "light" : "";
+};
 
 export class HassAdapter {
   #signature = "";
@@ -229,7 +253,6 @@ export class HassAdapter {
     preferredEntry: string | null = null,
   ): HassProjection {
     const states = hass?.states ?? {};
-    const entities = Object.entries(states);
     const panelEntry = panel?.config?.entry_id;
     const configuredEntry = typeof panelEntry === "string" ? panelEntry : null;
     const requestedEntry = preferredEntry || configuredEntry;
@@ -237,18 +260,15 @@ export class HassAdapter {
     let selectedVacuumEntityId: string | null = null;
     let selectedEntryKey: string | null = requestedEntry;
     const robots = new Map<string, string>();
-    const histories = new Map<string, Readonly<Record<string, unknown>>>();
-    const schedules = new Map<string, ScheduledRun | null>();
 
-    for (const [entityId, entity] of entities) {
+    // Home Assistant supplies the whole household on every update. Keep
+    // tuples only for the robot we can select. Its sensors may come first.
+    const entities: Entity[] = [];
+    for (const entityId of Object.keys(states)) {
+      const entity = states[entityId]!;
       const entryKey = maticEntryKey(entity);
       if (!entryKey) continue;
-      if (entityId.startsWith("sensor.") && entity.attributes?.run !== undefined) {
-        histories.set(entryKey, entity.attributes);
-      }
-      if (entityId.startsWith("calendar.") && entity.attributes?.matic_next_run !== undefined) {
-        schedules.set(entryKey, scheduledRun(entity.attributes.matic_next_run));
-      }
+      if (!selectedEntryKey || selectedEntryKey === entryKey) entities.push([entityId, entity]);
       if (!entityId.startsWith("vacuum.")) continue;
       robots.set(entryKey, entityId);
       if (requestedEntry ? entryKey === requestedEntry : !selectedVacuum) {
@@ -258,19 +278,30 @@ export class HassAdapter {
       }
     }
 
+    const language = hass?.selectedLanguage || hass?.language || "en";
     const userKey = safeUserKey(hass?.user?.id);
     const known = this.#projection;
+    // On reconnect HA can briefly pair the old RUNNING config with an
+    // empty state list. Only a reported unavailable vacuum is offline.
+    const running = hass?.connected !== false && hass?.config?.state === "RUNNING";
     // The page keeps the robot it last knew, as it does while the connection itself is gone.
     // The dashboard card asks for a robot without a state by its entity (card.ts).
-    if (known?.vacuumEntityId && known.userKey === userKey && isStarting(hass, known.vacuumEntityId)
+    if (known?.vacuumEntityId && known.userKey === userKey && known.host.administrator === (hass?.user?.is_admin === true)
+      && known.entryKey && !robots.has(known.entryKey) && isStarting(hass, known.vacuumEntityId)
       && (requestedEntry === null || requestedEntry === known.entryKey || requestedEntry === known.vacuumEntityId)) {
-      return this.#settle({ ...known, host: { ...known.host, connected: false } });
+      // Keep this robot read-only. Every other choice comes from the new
+      // snapshot, including a robot that just started cleaning during reload.
+      robots.set(known.entryKey, known.vacuumEntityId);
+      return this.#settle({ ...known, robots: robotChoices(hass, robots, language),
+        host: { ...known.host, connected: false, robotConnected: false, robotCount: robots.size,
+          waitingForRobot: (running && states[known.vacuumEntityId]?.state === "unavailable") || undefined } });
     }
-    const starting = !selectedVacuum && Object.keys(hass?.entities ?? {}).some((entityId) => isStarting(hass, entityId));
+    const starting = !selectedVacuum && hasStartingRobot(hass);
 
-    const settings = entryEntities(entities, selectedVacuum && selectedEntryKey, "matic_setting");
+    const { settings, details, metrics, history, nextSchedule } = reportsFor(entities, selectedEntryKey);
     const host = {
       connected: hass?.connected !== false && !starting,
+      waitingForRobot: (starting && running && hasStartingRobot(hass, true)) || undefined,
       administrator: hass?.user?.is_admin === true,
       robotConnected: selectedVacuum !== null
         && selectedVacuum.state !== "unavailable"
@@ -280,7 +311,6 @@ export class HassAdapter {
     const activity = selectedVacuum
       ? activityForVacuum(selectedVacuum.state, selectedVacuum.attributes)
       : "unknown";
-    const metrics = new Map([...entryEntities(entities, selectedEntryKey, "matic_metric")].map(([key, item]) => [key, item[1]]));
     const battery = selectedVacuum && metrics.get("battery")?.state;
     const batteryPercent = boundedPercent(battery ? Number(battery) : selectedVacuum?.attributes?.battery_level);
     const areaSensor = selectedVacuum && metrics.get("current_area");
@@ -288,7 +318,6 @@ export class HassAdapter {
     const currentArea = area && area.trim() && area !== "unknown" && area !== "unavailable" ? area : null;
     const robotRun = selectedVacuum ? robotRunStatus(metrics) : null;
     const alertSensor = selectedVacuum && metrics.get("robot_alert");
-    const language = hass?.selectedLanguage || hass?.language || "en";
     const dateLanguage = hass?.locale?.language || language;
     const timeZone = hass?.locale?.time_zone === "server" ? hass.config?.time_zone : undefined;
     // Kept while unchanged, so the shell's `dates` property does not churn.
@@ -298,11 +327,10 @@ export class HassAdapter {
       : { language: dateLanguage, timeZone };
     const choices = robotChoices(hass, robots, language);
     const robotLabel = choices.find((choice) => choice.entryId === selectedEntryKey && selectedVacuum)?.label ?? "Robot";
-    const history = histories.get(selectedEntryKey ?? "");
     const { lastRun = null, smartStop = null } = runProjection(history?.run, recent(metrics.get("current_room_estimated_progress")), activity === "docked");
     return this.#settle({
-      robotSettings: Object.fromEntries(settings) as RobotSettings,
-      robotDetails: Object.fromEntries(entryEntities(entities, selectedVacuum && selectedEntryKey, "matic_detail")) as RobotDetails,
+      robotSettings: selectedVacuum ? namedEntities(settings) as RobotSettings : {},
+      robotDetails: selectedVacuum ? namedEntities(details) as RobotDetails : {},
       host,
       activity,
       batteryPercent,
@@ -325,7 +353,7 @@ export class HassAdapter {
       roomsLastCleaned: roomCompletionTimes(history?.last_completed_by_room),
       lastRun,
       smartStop,
-      nextSchedule: schedules.get(selectedEntryKey ?? "") ?? null,
+      nextSchedule,
     });
   }
 

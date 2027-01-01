@@ -247,6 +247,45 @@ test("an unanswered Repeat holds the next start", async ({ page }) => {
   await expect(panel.getByText(LOCALIZED_COPY, { exact: true })).toHaveCount(0);
 });
 
+test("Home tracks the position of Recent cleans only while its picker is open", async ({ page }) => {
+  const panel = await mount(page);
+  const menu = panel.locator("#recent-cleans");
+  const counts = await menu.evaluate(async (menu) => {
+    const root = menu.getRootNode();
+    const shell = root.host;
+    const trigger = menu.previousElementSibling;
+    let reads = 0;
+    const bounds = trigger.getBoundingClientRect.bind(trigger);
+    trigger.getBoundingClientRect = () => { reads++; return bounds(); };
+    const scroll = () => {
+      const before = reads;
+      root.dispatchEvent(new Event("scroll"));
+      return reads - before;
+    };
+    const toggle = async (open) => {
+      const toggled = new Promise((resolve) => menu.addEventListener("toggle", resolve, { once: true }));
+      menu.togglePopover(open);
+      await toggled;
+    };
+    const rerender = async () => {
+      shell.requestUpdate();
+      await shell.updateComplete;
+    };
+    await rerender();
+    const closed = scroll();
+    await toggle(true);
+    await rerender();
+    const open = scroll();
+    await toggle(false);
+    const dismissed = scroll();
+    await toggle(true);
+    window.__repeatPanel.remove();
+    return [closed, open, dismissed, scroll()];
+  });
+  expect(counts).toEqual([0, 1, 0, 0]);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
 test("Repeat opens without motion, dismisses and starts only the chosen recent clean", async ({ page }) => {
   const recent = Array.from({ length: 6 }, (_, i) => ({ ...TARGET,
     id: "robot-" + String(i + 1).repeat(20), rooms: ["Room " + (i + 1)] }));

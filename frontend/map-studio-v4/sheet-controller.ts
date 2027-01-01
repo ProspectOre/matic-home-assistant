@@ -1,6 +1,6 @@
 import type { LitElement } from "lit";
 import type { WorkspaceState, Workflow } from "./contracts";
-import { hasFocusable } from "./shell-focus";
+import { deepActiveElement, hasFocusable } from "./shell-focus";
 
 type SheetDetent = "peek" | "half" | "full";
 
@@ -92,6 +92,7 @@ export class SheetController {
   #resizeObserver: ResizeObserver | null = null;
   #sheetResizeObserver: ResizeObserver | null = null;
   #scrollerResizeObserver: ResizeObserver | null = null;
+  #scrollerTargets = new Set<Element>();
   #observedSheet: Element | null = null;
   #focused: Element | null = null;
   #drag: SheetDrag | null = null;
@@ -137,7 +138,23 @@ export class SheetController {
       const next = Math.ceil(entry.target.getBoundingClientRect().height);
       if (next !== this.#offset) { this.#offset = next; this.#host.requestUpdate(); }
     });
-    this.#scrollerResizeObserver = new ResizeObserver(() => this.#syncScrollers());
+    this.#scrollerResizeObserver = new ResizeObserver(entries => {
+      // Keep the focus ring clear of both sticky bars when labels grow or wrap.
+      let resized = false;
+      for (const { target, borderBoxSize } of entries) {
+        const bar = target.matches(".now-actions") ? "actions" : target.matches(".ms-tabbar") ? "tabs" : null;
+        if (!bar || !borderBoxSize[0]) continue;
+        target.closest<HTMLElement>(".inspector")?.style.setProperty(`--${bar}-height`, `${borderBoxSize[0].blockSize + 4}px`);
+        resized = true;
+      }
+      // Keyboard focus can move before the new scroll padding takes effect.
+      const root = this.#host.shadowRoot;
+      if (resized && root?.activeElement?.closest(".inspector")) {
+        const target = deepActiveElement(root);
+        if (!target?.closest(".now-actions, .ms-tabbar")) target?.scrollIntoView({ block: "nearest" });
+      }
+      this.#syncScrollers();
+    });
     this.#host.requestUpdate();
   }
 
@@ -153,6 +170,7 @@ export class SheetController {
     this.#resizeObserver?.disconnect();
     this.#sheetResizeObserver?.disconnect();
     this.#scrollerResizeObserver?.disconnect();
+    this.#scrollerTargets.clear();
     this.#resizeObserver = this.#sheetResizeObserver = this.#scrollerResizeObserver = null;
     this.#observedSheet = null;
   }
@@ -160,6 +178,7 @@ export class SheetController {
   captureFocus(): void { this.#focused = this.#host.shadowRoot?.activeElement ?? null; }
 
   afterRender(): void {
+    if (!this.#scrollerResizeObserver) return;
     const sheet = this.#host.renderRoot.querySelector(".mobile-sheet");
     if (sheet?.classList.contains("instant")) { void getComputedStyle(sheet).blockSize; sheet.classList.remove("instant"); }
     // A disappearing action may already have handed focus to its row.
@@ -172,10 +191,16 @@ export class SheetController {
       if (sheet) this.#sheetResizeObserver?.observe(sheet);
       else if (this.#offset !== 0) { this.#offset = 0; this.#host.requestUpdate(); }
     }
-    this.#scrollerResizeObserver?.disconnect();
+    // Re-observing the same children schedules a second layout check on
+    // every status update. Keep the live nodes and release replaced views.
+    const targets = new Set(this.#host.renderRoot.querySelectorAll(".inspector :is(.now-actions, .ms-tabbar)"));
     for (const scroller of this.#host.renderRoot.querySelectorAll(SCROLLERS)) {
-      for (const element of [scroller, ...scroller.children]) this.#scrollerResizeObserver?.observe(element);
+      targets.add(scroller);
+      for (const child of scroller.children) targets.add(child);
     }
+    for (const node of this.#scrollerTargets) if (!targets.has(node)) this.#scrollerResizeObserver.unobserve(node);
+    for (const node of targets) if (!this.#scrollerTargets.has(node)) this.#scrollerResizeObserver.observe(node);
+    this.#scrollerTargets = targets;
     // ResizeObserver's first delivery is asynchronous and can arrive after a
     // keyboard reaches an overflowing region on mobile. Set the initial stops
     // from the layout already committed, then keep the observer for changes.
@@ -184,6 +209,8 @@ export class SheetController {
 
   /** The sheet goes where `state`'s workflow starts; with `only`, just when it starts there. */
   resetForWorkflow(state: WorkspaceState, instant: boolean, only?: SheetDetent): void {
+    const panel = this.#host.renderRoot.querySelector(".inspector");
+    if (panel?.scrollTop) panel.scrollTop = 0;
     const detent = startingDetent(state, this.#compact);
     if (detent === this.#detent || (only && detent !== only)) return;
     this.#move(detent, instant);
@@ -197,7 +224,8 @@ export class SheetController {
 
   #syncScrollers = (): void => {
     for (const scroller of this.#host.renderRoot.querySelectorAll<HTMLElement>(SCROLLERS)) {
-      const stop = scroller.scrollHeight > scroller.clientHeight && !hasFocusable(scroller);
+      const stop = !hasFocusable(scroller) && scroller.scrollHeight > scroller.clientHeight;
+      if (stop === scroller.hasAttribute("tabindex")) continue;
       if (!stop && scroller.matches(":focus")) {
         scroller.addEventListener("blur", this.#syncScrollers, { once: true });
         continue;
@@ -234,10 +262,13 @@ export class SheetController {
       ?? sheet.parentElement?.clientHeight
       ?? sheet.offsetHeight;
     const rem = parseFloat(getComputedStyle(sheet.ownerDocument.documentElement).fontSize) || 16;
-    const chrome = [":scope>.sheet-grip", ":scope>.sheet-tools", ":scope>.action-bar"]
-      .map((selector) => sheet.querySelector<HTMLElement>(selector)?.offsetHeight ?? 0)
-      .reduce((sum, height) => sum + height, 0) + rem * 0.75;
-    const full = this.#compact ? available * 0.72 : Math.min(available * 0.92, available - rem * 9);
+    // With large text the grip uses display: contents so its own height
+    // is zero. The panel starts below the actual handle, actions and status.
+    const chrome = this.#detent === "peek" ? sheet.offsetHeight
+      : (sheet.querySelector<HTMLElement>(":scope > .sheet-panel")?.offsetTop ?? 0)
+        + (sheet.querySelector<HTMLElement>(":scope > .action-bar")?.offsetHeight ?? 0)
+        + parseFloat(getComputedStyle(sheet).paddingBottom);
+    const full = this.#compact ? available * 0.72 : Math.min(available * 0.92, available - Math.min(rem * 9, available * 0.2));
     // Mirrors the CSS detents in shell-styles.ts (.narrow .mobile-sheet[data-detent]).
     // The tab bar adds a control (at least 44 px) and its 1px rule.
     const home = sheet.dataset.workflow === "none";
@@ -346,7 +377,7 @@ export class SheetController {
   // It steps the sheet only while that scroller is at its top, or with none.
   #swipeScroller(event: PointerEvent): HTMLElement | null {
     for (const node of event.composedPath()) {
-      if (node === event.currentTarget) break;
+      if (node === this.#observedSheet?.parentElement) break;
       if (node instanceof HTMLElement && node.scrollHeight > node.clientHeight
         && /auto|scroll/u.test(getComputedStyle(node).overflowY)) return node;
     }
@@ -357,7 +388,7 @@ export class SheetController {
     if (event.pointerType === "mouse") return;
     if (this.#startsOnInteractiveSheetDescendant(event)) return;
     const scroller = this.#swipeScroller(event);
-    this.#bodySwipe = scroller?.scrollTop ? null : {
+    this.#bodySwipe = this.#observedSheet?.scrollTop || scroller?.scrollTop ? null : {
       pointerId: event.pointerId,
       startY: event.clientY,
       scroller,

@@ -34,7 +34,7 @@ export const focusActivityTarget = (
   if (previous.workflow === "photos" && timeline?.restorePhotoFocus()) return true;
   const row = timeline?.shadowRoot?.querySelector<HTMLElement>('[data-launcher="history"]');
   if (!visible(row)) return false;
-  row.focus({ preventScroll: true });
+  row.focus();
   return true;
 };
 
@@ -85,7 +85,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
     }
     if (workflow !== "runs") this.removeAttribute("run-page");
     this.toggleAttribute("robot-quiet", workflow === "runs" && ["docked","idle"].includes(this.state.activity));
-    if (workflow !== "photos") this.removeAttribute("photo-editing");
+    if (workflow !== "photos" || !resources.entry) this.removeAttribute("photo-editing");
     const key = `${workflow}:${selection.floorId}:${selection.historyId ?? "live"}`;
     if (key !== this.#historySelectionKey) {
       this.#historySelectionKey = key;
@@ -98,7 +98,8 @@ export class MaticActivitySpaceV4 extends SpaceView {
     const state = this.state;
     const entryId = state.resources.entry?.entryId;
     if (state.workflow !== "runs" || !state.host.administrator || !state.host.connected || !entryId) return;
-    const key = `${state.owner?.userKey ?? ""}:${entryId}`;
+    // The tab can outlive its catalog when the same robot reloads.
+    const key = `${state.owner?.userKey ?? ""}:${entryId}:${state.generation}`;
     if (key === this.#historyRequestKey) return;
     this.#historyRequestKey = key;
     if (state.resources.history.value?.entryId !== entryId
@@ -237,7 +238,9 @@ export class MaticActivitySpaceV4 extends SpaceView {
   #photoGallery() {
     this.#photos.request();
     if (this.#photos.status !== "ready") return chunkStatus(this.#photos.status, this.localize, this.retry);
-    return html`<matic-photo-gallery-v4 .draftOwner=${this.state.host.administrator ? this.draftOwner : null} .haConnected=${this.state.host.connected} .activityPhotoId=${this.state.photoFromActivity ? this.#filters?.photoId ?? null : null}
+    return html`<matic-photo-gallery-v4 .draftOwner=${this.state.host.administrator ? this.draftOwner : null} .haConnected=${this.state.host.connected}
+      .linkedPhoto=${this.state.linkedPhoto ?? null}
+      .initialPhotoId=${this.state.photoFromActivity ? this.#filters?.photoId ?? null : null}
       @photo-editing=${(e: CustomEvent<boolean>) => this.toggleAttribute("photo-editing", e.detail)} .backend=${this.backend} .entryId=${this.state.resources.entry?.entryId ?? null}
       .localize=${this.localize} .dates=${this.dates} .emit=${this.emit} .marks=${this.#shownMarks()}
       .userKey=${this.state.owner?.userKey ?? null} .sessionKey=${this.state.resources.entry?.mapSessionKey ?? null}

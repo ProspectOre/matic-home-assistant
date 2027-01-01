@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { catalogEntry, installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { beginUnsavedDrawing, catalogEntry, installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 import { openCustomAreas, openPhotos, robotPicker, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 // A photo check's notification opens /matic-map?entry=<entry id>&photo=<id>:
@@ -119,6 +119,50 @@ test("a link to a robot that is gone is dropped without opening Photos", async (
   expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
 });
 
+test("@safety a photo target can be gone while another map is still verifying", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, {
+    initialCatalogEntries: [{ ...catalogEntry(), map_session_verified: false }],
+  });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag);
+  const snapshot = () => panel.evaluate(el => el.getWorkspaceSnapshot());
+  await expect.poll(async () => [(await snapshot()).coherence, (await snapshot()).resources.catalog.status]).toEqual(["verifying", "ready"]);
+  await page.evaluate(() => {
+    history.pushState(null, "", "/matic-map?entry=removed-entry&photo=q1");
+    window.dispatchEvent(new Event("location-changed"));
+  });
+  await expect(panel.getByText(/Its robot is no longer connected/).first()).toBeVisible();
+  await expect(panel.locator("dialog:modal")).toHaveCount(0);
+  expect(await address(page)).toBe("/matic-map");
+  expect((await snapshot()).selection.entryId).toBe("synthetic-entry");
+  expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+});
+
+for (const last of [false, true]) {
+  test(`@safety a removed robot link releases the panel when Core is running (last: ${last})`, async ({ page }) => {
+    const { panelTag } = await installPanelFixture(page);
+    await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+    const panel = page.locator(panelTag);
+    await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.catalog.status)).toBe("ready");
+    await panel.evaluate((el, last) => {
+      el.hass = {
+        ...el.hass, config: { state: "RUNNING" },
+        states: last ? {} : el.hass.states,
+        entities: last ? {} : { "vacuum.unrelated": { platform: "matic_robot" } },
+      };
+    }, last);
+    await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().robots.length)).toBe(last ? 0 : 1);
+    await page.evaluate(entry => {
+      history.pushState(null, "", "/matic-map?entry=" + entry + "&photo=q1");
+      window.dispatchEvent(new Event("location-changed"));
+    }, last ? "synthetic-entry" : "removed-entry");
+    await expect.poll(() => address(page)).toBe("/matic-map");
+    await expect(panel.locator("dialog:modal")).toHaveCount(0);
+    expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
+
 test("a missing alert can be dismissed without losing the gallery or other URL parameters", async ({page}) => {
   const panel = await mount(page, "entry=synthetic-entry&photo=expired&view=normal");
   const gallery = panel.locator("matic-photo-gallery-v4");
@@ -144,12 +188,12 @@ test("a second notification replaces an open photo without running a check", asy
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
-test("a notification switches from another robot before opening the photo", async ({page}) => {
+const withSecondRobot = async (page, moduleSource = "typescript") => {
   const first = catalogEntry();
   const other = {...first, entry_id:"synthetic-entry-b", map_session_key:"b".repeat(64)};
   for (const key of Object.keys(other)) if (key.endsWith("_url") && other[key]) other[key] += "-b";
   const fixture = await installPanelFixture(page, {
-    photoGallery:GALLERY, initialCatalogEntries:[first, other],
+    moduleSource, photoGallery:GALLERY, initialCatalogEntries:[first, other],
     initialRobotStates:{
       "vacuum.synthetic":{state:"idle", attributes:{matic_entry_id:first.entry_id}},
       "vacuum.synthetic_b":{state:"docked", attributes:{matic_entry_id:other.entry_id}},
@@ -160,13 +204,318 @@ test("a notification switches from another robot before opening the photo", asyn
   await (await robotPicker(page)).selectOption(other.entry_id);
   const current = () => panel.evaluate(el => el.getWorkspaceSnapshot().resources.entry?.entryId);
   await expect.poll(current).toBe(other.entry_id);
+  return { panel, current, first, other, fixture };
+};
+
+const notify = (panel) => panel.evaluate(el => {
+  history.pushState(null, "", "/matic-map?entry=synthetic-entry&photo=q65");
+  window.dispatchEvent(new Event("location-changed"));
+  el.route = {prefix:"/matic-map", path:""};
+});
+
+const hideFirst = async (panel, registered = true) => {
+  await panel.evaluate((el, registered) => {
+    const { states } = el.hass;
+    window.__restoreFirst = () => { el.hass = { ...el.hass, states }; };
+    el.hass = { ...el.hass, entities: registered ? { "vacuum.synthetic": { platform: "matic_robot" } } : {},
+      states: { "vacuum.synthetic_b": states["vacuum.synthetic_b"] } };
+  }, registered);
+  await expect.poll(() => panel.evaluate(el => {
+    const { robots, host } = el.getWorkspaceSnapshot();
+    return !host.connected || robots.length === 1;
+  })).toBe(true);
+};
+
+test("@safety a notification can leave a reloading robot for a ready robot", async ({ page }) => {
+  const { panel, first, current } = await withSecondRobot(page);
   await panel.evaluate(el => {
-    history.pushState(null, "", "/matic-map?entry=synthetic-entry&photo=q65");
-    window.dispatchEvent(new Event("location-changed"));
-    el.route = {prefix:"/matic-map", path:""};
+    el.hass = { ...el.hass, entities: { "vacuum.synthetic_b": { platform: "matic_robot" } },
+      states: { ...el.hass.states, "vacuum.synthetic_b": { state: "unavailable", attributes: {} } } };
+    el.remove();
+    document.body.append(el);
   });
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().host.connected)).toBe(false);
+  await notify(panel);
   await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall/);
   expect(await current()).toBe(first.entry_id);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("@safety a notification for the reloading robot waits without reading its cached gallery", async ({ page }) => {
+  const { panel } = await withSecondRobot(page);
+  await (await robotPicker(page)).selectOption("synthetic-entry");
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.entry?.entryId)).toBe("synthetic-entry");
+  await hideFirst(panel);
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().host.connected)).toBe(false);
+  await notify(panel);
+  await expect(panel.getByRole("status").filter({ hasText: "Waiting for the robot" })).toBeVisible();
+  expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+  await page.evaluate(() => window.__restoreFirst());
+  await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall/);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("@safety Back abandons a notification while its robot is loading", async ({ page }) => {
+  const { panel, current, other } = await withSecondRobot(page);
+  await hideFirst(panel);
+  await notify(panel);
+  const waiting = panel.getByRole("status").filter({ hasText: "Waiting for the robot" });
+  await expect(waiting).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect.poll(() => address(page)).not.toContain("photo=");
+  await expect(waiting).toHaveCount(0);
+  await page.evaluate(() => window.__restoreFirst());
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().robots.length)).toBe(2);
+  expect(await current()).toBe(other.entry_id);
+  expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+});
+
+test("@safety Back abandons a notification while the selected map is loading", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, { photoGallery: GALLERY });
+  await page.evaluate(() => {
+    window.__panelFixture.deferNextCatalog();
+    document.body.append(window.__panelFixture.createPanel());
+  });
+  const panel = page.locator(panelTag);
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
+  await notify(panel);
+  const waiting = panel.getByRole("status").filter({ hasText: "Waiting for the robot" });
+  await expect(waiting).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(waiting).toHaveCount(0);
+  await page.evaluate(() => window.__panelFixture.releaseCatalog());
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
+  await expect(panel.locator("matic-photo-gallery-v4")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+});
+
+test("@safety Back cancels a notification that the open gallery is still reading", async ({ page }) => {
+  const panel = await mount(page, null);
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
+  await panel.evaluate(el => {
+    const fetch = el.hass.fetchWithAuth.bind(el.hass);
+    el.hass = { ...el.hass, fetchWithAuth: async (path, ...args) => {
+      if (path.endsWith("/photo_gallery/synthetic-entry")) await new Promise(resolve => { window.releaseGallery = resolve; });
+      return fetch(path, ...args);
+    } };
+  });
+  await openPhotos(panel);
+  await expect.poll(() => page.evaluate(() => !!window.releaseGallery)).toBe(true);
+  await notify(panel);
+  const pending = () => panel.evaluate(el => el.getWorkspaceSnapshot().linkedPhoto?.photoId ?? null);
+  await expect.poll(pending).toBe("q65");
+  await page.evaluate(() => history.back());
+  await expect.poll(pending).toBeNull();
+  await page.evaluate(() => window.releaseGallery());
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await expect(gallery.locator(".shot").first()).toBeVisible();
+  await expect(gallery.getByRole("dialog")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__photoReads ?? [])).not.toContain(`${ROUTE}/q65`);
+});
+
+for (const [path, status] of [["slam_entries", 401], ["slam_entries", 403], ["photo_gallery/synthetic-entry", 403]]) {
+  test(`@safety a photo notification can retry denied access (${path}, ${status})`, async ({ page }) => {
+    const { panelTag } = await installPanelFixture(page, { photoGallery: GALLERY });
+    await page.evaluate(({ resource, status }) => {
+      const panel = window.__panelFixture.createPanel();
+      const fetch = panel.hass.fetchWithAuth.bind(panel.hass);
+      panel.hass = { ...panel.hass, fetchWithAuth: async (path, ...args) =>
+        path.endsWith(resource) && !window.allowCatalog ? new Response(null, { status }) : fetch(path, ...args) };
+      history.replaceState(null, "", "/matic-map?entry=synthetic-entry&photo=q65");
+      document.body.append(panel);
+    }, { resource: path, status });
+    const panel = page.locator(panelTag);
+    const dialog = panel.getByRole("dialog", { name: "Matic Map" });
+    await expect(dialog.getByRole("alert")).toContainText("administrator");
+    expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+    await page.evaluate(() => { window.allowCatalog = true; });
+    await dialog.getByRole("button", { name: "Try again" }).click();
+    await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall · /);
+    expect(await address(page)).toBe("/matic-map");
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
+
+test("@safety a household photo notification explains access without opening the gallery", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, { photoGallery: GALLERY });
+  await page.evaluate(() => {
+    const panel = window.__panelFixture.createPanel();
+    const fetch = panel.hass.fetchWithAuth.bind(panel.hass);
+    window.galleryReads = 0;
+    panel.hass = { ...panel.hass, user: { id: "guest", is_admin: false }, fetchWithAuth: (path, ...args) => {
+      if (path.includes("photo_gallery")) window.galleryReads++;
+      return fetch(path, ...args);
+    } };
+    history.replaceState(null, "", "/matic-map?entry=synthetic-entry&photo=q65");
+    document.body.append(panel);
+  });
+  const dialog = page.locator(panelTag).getByRole("dialog", { name: "Matic Map" });
+  await expect(dialog.getByRole("alert")).toContainText("administrator");
+  await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await address(page)).toBe("/matic-map");
+  expect(await page.evaluate(() => window.galleryReads)).toBe(0);
+});
+
+test("@safety removing a notification target during catalog loading frees the other robot", async ({ page }) => {
+  const { panel, other } = await withSecondRobot(page);
+  await page.evaluate(() => window.__panelFixture.deferNextCatalog());
+  await notify(panel);
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
+  const waiting = panel.getByRole("status").filter({ hasText: "Waiting for the robot" });
+  await expect(waiting).toBeVisible();
+  await page.evaluate(entry => window.__panelFixture.setCatalogEntries([entry]), other);
+  await hideFirst(panel, false);
+  await page.evaluate(() => window.__panelFixture.releaseCatalog());
+  await expect(waiting).toHaveCount(0);
+  await expect(panel.getByText(/Its robot is no longer connected/).first()).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Choose robot", exact: true })).toBeVisible();
+  expect(await address(page)).toBe("/matic-map");
+  expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+});
+
+for (const chunk of ["activity-space", "photo-gallery"]) {
+  test(`@safety retrying a failed ${chunk} import keeps the notified robot and photo`, async ({ page }) => {
+    await page.route(new RegExp("/chunks/" + chunk + "-[A-Z0-9]+[.]js$"), route => route.abort(), { times: 1 });
+    const { panel, fixture, first, current } = await withSecondRobot(page, "packaged");
+    await panel.evaluate((el, entry) => {
+      history.pushState(null, "", "/matic-map?keep=1&entry=" + entry + "&photo=q65");
+      window.dispatchEvent(new Event("location-changed"));
+      el.route = { prefix: "/matic-map", path: "" };
+    }, first.entry_id);
+    const retry = panel.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    await Promise.all([page.waitForEvent("load"), retry.click()]);
+    await fixture.remount();
+    await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+    await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall/);
+    expect(await current()).toBe(first.entry_id);
+    expect(await address(page)).toBe("/matic-map?keep=1");
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
+
+test("returning after a robot reload leaves a dismissed notification closed", async ({ page }) => {
+  const { panel } = await withSecondRobot(page);
+  await notify(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await gallery.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await expect(gallery.getByRole("dialog")).toHaveCount(0);
+  await hideFirst(panel, false);
+  await expect(gallery).toHaveCount(0);
+  await page.evaluate(() => window.__restoreFirst());
+  await expect(gallery.locator(".shot").first()).toBeVisible();
+  await expect(gallery.getByRole("dialog")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__photoReads.filter(path => path.endsWith("/q65") && !path.includes("/preview/")))).toHaveLength(1);
+});
+
+test("a same-robot notification preserves map layers and host selection", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, {
+    photoGallery: GALLERY, wifiSignal: { enabled: true, cell_size: 0.3048, cells: [] },
+  });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag);
+  await panel.getByRole("button", { name: "Map options", exact: true }).click();
+  await panel.locator("[data-layer-control=wifi]").click();
+  const layers = () => panel.evaluate(el => {
+    const { wifiSignal, selection } = el.getWorkspaceSnapshot();
+    return [wifiSignal?.status, selection.entrySource];
+  });
+  await expect.poll(layers).toEqual(["ready", "host"]);
+  await notify(panel);
+  await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall/);
+  expect(await layers()).toEqual(["ready", "host"]);
+});
+
+test("a notification switches from another robot before opening the photo", async ({ page }) => {
+  const { panel, current, first } = await withSecondRobot(page);
+  await notify(panel);
+  await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall/);
+  expect(await current()).toBe(first.entry_id);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("@safety a notification waits for a registered robot without opening the other gallery", async ({ page }) => {
+  const { panel, current, first, other } = await withSecondRobot(page);
+  await hideFirst(panel);
+  await notify(panel);
+  await panel.evaluate(el => el.updateComplete);
+  expect(await current()).toBe(other.entry_id);
+  expect(await address(page)).toContain("photo=q65");
+  expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+  await page.evaluate(() => window.__restoreFirst());
+  await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall/);
+  expect(await current()).toBe(first.entry_id);
+  expect(await address(page)).toBe("/matic-map");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+for (const decision of ["Keep editing", "Discard"]) {
+  test(`@safety a delayed photo notification protects a drawing on another robot (${decision})`, async ({ page }) => {
+    const { panel, current, first, other } = await withSecondRobot(page);
+    await hideFirst(panel);
+    await beginUnsavedDrawing(panel);
+    const draft = () => panel.evaluate(el => el.getWorkspaceSnapshot().areaDraft.dirty);
+    await expect.poll(draft).toBe(true);
+    await notify(panel);
+    await expect(panel.getByRole("status").filter({ hasText: "Waiting for the robot" })).toBeVisible();
+    await page.evaluate(() => window.__restoreFirst());
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
+    await expect(dialog).toBeVisible();
+    expect(await current()).toBe(other.entry_id);
+    expect(await draft()).toBe(true);
+    await dialog.getByRole("button", { name: decision, exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    if (decision === "Keep editing") {
+      expect(await draft()).toBe(true);
+      expect(await current()).toBe(other.entry_id);
+      expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+    } else {
+      await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall/);
+      expect(await current()).toBe(first.entry_id);
+    }
+    expect(await address(page)).not.toContain("photo=");
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
+
+test("@safety Back after discarding a drawing abandons the photo while its catalog loads", async ({ page }) => {
+  const { panel, current, first } = await withSecondRobot(page);
+  await page.evaluate(() => history.pushState(history.state, "", "/matic-map?view=prior"));
+  await beginUnsavedDrawing(panel);
+  await page.evaluate(() => window.__panelFixture.deferNextCatalog());
+  await notify(panel);
+  const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
+  await dialog.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
+  const waiting = panel.getByRole("status").filter({ hasText: "Waiting for the robot" });
+  await expect(waiting).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect.poll(() => address(page)).not.toContain("photo=");
+  await expect(waiting).toHaveCount(0);
+  await page.evaluate(() => window.__panelFixture.releaseCatalog());
+  await expect.poll(current).toBe(first.entry_id);
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
+  await expect(panel.locator("matic-photo-gallery-v4")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("@safety cancelling a pending device link restores an open photo dialog", async ({ page }) => {
+  const panel = await mount(page, "entry=synthetic-entry&photo=q65");
+  const viewer = panel.locator("matic-photo-gallery-v4").getByRole("dialog");
+  await expect(viewer).toHaveAccessibleName(/^Hall/);
+  await panel.evaluate(el => {
+    el.hass = { ...el.hass, entities: { "vacuum.starting": { platform: "matic_robot" } } };
+    location.hash = "#robot/starting";
+  });
+  const cancel = panel.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(viewer).toBeVisible();
+  await viewer.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(viewer).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 

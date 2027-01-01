@@ -1,7 +1,7 @@
 import type { AreaCircle, FloorHazard } from "./backend-contracts";
 import type { WorkspaceState } from "./contracts";
 import type { MapPoint } from "./renderer-camera";
-import { visibleZones } from "./renderer-overlays";
+import { visibleZones } from "./overlay-selection";
 
 export type Translate = (key: string, fallback: string, placeholders?: Readonly<Record<string, string | number>>) => string;
 type Kind = FloorHazard["kind"];

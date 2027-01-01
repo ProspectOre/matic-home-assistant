@@ -41,10 +41,10 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
     return html`<div class="home-actions"><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft"
       @click=${host.openRobot}>${t("v4_choose_robot", "Choose robot")}</button></div>`;
   }
-  if (kind === "map-unavailable" || kind === "map-limited" || kind === "locating") {
+  if (kind === "setup" || kind === "map-unavailable" || kind === "map-limited" || kind === "locating") {
     return state.optionalUiReady ? html`${host.extras(host, false, true)}` : nothing;
   }
-  if (kind === "setup" || (kind === "read-only" && state.dataMode !== "history" && !canShowLiveMap(state))) return nothing;
+  if (kind === "read-only" && state.dataMode !== "history" && !canShowLiveMap(state)) return nothing;
   // During recovery or a problem keep the queue, but offer no competing starts.
   if (motionOnly(state) || (kind === "problem" && hasStoppableWork(state))) return html`${host.queue()}`;
   // The clean under way, from the optional chunk, then its queue, which never

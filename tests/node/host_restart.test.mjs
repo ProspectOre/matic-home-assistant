@@ -17,14 +17,29 @@ const one = { "vacuum.a": vacuum("a") }, two = { ...one, "vacuum.b": vacuum("b")
 const listed = { "vacuum.a": { platform: "matic_robot" }, "vacuum.b": { platform: "matic_robot" } };
 const hass = (states, entities = listed, more = {}) => ({ user, states, entities, ...more });
 
-test("a robot Home Assistant lists without a state stays as it was, not connected", () => {
+test("a listed robot without a state keeps its last data with both connections marked down", () => {
   const adapter = new HassAdapter();
   const before = adapter.project(hass(one), undefined);
   assert.equal(before.host.connected, true);
   const starting = adapter.project(hass({}), undefined);
-  assert.deepEqual(starting, { ...before, host: { ...before.host, connected: false } });
+  assert.deepEqual(starting, { ...before, host: { ...before.host, connected: false, robotConnected: false } });
   assert.equal(adapter.project(hass({}), undefined), starting);
   assert.deepEqual(adapter.project(hass(one), undefined), before);
+});
+
+test("a placeholder keeps its identity while new or renamed vacuums join the picker", () => {
+  const adapter = new HassAdapter();
+  adapter.project(hass(one), undefined);
+  const partial = { "vacuum.a": { state: "unavailable", attributes: {} }, "vacuum.b": vacuum("b") };
+  const waiting = adapter.project(hass(partial), undefined);
+  assert.equal(waiting.entryKey, "a");
+  assert.equal(waiting.host.robotConnected, false);
+  assert.equal(waiting.host.robotCount, 2);
+  assert.deepEqual(waiting.robots.map(r => r.entryId).sort(), ["a", "b"]);
+  const back = adapter.project(hass({ ...partial, "vacuum.renamed": vacuum("a") }), undefined, "a");
+  assert.equal(back.vacuumEntityId, "vacuum.renamed");
+  assert.equal(back.host.robotConnected, true);
+  assert.equal(back.host.robotCount, 2);
 });
 
 test("another robot that is back first does not take the page over", () => {

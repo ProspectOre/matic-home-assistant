@@ -299,6 +299,20 @@ def test_robot_model_ships_in_its_own_lazy_chunk() -> None:
     assert "robot-program-failed" not in _startup_source()
 
 
+def test_drawing_controls_load_only_when_the_editor_opens() -> None:
+    """Browsing plans and schedules needs neither brush controls nor draw hints."""
+    plans = _space_static_source("plans-space")
+    # A single lazy import supplies the editor and the brush controls.
+    draw = _space_chunk("outline-editor").read_text(encoding="utf-8")
+    for marker in (
+        "v4_brush_width_slider",
+        "v4_points_hint_touch",
+        "v4_keyboard_draw_pan_help",
+    ):
+        assert marker in draw
+        assert marker not in plans
+
+
 def test_outline_fill_ships_in_the_lazy_outline_chunk() -> None:
     """Only the outline editor turns an outline into circles, so it loads with Draw."""
     startup = _startup_source()
@@ -307,20 +321,25 @@ def test_outline_fill_ships_in_the_lazy_outline_chunk() -> None:
     # outlineCircles' radius cap, which minification keeps.
     assert "Math.min(2.5," not in startup
     assert "Math.min(2.5," in chunks[0].read_text(encoding="utf-8")
-    # The shell passes in the startup outline checks: a runtime import would
-    # split area-outline into a startup chunk of its own.
-    source = shipped_modules()["outline-editor.ts"]
-    assert not re.search(r'^import \{[^}]*\} from "\./area-outline"', source, re.M)
+    # The strict coordinate bounds in validOutline must also stay outside
+    # startup. Check the shipped graph so a transitive eager import fails too.
+    bounds = re.compile(r"Math\.abs\(\w+\.x\)>1e4\|\|Math\.abs\(\w+\.y\)>1e4")
+    assert not bounds.search(startup)
+    assert bounds.search(_space_static_source("outline-editor"))
 
 
 def test_plan_focus_after_leaving_a_view_ships_in_the_plans_chunk() -> None:
     """Only the plan views render the controls focus returns to."""
     startup = _startup_source()
     plans = _space_static_source("plans-space")
-    assert 'scrollIntoView({block:"nearest"})' not in startup
+    # The shell also scrolls when a sticky bar wraps. Track the selectors
+    # planFocusTarget uses to find the exact row after leaving its editor.
+    for selector in ("[data-plan-row=", "[data-area-row="):
+        assert selector in plans
+        assert selector not in startup
+        for other in ("activity-space", "robot-settings"):
+            assert selector not in _space_static_source(other)
     assert 'scrollIntoView({block:"nearest"})' in plans
-    for other in ("activity-space", "robot-settings"):
-        assert 'scrollIntoView({block:"nearest"})' not in _space_static_source(other)
 
 
 def test_the_stepper_ships_with_the_plan_views() -> None:
@@ -580,9 +599,9 @@ def test_tabular_numbers_are_one_shared_control_style() -> None:
 
 
 def test_the_shell_root_renders_one_dialog() -> None:
-    """The shell and each isolated viewer manage one native modal in their own root."""
+    """The shell, viewers and link recovery each own one modal per shadow root."""
     sources = _studio_sources()
-    isolated = {"photo-gallery.ts", "rooms-view.ts", "cleaning-coverage.ts"}
+    isolated = {"panel.ts", "photo-gallery.ts", "rooms-view.ts", "cleaning-coverage.ts"}
     sites = {
         name: len(re.findall(r"<dialog\b", text))
         for name, text in sources.items()
@@ -590,6 +609,11 @@ def test_the_shell_root_renders_one_dialog() -> None:
     }
     assert sites == dict.fromkeys({"dialog-view.ts", *isolated}, 1)
     assert "renderDialog(" in sources["shell.ts"]
+    # The panel can receive a device link while a viewer already owns focus.
+    # Keep recovery inside its own modal when HA reattaches the panel.
+    assert 'this.renderRoot.querySelector("dialog")' in sources["panel.ts"]
+    assert 'dialog.matches(":modal")' in sources["panel.ts"]
+    assert "dialog.showModal()" in sources["panel.ts"]
     for name in isolated:
         assert "extends LitElement" in sources[name]
         assert "createRenderRoot(" not in sources[name]

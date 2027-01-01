@@ -4,7 +4,7 @@ import { smartStopEnding, stopInFlight } from "./stop-phase";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
 import { liveMapFailed } from "./home-map-status";
-import { canEditCoordinates, canShowLiveMap, canStartMotion, hasKnownWork, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, roomKey, savedMapPosition } from "./state";
+import { canEditCoordinates, canShowLiveMap, canStartMotion, hasKnownWork, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, lastCleanCheck, pausedRunEnded, roomKey, savedMapPosition } from "./state";
 
 export interface StatusPresentation {
   readonly batteryPercent?: number | null;
@@ -68,18 +68,29 @@ export const showsOnRow = (state: WorkspaceState): boolean =>
     && state.map.available && state.resources.queue.value?.steps.length && readyPlans(state));
 
 /** What the robot does with its map; a stage that only waits for map work has no title. */
-const mappingTitle = (t: (key: string, fallback: string) => string, stage: string | null): string | undefined => ({
-  mapping: t("v4_exploring", "Exploring the floor"),
-  labeling_rooms: t("v4_labeling_rooms", "Labeling rooms"),
-  clearing_map: t("v4_clearing_map", "Clearing the map"),
-})[stage!];
+const mappingTitle = (t: (key: string, fallback: string) => string, stage: string | null): string | undefined => {
+  if (stage === "mapping") return t("v4_exploring", "Exploring the floor");
+  if (stage === "labeling_rooms") return t("v4_labeling_rooms", "Labeling rooms");
+  if (stage === "clearing_map") return t("v4_clearing_map", "Clearing the map");
+  return undefined;
+};
 
 /** What the Robot alert sensor's state is called and what to do about it; `unknown`, `none` and an unavailable sensor name nothing. */
-export const alertCopy = (t: (key: string, fallback: string) => string, alert: string | null): StatusPresentation | undefined => ({
-  bag_full: { title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid.") },
-  bag_missing: { title: t("v4_bag_missing", "Bag not detected"), detail: t("v4_bag_insert", "Insert the bag fully and close the lid.") },
-  lid_open: { title: t("v4_lid_open", "Lid is open"), detail: t("v4_lid_close", "Close the lid to carry on.") },
-})[alert!];
+export const alertCopy = (t: (key: string, fallback: string) => string, alert: string | null): StatusPresentation | undefined => {
+  if (alert === "bag_full") return { title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid.") };
+  if (alert === "bag_missing") return { title: t("v4_bag_missing", "Bag not detected"), detail: t("v4_bag_insert", "Insert the bag fully and close the lid.") };
+  if (alert === "lid_open") return { title: t("v4_lid_open", "Lid is open"), detail: t("v4_lid_close", "Close the lid to carry on.") };
+  return undefined;
+};
+
+function connectionProblem(state: WorkspaceState) {
+  const { host } = state;
+  if (!host.connected) return host.waitingForRobot ? "offline" : "reconnecting";
+  if (host.robotCount === 0) return "setup";
+  if (isSelectedRobotUnavailable(state)) return "robot-unavailable";
+  if (!host.robotConnected) return "offline";
+  return undefined;
+}
 
 /** `runUnderway`: whether a run goes on while the robot stands still, which the household view reads from Home Assistant instead of the catalog. */
 export const statusCopy = (
@@ -95,10 +106,11 @@ export const statusCopy = (
       && (area === roomKey(timing.room) || area === roomKey(timing.roomId))
       ? t("v4_room_estimate", "About {percent}% of this room", { percent: timing.percent }) : undefined;
   };
-  if (!state.host.connected) return { title: t("v4_reconnecting", "Reconnecting to Home Assistant"), detail: canShowLiveMap(state) ? t("v4_last_map_read_only", "Last known map · read only") : "" };
-  if (state.host.robotCount === 0) return { title: t("v4_no_robot_short", "Connect a robot"), detail: t("v4_no_robot_body", "Add a robot or check its connection.") };
-  if (isSelectedRobotUnavailable(state)) return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
-  if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state)
+  const unavailable = connectionProblem(state);
+  if (unavailable === "reconnecting") return { title: t("v4_reconnecting", "Reconnecting to Home Assistant"), detail: canShowLiveMap(state) ? t("v4_last_map_read_only", "Last known map · read only") : "" };
+  if (unavailable === "setup") return { title: t("v4_no_robot_short", "Connect a robot"), detail: t("v4_no_robot_body", "Add a robot you’ve set up in the Matic app or check its connection.") };
+  if (unavailable === "robot-unavailable") return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
+  if (unavailable === "offline") return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state)
     ? t("v4_offline_map", "Showing the last map. Check power and Wi-Fi.")
     : t("v4_robot_offline_body", "Check the robot's power and Wi-Fi.") };
   // Nobody confirmed the last command: Matic Map asks the robot by itself (motion-status.ts).
@@ -265,11 +277,8 @@ type HomeKind =
 export const readyPlans = (state: WorkspaceState) => (state.resources.plans.status === "ready" ? state.resources.plans.value : null);
 
 export const homeState = (state: WorkspaceState): HomeKind => {
-  const { host } = state;
-  if (!host.connected) return "reconnecting";
-  if (host.robotCount === 0) return "setup";
-  if (isSelectedRobotUnavailable(state)) return "robot-unavailable";
-  if (!host.robotConnected) return "offline";
+  const unavailable = connectionProblem(state);
+  if (unavailable) return unavailable;
   if (state.activity === "problem") return "problem";
   if (isReadOnlyWorkspace(state)) return "read-only";
   if (smartStopEnding(state) || (hasStoppableWork(state) && state.activity !== "paused")
@@ -303,7 +312,7 @@ export const motionOnly = (state: WorkspaceState): boolean =>
 
 const heldLine = (state: WorkspaceState, t: (key: string, fallback: string) => string): string => {
   if (heldAtRest(state)) return t("v4_check_matic", "Waiting for the robot to answer.");
-  const held = heldReasonKey(state);
+  const held = heldReasonKey(state) ?? lastCleanCheck(state);
   return held ? t(held.reasonKey, held.reason)
     : canEditCoordinates(state) ? t("v4_reason_robot_operation_waiting", "Waiting for the robot to finish what it's doing.")
       : t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.");

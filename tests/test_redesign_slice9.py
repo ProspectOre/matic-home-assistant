@@ -14,19 +14,25 @@ from tests.ha_versions import device_field
 from tests.test_entities import _entry
 
 
-def test_device_page_links_to_matic_map_using_instance_base_url() -> None:
+def test_device_page_opens_its_robot_without_a_configured_server_url() -> None:
+    entry = _entry()
+    entry.entry_id = "second/robot & floor"
+    assert device_field(MaticEntity(entry).device_info, "configuration_url") == (
+        f"homeassistant://{MATIC_MAP_URL_PATH}#robot/second%2Frobot%20%26%20floor"
+    )
+
+
+def test_device_page_stays_on_the_current_server_even_with_a_public_url() -> None:
     entry = _entry()
     entry.hass = SimpleNamespace(
         config=SimpleNamespace(
-            external_url=None,
+            external_url="https://public.example/",
             internal_url="http://ha.example:8123/nested/",
         )
     )
-
     assert device_field(MaticEntity(entry).device_info, "configuration_url") == (
-        f"http://ha.example:8123/nested/{MATIC_MAP_URL_PATH}"
+        f"homeassistant://{MATIC_MAP_URL_PATH}#robot/{entry.entry_id}"
     )
-    assert device_field(MaticEntity(_entry()).device_info, "configuration_url") is None
 
 
 def test_repair_deep_links_encode_ids_and_use_the_supported_routes() -> None:

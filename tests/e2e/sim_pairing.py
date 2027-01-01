@@ -12,9 +12,12 @@ from __future__ import annotations
 import asyncio
 import struct
 from base64 import b64encode
+from ipaddress import ip_address
 from secrets import token_bytes
 from typing import Any
 from uuid import UUID
+
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from custom_components.matic_robot.bluetooth_pairing import (
     BluetoothCredentialGrant,
@@ -27,11 +30,36 @@ from custom_components.matic_robot.client.proto.hermes_auth_pb2 import (
     BotToken,
     TokenRequest,
 )
+from custom_components.matic_robot.client.proto.hermes_bot_info_pb2 import (
+    BotInformation,
+)
 
-from .hermes_sim import SimulatedRobot
+from .hermes_sim import RunningSimulator, SimulatedRobot
 
 # A synthetic Bluetooth address from the locally administered range.
 ADDRESS = ":".join(("02",) * 6)
+
+
+def discovery_record(simulator: RunningSimulator) -> ZeroconfServiceInfo:
+    """Advertise only the simulated robot at its loopback port."""
+    robot = simulator.robot
+    advertised = BotInformation(
+        serial_number=robot.serial_number,
+        name=robot.name,
+        hostname=robot.hostname,
+        port=simulator.port,
+    )
+    return ZeroconfServiceInfo(
+        ip_address=ip_address(simulator.host),
+        ip_addresses=[ip_address(simulator.host)],
+        port=simulator.port,
+        hostname=f"{robot.hostname}.",
+        type="_matic_hermes._tcp.local.",
+        name=f"{robot.hostname}._matic_hermes._tcp.local.",
+        properties={
+            "bot_information": b64encode(advertised.SerializeToString()).decode()
+        },
+    )
 
 
 def issue_token(

@@ -925,17 +925,20 @@ async def async_wait_for_owned_resume(
                     if resumed.done():
                         resumed.result()
                     return
-                # Check again after the state transition, and keep checking
-                # session continuity during a potentially long charge interval.
+                # Either report wakes the identity check. Once seen, a report
+                # must not wake every retry while the robot is unreachable.
                 if resumed.done():
                     resumed.result()
-                    await asyncio.sleep(ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS)
+                    if transition_observed:
+                        await asyncio.sleep(ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS)
                 else:
                     waiters: set[asyncio.Task[Any]] = {resumed}
-                    if observed_resume is not None:
+                    if observed_resume is not None and not transition_observed:
                         waiters.add(observed_resume)
                     await asyncio.wait(
-                        waiters, timeout=ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS
+                        waiters,
+                        timeout=ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS,
+                        return_when=asyncio.FIRST_COMPLETED,
                     )
     finally:
         resumed.cancel()

@@ -1,14 +1,8 @@
 import type { ChunkStatus } from "./lazy-chunk";
+import { CHUNK_TIMEOUT_MS } from "./shared-primitives";
 
 export type RendererModuleName = "renderer-layers" | "draw-overlays" | "camera-follow" | "surface-geometry";
 export type RendererModuleStatus = ChunkStatus;
-const OPTIONAL_MODULE_TIMEOUT_MS = 20_000;
-
-interface OptionalModuleLoad {
-  timer: number | null;
-  settled: boolean;
-  reject: (error: Error) => void;
-}
 
 export interface ModuleCallbacks {
   readonly onModuleStatus?: (module: RendererModuleName, status: RendererModuleStatus) => void;
@@ -38,7 +32,7 @@ export class RendererModules {
   #robotRequested = false;
   #surfaceNeeded = false;
   #surfaceSupported = true;
-  #timeouts = new Map<RendererModuleName, OptionalModuleLoad>();
+  readonly #pending = new Set<(error: Error) => void>();
 
   constructor(callbacks: ModuleCallbacks, host: ModuleHost) {
     this.#callbacks = callbacks;
@@ -67,7 +61,7 @@ export class RendererModules {
   loadRobot(): void {
     if (this.#robotRequested || this.#host.disposed()) return;
     this.#robotRequested = true;
-    import("./robot-model").then((robot) => {
+    void this.#loadOptional(() => import("./robot-model")).then((robot) => {
       if (this.#host.disposed()) return;
       this.robot = robot;
       this.#host.requestRender();
@@ -75,7 +69,7 @@ export class RendererModules {
   }
 
   loadCameraFollow(): Promise<typeof import("./camera-follow")> {
-    return this.#loadOptional("camera-follow", this.#callbacks.loadCameraFollow ?? (() => import("./camera-follow")));
+    return this.#loadOptional(this.#callbacks.loadCameraFollow ?? (() => import("./camera-follow")));
   }
 
   setStatus(module: RendererModuleName, status: RendererModuleStatus): void {
@@ -96,7 +90,7 @@ export class RendererModules {
 
   #load<T>(module: RendererModuleName, load: () => Promise<T>, accept: (value: T) => void): void {
     this.setStatus(module, "loading");
-    void this.#loadOptional(module, load).then((value) => {
+    void this.#loadOptional(load).then((value) => {
       if (this.#host.disposed()) return;
       accept(value);
       this.setStatus(module, "ready");
@@ -106,43 +100,26 @@ export class RendererModules {
     });
   }
 
-  #loadOptional<T>(module: RendererModuleName, load: () => Promise<T>): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      // Native import completion callbacks retain this small record and the
-      // timer map, never the renderer controller. Disposal settles the outer
-      // promise even if the browser keeps a failed/hung module fetch pending.
-      const activeLoads = this.#timeouts;
-      const record: OptionalModuleLoad = {
-        timer: null,
-        settled: false,
-        reject: (error) => reject(error),
-      };
-      const settle = (error: unknown, value?: T): void => {
-        if (record.settled) return;
-        record.settled = true;
-        if (record.timer !== null) window.clearTimeout(record.timer);
-        if (activeLoads.get(module) === record) activeLoads.delete(module);
-        if (error !== null) reject(error);
-        else resolve(value as T);
-      };
-      record.reject = (error) => settle(error);
-      activeLoads.set(module, record);
-      record.timer = window.setTimeout(() => {
-        settle(new Error("renderer-module-timeout"));
-      }, OPTIONAL_MODULE_TIMEOUT_MS);
-      Promise.resolve().then(load).then(
-        (value) => settle(null, value),
-        (error: unknown) => settle(error),
-      );
+  async #loadOptional<T>(load: () => Promise<T>): Promise<T> {
+    // A stalled native import retains only the promise resolvers. Disposal
+    // settles the wrapper and releases the renderer even if the import hangs.
+    let cancel!: (error: Error) => void;
+    const pending = new Promise<T>((resolve, reject) => {
+      cancel = reject;
+      void Promise.resolve().then(load).then(resolve, reject);
     });
+    this.#pending.add(cancel);
+    const timer = window.setTimeout(() => cancel(new Error("renderer-module-timeout")), CHUNK_TIMEOUT_MS);
+    try {
+      return await pending;
+    } finally {
+      window.clearTimeout(timer);
+      this.#pending.delete(cancel);
+    }
   }
 
   dispose(): void {
-    for (const [module, record] of this.#timeouts) {
-      if (record.timer !== null) window.clearTimeout(record.timer);
-      record.timer = null;
-      if (this.#timeouts.get(module) === record) this.#timeouts.delete(module);
-      record.reject(new Error("renderer-module-disposed"));
-    }
+    for (const cancel of this.#pending) cancel(new Error("renderer-module-disposed"));
+    this.#pending.clear();
   }
 }

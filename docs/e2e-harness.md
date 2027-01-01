@@ -2,28 +2,27 @@
 
 [Documentation](README.md) · [Plan run contract](e2e-contract.md) · [Contributing](../CONTRIBUTING.md)
 
-`tests/e2e` runs Home Assistant Core, the config entry, its robot session and
-platforms, and the real Hermes client against a simulated robot. Nothing
-between Home Assistant and the network is mocked: the client dials the robot's
-mDNS name, completes TLS, pins the certificate, authenticates, and speaks gRPC
-over HTTP/2 to `tests/e2e/hermes_sim.py`.
-The tests run in the normal `pytest` command, so the Test workflow's `ci` job
-covers them on hosted `ubuntu-latest`.
+The regular `pytest` run includes `tests/e2e`. It loads the integration in Home
+Assistant Core. The Hermes client resolves the simulated robot's mDNS name,
+pins its TLS certificate, authenticates and speaks gRPC over HTTP/2 to
+`tests/e2e/hermes_sim.py`.
 
 ## Live and development server
 
-`tests/live` puts Matic Map in front of the same simulator. `server.py` writes
-a throwaway, already onboarded Home Assistant configuration with the robot
-paired, runs Home Assistant Core and its frontend in-process on 127.0.0.1:8123,
-and serves a control endpoint on 8124 that moves the robot. Test's `live` job
-runs `npx playwright test --config playwright.live.config.mjs` against it on the
-locked Home Assistant and on the newest stable one, and `ci` requires both.
-Locally, run the same command after `npm ci` and `pip install -e '.[test]'`.
+`tests/live/server.py` runs Core with a throwaway owner and a paired robot on
+http://127.0.0.1:8123. On port 8124, `POST /step/<name>` runs a step from
+`STEPS` and `GET /state` returns the phase, queued rooms and commands.
 
-`python tests/live/server.py` is also the development server: open
-http://127.0.0.1:8123 (loopback is signed in as the owner) and move the robot
-with `curl -X POST http://127.0.0.1:8124/step/<name>` for a name in `STEPS`;
-`GET /state` returns the phase, queued rooms and commands received.
+After `npm ci`, `pip install -e '.[test]'` and building Matic Map, run both suites.
+Each starts a fresh home. CI tests pinned and latest stable Core. Nightly adds the oldest supported, beta and development versions.
+
+```sh
+npx playwright test --config playwright.pairing.config.mjs
+npx playwright test --config playwright.live.config.mjs
+```
+
+The pairing test waits for Core to start, corrects a missing digit and follows **Visit** to the right robot.
+It selects a room before the next 30-second refresh without starting a clean.
 
 ## What is simulated
 

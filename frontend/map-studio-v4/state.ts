@@ -900,6 +900,8 @@ export class WorkspaceStore {
   // pending command, so every way a command settles or is cancelled clears it.
   replace(next: WorkspaceState): WorkspaceState {
     if (next === this.#state) return next;
+    if (next.linkedPhoto && (next.workflow !== "photos" || workspaceOwnerChanged(this.#state, next)
+      || next.selection.entryId !== this.#state.selection.entryId)) next = { ...next, linkedPhoto: null };
     const exitedRooms = clearRoomSelectionOnHomeExit(this.#state, next);
     const settled = exitedRooms.pendingAction && exitedRooms.command !== "pending" ? { ...exitedRooms, pendingAction: null } : exitedRooms;
     const left = settled.workflow !== "plan"
@@ -1076,6 +1078,13 @@ export const canCleanFloor = (state: WorkspaceState): boolean => canStartMotion(
 export const roomKey = (name: string | null): string => name?.toLowerCase().replace(/\s+/gu, " ").trim().replace(/^the /u, "") ?? "";
 
 type Reason = { readonly reason: string; readonly reasonKey: string };
+
+// A robot can be docked while its last room result is outstanding. This
+// holds new cleans, separate from the edit and command locks.
+export const lastCleanCheck = (state: WorkspaceState): Reason | null =>
+  state.resources.entry?.nativeReconciliationPending
+    ? { reason: "Checking the last clean with the robot. New cleans are on hold.", reasonKey: "v4_reason_checking_clean" }
+    : null;
 
 // While a command runs, the edits that would race it are held and say why;
 // choosing a tool stays open, since painting is refused anyway.

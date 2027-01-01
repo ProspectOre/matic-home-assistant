@@ -1,3 +1,4 @@
+import { dateFormatter, relativeFormatter } from "./formatters";
 import type { DateFormat } from "./contracts";
 import type { GalleryPhoto, PhotoAlbum, PhotoGallery } from "./photo-gallery-data";
 import type { RunRecord } from "./run-history-data";
@@ -55,7 +56,7 @@ const validTime = (value: string | null): number | null => {
 // One calendar per timeline. A photo preview update can redraw many records
 // on the same day, so format each heading only once.
 const calendar = (format: DateFormat, now: Date, unknown: string) => {
-  const parts = new Intl.DateTimeFormat(format.language, {
+  const parts = dateFormatter(format.language, {
     calendar: "gregory", numberingSystem: "latn", timeZone: format.timeZone,
     year: "numeric", month: "2-digit", day: "2-digit",
   });
@@ -63,11 +64,11 @@ const calendar = (format: DateFormat, now: Date, unknown: string) => {
     const { year, month, day } = Object.fromEntries(parts.formatToParts(epoch).map(({ type, value }) => [type, value]));
     return `${year}-${month}-${day}`;
   };
-  const absolute = (year: { year?: "numeric" }) => new Intl.DateTimeFormat(format.language, {
+  const absolute = (year: { year?: "numeric" }) => dateFormatter(format.language, {
     timeZone: format.timeZone, weekday: "long", month: "long", day: "numeric", ...year,
   });
   const [thisYear, otherYear] = [absolute({}), absolute({ year: "numeric" })];
-  const relative = new Intl.RelativeTimeFormat(format.language, { numeric: "auto" });
+  const relative = relativeFormatter(format.language);
   const label = (offset: number) => {
     const value = relative.format(offset, "day");
     return value.charAt(0).toLocaleUpperCase(format.language) + value.slice(1);

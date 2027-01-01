@@ -230,6 +230,8 @@ jobs:
           name: matic-map
       - run: npx playwright install --with-deps chromium
         if: ${{ !fromJSON(env.RECHECK) }}
+      - run: npx playwright test --config playwright.pairing.config.mjs
+        if: ${{ !fromJSON(env.RECHECK) }}
       - run: npx playwright test --config playwright.live.config.mjs
         if: ${{ !fromJSON(env.RECHECK) }}
 

@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.matic_robot import photo_tours
+from custom_components.matic_robot import photo_tour_state, photo_tours
 from custom_components.matic_robot.client import RobotPose
 from custom_components.matic_robot.photo_tours import TourStop
 from custom_components.matic_robot.robot_controls import RobotControls
@@ -70,7 +70,13 @@ async def _photograph(steps, clock, shot=SHOT):
         patch.object(RobotControls, "async_take_photo", take_photo),
     ):
         await photo_tours._async_photograph(
-            hass, entry, "vacuum.matic", shot, [], "album", photo_tours._Seen()
+            hass,
+            entry,
+            "vacuum.matic",
+            shot,
+            [],
+            "album",
+            photo_tour_state.TourObservations(steps[0][0]),
         )
     go.assert_awaited_once_with(DESK, heading=shot.heading)
     return robot

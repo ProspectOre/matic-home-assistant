@@ -69,7 +69,20 @@ test("the stride thins a scene to the scale without leaving under 50,000 points"
   assert.deepEqual([1_200_000, 100_000, 99_999, 5_300, 0].map((points) => governor.stride(points)), [2, 2, 1, 1, 1]);
   drawFrames(governor, { time: 1_000 }, 50, 80);
   assert.equal(governor.scale, 0.25);
-  assert.deepEqual([1_200_000, 199_999].map((points) => governor.stride(points)), [4, 3]);
+  assert.deepEqual([1_200_000, 1_199_999, 199_999].map((points) => governor.stride(points)), [4, 4, 3]);
+});
+
+test("slow touch frames thin the already capped view and on-time frames restore that budget", () => {
+  const governor = new FrameGovernor(true);
+  const clock = { time: 0 };
+  const steps = () => [1_500_000, 1_200_000, 350_000, 90_000].map(points => governor.stride(points));
+  assert.deepEqual(steps(), [5, 4, 1, 1]);
+  drawFrames(governor, clock, 50, 9);
+  assert.deepEqual(steps(), [6, 5, 2, 1]);
+  drawFrames(governor, clock, 50, 40);
+  assert.deepEqual(steps(), [18, 14, 4, 1]);
+  drawFrames(governor, clock, 16, 400);
+  assert.deepEqual(steps(), [5, 4, 1, 1]);
 });
 
 test("a touch device is slow under 25 frames a second, not under 42", () => {
@@ -90,6 +103,19 @@ test("a display that refreshes slower than the target does not count as slow fra
   const clock = { time: 1_000 };
   assert.deepEqual(drawFrames(governor, clock, 33.4, 40), []);
   assert.deepEqual(drawFrames(governor, clock, 67, 8), [[7, 0.75]], "frames the display did skip still count");
+});
+
+test("a delayed idle callback cannot disguise sustained missed frames", () => {
+  const governor = new FrameGovernor(false);
+  governor.begin(0, true);
+  governor.end(0, true, false);
+  governor.begin(16, true);
+  governor.end(16, false, true);
+  governor.begin(316, true);
+  governor.end(316, false, true);
+  const clock = { time: 1_000 };
+  drawFrames(governor, clock, 34, 9);
+  assert.equal(governor.scale, 0.75);
 });
 
 test("a frame that redraws only the 2D canvas is not timed as the display's interval", () => {

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+from datetime import datetime
+
 from .client import RobotOperationalState, room_name_key
 
 # The robot reports this code while it waits at a Go to room destination,
@@ -22,34 +25,57 @@ def busy(state: RobotOperationalState) -> bool:
     return state.cleaning or state.paused or (state.returning and not parked(state))
 
 
-def free(state: RobotOperationalState, arrivals: list[str]) -> bool:
-    """Return whether the robot is still where the check found or left it."""
-    return left_parked(state, arrivals[-1]) if arrivals else not busy(state)
+@dataclass(slots=True)
+class TourObservations:
+    """Track the starting location, departures and unanswered snaps for one trip."""
+
+    start: RobotOperationalState
+    set_out: bool = False
+    unanswered: list[datetime] = field(default_factory=list)
+
+    def may_visit(self, state: RobotOperationalState, arrivals: list[str]) -> bool:
+        """Check control just before every drive, including the first."""
+        if arrivals:
+            return left_parked(state, arrivals[-1])
+        return not self.set_out and at_origin(state, self.start)
+
+    def observe(self, state: RobotOperationalState) -> None:
+        """A whole trip can fall between polls. Keep any evidence of departure."""
+        self.set_out |= not at_origin(state, self.start)
+
+    def never_left(self, state: RobotOperationalState) -> bool:
+        """A second drive needs a confirmed starting place after a miss."""
+        return (
+            not self.set_out
+            and at_origin(state, self.start)
+            and (state.is_charging or _area(state.current_area) is not None)
+        )
+
+    def is_late(self, captured_at: datetime) -> bool:
+        """An older snap ends halfway to the next, allowing for clock skew."""
+        if len(self.unanswered) < 2:
+            return False
+        earlier, latest = self.unanswered[-2:]
+        return captured_at < earlier + (latest - earlier) / 2
 
 
-def never_left(state: RobotOperationalState, origin: str | None) -> bool:
-    """Return whether a robot that reached no stop is still where it started.
-
-    One parked anywhere else may have been sent there by someone else.
-    """
-    return not busy(state) and (
-        state.is_charging or same_area(state.current_area, origin)
-    )
-
-
-def taken_over(
-    state: RobotOperationalState, area: str | None, *, set_out: bool
+def at_origin(
+    state: RobotOperationalState, start: RobotOperationalState | None
 ) -> bool:
-    """Return whether a robot a check has let go of was given something else.
+    """Require the same idle state and place as before the schedule read.
 
-    ``area`` is the last one the check reached. A robot that set out is parked
-    there; one that is driving, home again or parked elsewhere was sent there
-    by someone else.
+    The last known room can still be named on the dock. Parking in that
+    room, leaving a stop or docking are each evidence of another task.
     """
-    return busy(state) or (
-        set_out
-        and (state.is_charging or (parked(state) and not left_parked(state, area)))
-    )
+    if start is None or busy(state):
+        return False
+    if start.is_charging or state.is_charging:
+        return start.is_charging and state.is_charging
+    if parked(start) or parked(state):
+        return parked(start) and left_parked(state, start.current_area)
+    # Stop can clear the area. An idle robot still accepts a first drive
+    # without a room name. A parked arrival always needs a named room.
+    return _area(state.current_area) == _area(start.current_area)
 
 
 def arrived_at(state: RobotOperationalState, room: str) -> bool:
@@ -65,19 +91,17 @@ def left_parked(state: RobotOperationalState, area: str | None) -> bool:
     """
     return (
         parked(state)
-        and not (state.cleaning or state.paused)
+        and not (state.is_charging or state.cleaning or state.paused)
         and same_area(state.current_area, area)
     )
 
 
+def _area(name: str | None) -> str | None:
+    key = room_name_key(name)
+    return None if key in {"unknown", "unavailable"} else key
+
+
 def same_area(first: str | None, second: str | None) -> bool:
-    """Compare known room names using the firmware's canonical area rules."""
-    first_key = room_name_key(first)
-    second_key = room_name_key(second)
-    return (
-        first_key is not None
-        and second_key is not None
-        and first_key not in {"unknown", "unavailable"}
-        and second_key not in {"unknown", "unavailable"}
-        and first_key == second_key
-    )
+    """Missing names cannot prove the robot waited in the same place."""
+    key = _area(first)
+    return key is not None and key == _area(second)

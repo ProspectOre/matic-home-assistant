@@ -1,7 +1,7 @@
 // What Matic Map does when the robot, the network or Home Assistant drops out
 // of a clean, and when somebody else changes it.
 import { expect } from "@playwright/test";
-import { cleaningPanel, entity, openMaticMap, panelIsFree, received, robotIs, runEnds, runIsUnderWay, statusBar, test, workspaceState } from "./live_robot.mjs";
+import { cleaningPanel, entity, openMaticMap, panelIsFree, received, robotIs, runEnds, runIsUnderWay, statusBar, test, workspaceDiagnostics, workspaceState } from "./live_robot.mjs";
 
 const pageShows = async (page, activity) =>
   expect.poll(async () => (await workspaceState(page))?.activity, { timeout: 60_000 }).toBe(activity);
@@ -110,7 +110,45 @@ test("a clean started in the Matic app shows here and can be stopped here", asyn
 test("two people at once: one stops the clean the other paused, and both see it", async ({ page, browser, baseURL, robot }) => {
   const phone = await browser.newContext({ baseURL });
   const other = await phone.newPage();
-  await openMaticMap(other);
+  const previews = [];
+  let hold = false;
+  const people = [page, other];
+  await Promise.all(people.map(async (person) => {
+    await person.routeWebSocket("**/api/websocket", (socket) => {
+      const server = socket.connectToServer();
+      let queue;
+      let preview;
+      socket.onMessage((message) => {
+        // HA requires increasing request IDs on each connection. Nothing can
+        // pass a held preview, even if another subscription starts meanwhile.
+        if (queue) {
+          queue.push(message);
+          return;
+        }
+        const { id, type, domain, service } = JSON.parse(String(message));
+        if (!hold || type !== "call_service" || domain !== "matic_robot" || service !== "preview_room_sequence") {
+          server.send(message);
+          return;
+        }
+        queue = [message];
+        preview = { person, id, send() {
+          for (const pending of queue) server.send(pending);
+          queue = undefined;
+        } };
+        previews.push(preview);
+      });
+      server.onMessage((message) => {
+        if (preview && preview.success === undefined) {
+          for (const reply of [JSON.parse(String(message))].flat()) {
+            if (reply.type === "result" && reply.id === preview.id) preview.success = reply.success;
+          }
+        }
+        socket.send(message);
+      });
+    });
+    // Routing applies to new connections only.
+    await openMaticMap(person);
+  }));
   await cleanBothRooms(page, robot);
   await pageShows(other, "cleaning");
   await action(page, "Pause").click();
@@ -120,18 +158,29 @@ test("two people at once: one stops the clean the other paused, and both see it"
   await robotIs(robot, "returning");
   await expect(action(page, "Resume")).toHaveCount(0, { timeout: 30_000 });
   await robot.step("arrive_at_dock");
-  for (const person of [page, other]) await pageShows(person, "docked");
+  for (const person of people) await pageShows(person, "docked");
 
-  // Both press Clean everything at the same moment: the robot gets one clean.
+  // Hold both previews so the faster browser cannot start and remove the
+  // other user's button before its click lands. Keep both real start paths.
+  hold = true;
   const sent = await received(robot);
-  for (const person of [page, other]) {
-    await expect(cleaningPanel(person).getByRole("button", { name: "Clean everything", exact: true })).toBeEnabled({ timeout: 40_000 });
-  }
-  await Promise.all([page, other].map((person) => cleaningPanel(person).getByRole("button", { name: "Clean everything", exact: true }).click()));
+  const start = (person) => cleaningPanel(person).getByRole("button", { name: "Clean everything", exact: true });
+  for (const person of people) await expect(start(person)).toBeEnabled({ timeout: 40_000 });
+  await Promise.all(people.map((person) => start(person).click()));
+  await expect.poll(() => previews.length, { timeout: 20_000 }).toBe(2);
+  expect(new Set(previews.map(({ person }) => person)).size).toBe(2);
+  const pending = () => Promise.all(people.map(async p => (await workspaceDiagnostics(p))?.actionsPending));
+  expect(await pending()).toEqual([1, 1]);
+  hold = false;
+  for (const request of previews) request.send();
+  await expect.poll(() => previews.map(({ success }) => success)).toEqual([true, true]);
+  await expect.poll(pending, { timeout: 30_000 }).toEqual([0, 0]);
   await robotIs(robot, "cleaning");
-  for (const person of [page, other]) await pageShows(person, "cleaning");
+  for (const person of people) await pageShows(person, "cleaning");
   expect(await received(robot)).toBe(sent + 1);
   await finish(page, robot);
+  await pageShows(other, "docked");
+  expect(await received(robot)).toBe(sent + 1);
   await phone.close();
 });
 

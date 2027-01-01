@@ -220,7 +220,7 @@
     "v4_no": "Non",
     "v4_no_plans_hint": "Créez un plan pour réutiliser vos pièces, vos zones et vos réglages de nettoyage.",
     "v4_no_robot": "Votre carte s’affichera ici",
-    "v4_no_robot_body": "Ajoutez un robot ou vérifiez sa connexion.",
+    "v4_no_robot_body": "Ajoutez un robot configuré dans l’application Matic ou vérifiez sa connexion.",
     "v4_no_robot_short": "Connecter un robot",
     "v4_ways_to_clean": "Façons de nettoyer",
     "v4_clean_everything": "Tout nettoyer",
@@ -263,6 +263,7 @@
     "v4_reason_clean_rooms_verification": "En attente de la carte.",
     "v4_reason_locating": "Confirmation de l’étage actuel",
     "v4_reason_robot_operation_waiting": "En attente que le robot termine ce qu’il fait.",
+    "v4_reason_checking_clean": "Vérification du dernier nettoyage auprès du robot. Les nouveaux nettoyages sont en attente.",
     "v4_reason_run_area": "Impossible de nettoyer cette zone tant que vous ne l’avez pas redessinée.",
     "v4_reason_run_area_draw": "Dessinez une zone pour la nettoyer.",
     "v4_reason_run_area_unavailable": "Impossible de nettoyer cette zone tant que la carte et le robot ne sont pas prêts.",
@@ -567,6 +568,7 @@
     "v4_history_unavailable": "L’historique des cartes n’est pas disponible pour le moment.",
     "v4_rooms_plans_unavailable": "Home Assistant n’a pas pu charger les pièces et les plans.",
     "v4_unknown": "Inconnu",
+    "v4_photo_access": "Connectez-vous à Home Assistant avec un compte administrateur pour voir cette photo.",
     "v4_waiting_robot": "En attente du robot",
     "v4_home_reconnect": "Vous pourrez nettoyer une fois la connexion rétablie.",
     "v4_yes": "Oui",
@@ -1461,7 +1463,7 @@
     "v4_tours_missing": "Point indisponible",
     "v4_photos_empty": "Aucune photo pour l’instant.",
     "v4_photos_show_all": "Afficher toutes les photos",
-    "v4_photos_first": "Vos photos apparaîtront ici.",
+    "v4_photos_first": "Prenez une photo là où se trouve le robot ou choisissez un endroit sur la carte pour l’y envoyer.",
     "v4_photos_failed": "Impossible de charger les photos.",
     "v4_photos_from_app": "De l’app Matic",
     "v4_photos_loading": "Chargement des photos…",
@@ -1824,7 +1826,7 @@
           "passkey": "Code à six chiffres"
         },
         "data_description": {
-          "passkey": "Home Assistant n’enregistre jamais le code."
+          "passkey": "Home Assistant n’enregistre jamais le code. Gardez cette fenêtre ouverte jusqu’à la fin de la configuration."
         },
         "submit": "Vérifier le code"
       },

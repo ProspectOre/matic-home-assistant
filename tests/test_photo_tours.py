@@ -115,6 +115,7 @@ def _entry(
     paused=False,
     returning=False,
     battery=80,
+    start=DOCKED,
     entry_id="e",
     rooms=None,
 ):
@@ -123,6 +124,9 @@ def _entry(
         schedules=SimpleNamespace(async_read=AsyncMock(return_value=())),
     )
     operational = SimpleNamespace(
+        state_codes=start.state_codes,
+        current_area=start.current_area,
+        is_charging=start.is_charging,
         cleaning=cleaning,
         paused=paused,
         returning=returning,
@@ -173,7 +177,6 @@ def _entry(
         "photo_no_photo_rooms": [],
         "photo_cooldown_seconds": 0,
     }
-    operational.current_area = None
     return entry
 
 
@@ -510,11 +513,21 @@ async def test_tour_ignores_an_older_photo_the_store_had_not_seen() -> None:
     # test_photo_library.test_a_requested_photo_goes_to_its_album.
     hass = _hass()
     store = _Photos(_photo(0), None, _photo(1))
-    entry = _entry([_parked_in("Kitchen")] * 30, store)
+    entry = _entry([_parked_in("Kitchen")] * 30, store, start=_parked_in("Kitchen"))
 
     result = await _run_rooms(hass, entry, "vacuum.matic", ["Kitchen"])
 
     assert [photo["photo_id"] for photo in result] == ["photo-1"]
+
+
+@pytest.mark.parametrize("area", [None, "unknown", "Unavailable"])
+async def test_unknown_parking_location_cannot_confirm_control(area) -> None:
+    hass = _hass()
+    entry = _entry([_parked_in(area)] * 2, _Photos(), start=_parked_in(area))
+    with pytest.raises(HomeAssistantError) as raised:
+        await _run_rooms(hass, entry, "vacuum.matic", ["Kitchen"])
+    assert raised.value.translation_key == "photo_tour_robot_busy"
+    assert _commands(hass) == []
 
 
 async def test_tour_accepts_a_robot_that_never_seems_to_leave() -> None:
@@ -522,7 +535,7 @@ async def test_tour_accepts_a_robot_that_never_seems_to_leave() -> None:
     # Sent to the room it is already parked in: the leave wait times out
     # quietly and the robot is photographed where it is.
     states = [_parked_in("Kitchen")] * 30
-    entry = _entry(states, _Photos(None, _photo(1)))
+    entry = _entry(states, _Photos(None, _photo(1)), start=states[0])
 
     result = await _run_rooms(hass, entry, "vacuum.matic", ["Kitchen"])
 
@@ -799,6 +812,7 @@ async def test_a_paused_clean_near_a_room_ends_the_tour() -> None:
     hass = _hass()
     paused = SimpleNamespace(
         state_codes=(109, 200, 119),
+        is_charging=False,
         cleaning=True,
         paused=True,
         returning=False,
@@ -872,7 +886,7 @@ async def test_tour_rechecks_robot_after_schedule_refresh(
             entry,
             "vacuum.matic",
             photo_tours._Shot(TourStop(room="Kitchen"), "Kitchen"),
-            *([], "album", photo_tours._Seen()),
+            *([], "album", photo_tour_state.TourObservations(DOCKED)),
         )
 
     assert raised.value.translation_key == expected

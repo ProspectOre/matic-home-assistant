@@ -1,7 +1,7 @@
 import { appendFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
 import { openCustomAreas, spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
-import { runIsUnderWay, test, workspaceState } from "./live_robot.mjs";
+import { runIsUnderWay, test, workspaceDiagnostics, workspaceState } from "./live_robot.mjs";
 
 // Drives Matic Map in Home Assistant while the live harness plays the robot.
 async function step(robot, name) {
@@ -157,24 +157,6 @@ async function captureNativeOwnership(page, robot, testInfo, label) {
       mode: 0o600,
     });
   }
-}
-
-async function workspaceDiagnostics(page) {
-  return page.evaluate(() => {
-    const visit = (root) => {
-      for (const element of root.querySelectorAll("*")) {
-        if (typeof element.getRequestDiagnostics === "function") {
-          return element.getRequestDiagnostics();
-        }
-        if (element.shadowRoot) {
-          const value = visit(element.shadowRoot);
-          if (value) return value;
-        }
-      }
-      return null;
-    };
-    return visit(document);
-  });
 }
 
 function observeWorkspaceFrames(page) {

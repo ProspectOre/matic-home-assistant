@@ -1,3 +1,4 @@
+import { linkProgram } from "./gl-program";
 import type { SceneModel } from "./backend-contracts";
 import { SCENE_DIRTY_BLOCK_BYTES } from "./backend-contracts";
 
@@ -121,20 +122,6 @@ export class RendererGl {
   #maxPointPixels: WebGLUniformLocation | null = null;
   #saturation: WebGLUniformLocation | null = null;
 
-  #compile(type: number, source: string): WebGLShader {
-    const gl = this.gl;
-    if (!gl) throw new Error("webgl-unavailable");
-    const shader = gl.createShader(type);
-    if (!shader) throw new Error("shader-unavailable");
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      gl.deleteShader(shader);
-      throw new Error("shader-failed");
-    }
-    return shader;
-  }
-
   /** Throws when WebGL2 or any point resource is unavailable. */
   init(canvas: HTMLCanvasElement): void {
     this.gl = canvas.getContext("webgl2", {
@@ -150,7 +137,7 @@ export class RendererGl {
     // Near-plane points have no stable projected footprint, so keep their
     // sprites finite. Otherwise use the projected cell diagonal to cover
     // adjacent samples without changing their map-space area.
-    const vertex = this.#compile(gl.VERTEX_SHADER, `#version 300 es
+    const vertex = `#version 300 es
       precision highp float;
       precision highp int;
       layout(location = 0) in uvec2 aXY;
@@ -162,7 +149,8 @@ export class RendererGl {
       uniform float uMetersPerCell;
       uniform float uSampleStep;
       uniform float uMaxPointPixels;
-      out vec3 vColor;
+      uniform float uSaturation;
+      flat out vec3 vColor;
       void main() {
         vec3 world = vec3(
           -(float(aXY.x) - uCenter.x) * uMetersPerCell,
@@ -184,14 +172,15 @@ export class RendererGl {
           }
         }
         gl_PointSize = clamp(cellDiameter, 1.0, uMaxPointPixels);
-        vColor = aColor;
+        vec3 colour = pow(aColor, vec3(0.94));
+        vColor = mix(vec3(dot(colour, vec3(0.213, 0.715, 0.072))), colour, uSaturation);
       }
-    `);
-    // The fragment mixes toward luminance using the weights of CSS saturate().
-    const fragment = this.#compile(gl.FRAGMENT_SHADER, `#version 300 es
+    `;
+    // A point has one colour. Apply the photo adjustment once per vertex,
+    // leaving only antialiasing to its fragments.
+    const fragment = `#version 300 es
       precision highp float;
-      uniform float uSaturation;
-      in vec3 vColor;
+      flat in vec3 vColor;
       out vec4 outColor;
       void main() {
         vec2 point = gl_PointCoord * 2.0 - 1.0;
@@ -199,18 +188,10 @@ export class RendererGl {
         float edgeWidth = max(fwidth(radius), 0.001);
         float edge = 1.0 - smoothstep(1.0 - edgeWidth * 0.5, 1.0 + edgeWidth * 0.5, radius);
         if (edge <= 0.0) discard;
-        vec3 colour = pow(vColor, vec3(0.94));
-        outColor = vec4(mix(vec3(dot(colour, vec3(0.213, 0.715, 0.072))), colour, uSaturation), edge);
+        outColor = vec4(vColor, edge);
       }
-    `);
-    const program = gl.createProgram();
-    if (!program) throw new Error("program-unavailable");
-    gl.attachShader(program, vertex);
-    gl.attachShader(program, fragment);
-    gl.linkProgram(program);
-    gl.deleteShader(vertex);
-    gl.deleteShader(fragment);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("program-failed");
+    `;
+    const program = linkProgram(gl, vertex, fragment, "program-failed");
     this.#program = program;
     this.#viewProjection = gl.getUniformLocation(program, "uViewProjection");
     this.#center = gl.getUniformLocation(program, "uCenter");
@@ -221,8 +202,8 @@ export class RendererGl {
     this.#saturation = gl.getUniformLocation(program, "uSaturation");
     this.buffer = gl.createBuffer();
     this.vertexArray = gl.createVertexArray();
+    if (!this.buffer || !this.vertexArray) throw new Error("buffer-unavailable");
     gl.bindVertexArray(this.vertexArray);
-    if (!this.buffer) throw new Error("buffer-unavailable");
     this.bindVertexBuffer(this.buffer);
     gl.bindVertexArray(null);
     gl.enable(gl.DEPTH_TEST);
@@ -458,6 +439,8 @@ export class RendererGl {
     this.stagingBuffer = null;
     this.vertexArray = null;
     this.#program = null;
+    this.#viewProjection = this.#center = this.#viewportPixels = this.#meters = null;
+    this.#sampleStep = this.#maxPointPixels = this.#saturation = null;
     this.gl = null;
     this.initializedPoints = 0;
   }

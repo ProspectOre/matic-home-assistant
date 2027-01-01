@@ -91,7 +91,10 @@ test("a restart never asks for a robot or calls the map missing, and keeps the l
     expect(await panel.evaluate((element) => {
       const { host, map, robots, resources } = element.getWorkspaceSnapshot();
       return { host, map: map.available, robots: robots.length, scene: !!resources.scene.value };
-    })).toEqual({ host: { connected: false, administrator: true, robotConnected: true, robotCount: 1 }, map: true, robots: 1, scene: true });
+    })).toEqual({ host: { connected: false, administrator: true, robotConnected: false, robotCount: 1 }, map: true, robots: 1, scene: true });
+    await expect(everything(panel)).toBeDisabled();
+    await everything(panel).dispatchEvent("click");
+    expect(await calls(page)).toBe(0);
   });
   await expect(everything(panel)).toBeEnabled();
 });
@@ -172,4 +175,58 @@ test("a page opened while Home Assistant starts waits for the robot, and a remov
   await host(page, { states: {}, entities: {} });
   await expect(status(panel)).toHaveText("Connect a robot");
   await expect(panel.getByRole("link", { name: "Open integration settings" })).toBeVisible();
+});
+
+test("@safety Core can still report RUNNING when a reconnect clears the state list", async ({ page }) => {
+  const panel = await open(page);
+  const config = { state: "RUNNING" };
+  await expect(everything(panel)).toBeEnabled();
+  await host(page, { connected: false, config });
+  await expect(status(panel)).toHaveText("Reconnecting to Home Assistant");
+  await host(page, { states: {}, connected: true, config });
+  await expect(status(panel)).toHaveText("Reconnecting to Home Assistant");
+  await expect(everything(panel)).toBeDisabled();
+  await host(page, { config });
+  await expect(everything(panel)).toBeEnabled();
+  expect(await calls(page)).toBe(0);
+});
+
+for (const known of [false, true]) {
+  test(`@safety a failed robot setup explains what is offline after Core starts (known: ${known})`, async ({ page }) => {
+    const states = { "vacuum.synthetic": { state: "unavailable", attributes: { restored: true } } };
+    const panel = await open(page, known ? {} : { states });
+    if (known) await expect(everything(panel)).toBeEnabled();
+    await host(page, { states, config: { state: "STARTING" } });
+    await expect(status(panel)).toHaveText("Reconnecting to Home Assistant");
+    await host(page, { states, config: { state: "RUNNING" } });
+    await expect(status(panel)).toHaveText("Robot offline");
+    await expect(panel.locator(".now-detail")).toContainText("Wi-Fi");
+    if (known) await expect(everything(panel)).toBeDisabled();
+    else await expect(everything(panel)).toHaveCount(0);
+    await expect(panel.getByRole("link", { name: "Open integration settings" })).toHaveCount(0);
+    await host(page, { states, connected: false, config: { state: "RUNNING" } });
+    await expect(status(panel)).toHaveText("Reconnecting to Home Assistant");
+    await host(page);
+    await expect(everything(panel)).toBeEnabled();
+    expect(await calls(page)).toBe(0);
+  });
+}
+
+test("one changed battery report scans the household only once", async ({ page }) => {
+  const app = await open(page);
+  await expect(app.getByRole("button", { name: "Map options" })).toBeVisible();
+  const scans = await app.evaluate(async panel => {
+    const id = "vacuum.synthetic";
+    const robot = panel.hass.states[id];
+    let scans = 0;
+    const states = new Proxy({
+      ...panel.hass.states,
+      [id]: { ...robot, attributes: { ...robot.attributes, battery_level: 63 } },
+    }, { ownKeys(target) { scans++; return Reflect.ownKeys(target); } });
+    panel.hass = { ...panel.hass, states };
+    await panel.updateComplete;
+    return scans;
+  });
+  await expect(app.getByText("63% battery", { exact: true })).toBeVisible();
+  expect(scans).toBe(1);
 });

@@ -1,4 +1,6 @@
+import { linkProgram } from "./gl-program";
 import type { SceneModel } from "./backend-contracts";
+import { pointBudget } from "./frame-governor";
 import type { CameraState } from "./renderer-controller";
 
 const TILE_CELLS = 32;
@@ -6,7 +8,6 @@ const MAX_TILE_RUNS = 8_192;
 const QUAD_VERTICES = 6;
 const FLOOR_FACES = 1;
 const SURFACE_FACES = 3;
-const MIN_AUTO_VISIBLE_POINTS = 50_000;
 
 type SurfaceDetail = "complete" | "limited" | "sampled";
 
@@ -91,18 +92,6 @@ export const writeTileWorldBounds = (
   output[3] = floor ? half : (maxHeight + 0.5) * meters;
   output[4] = minZ;
   output[5] = maxZ;
-};
-
-const shader = (gl: WebGL2RenderingContext, type: number, source: string): WebGLShader => {
-  const value = gl.createShader(type);
-  if (!value) throw new Error("surface-shader-unavailable");
-  gl.shaderSource(value, source);
-  gl.compileShader(value);
-  if (!gl.getShaderParameter(value, gl.COMPILE_STATUS)) {
-    gl.deleteShader(value);
-    throw new Error("surface-shader-failed");
-  }
-  return value;
 };
 
 const vertexSource = `#version 300 es
@@ -216,24 +205,7 @@ export class SurfaceGeometry {
   constructor(gl: WebGL2RenderingContext, onDetail?: (detail: Exclude<SurfaceDetail, "complete"> | null) => void) {
     this.#gl = gl;
     this.#onDetail = onDetail;
-    const vertex = shader(gl, gl.VERTEX_SHADER, vertexSource);
-    let fragment: WebGLShader | null = null;
-    let program: WebGLProgram | null = null;
-    try {
-      fragment = shader(gl, gl.FRAGMENT_SHADER, fragmentSource);
-      program = gl.createProgram();
-      if (!program) throw new Error("surface-program-unavailable");
-      gl.attachShader(program, vertex);
-      gl.attachShader(program, fragment);
-      gl.linkProgram(program);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("surface-program-failed");
-    } catch (error) {
-      if (program) gl.deleteProgram(program);
-      throw error;
-    } finally {
-      gl.deleteShader(vertex);
-      if (fragment) gl.deleteShader(fragment);
-    }
+    const program = linkProgram(gl, vertexSource, fragmentSource, "surface-program-failed");
     this.#program = program;
     this.#uniforms = {
       matrix: gl.getUniformLocation(program, "uViewProjection"),
@@ -308,9 +280,7 @@ export class SurfaceGeometry {
     // In Auto, preserve every visible source cell whenever the current view
     // fits its budget. Sustained slow frames reduce that budget, rather than
     // immediately striding every small scene as soon as the scale drops.
-    const adaptiveCap = frame.adaptiveQuality && scale < 1
-      ? Math.max(MIN_AUTO_VISIBLE_POINTS, Math.floor(Math.min(visible, initialCap ?? visible) * scale)) : null;
-    const cap = adaptiveCap === null ? initialCap : Math.min(initialCap ?? adaptiveCap, adaptiveCap);
+    const cap = frame.adaptiveQuality && scale < 1 ? pointBudget(visible, scale, initialCap) : initialCap;
     let step = Math.max(frame.adaptiveQuality ? 1 : Math.ceil(1 / scale), cap ? Math.ceil(visible / cap) : 1);
     const alignedCount = (items: Uint32Array, rangeCount: number, stride: number): number => {
       let count = 0;

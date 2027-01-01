@@ -105,10 +105,7 @@ class SlamMapStore:
         self._last_change = 0.0
         self._last_topology_change = 0.0
         self._map_complete = False
-        # A restored private cache is useful as a bounded local checkpoint, but
-        # it is not proof that it describes the robot's location *after this
-        # integration session starts*.  Both live map collections must confirm
-        # the active mission before anything treats the cached scene as live.
+        # Both live layers must confirm the active mission after a restart.
         self._live_photo_seen = False
         self._live_structure_seen = False
         self._truncated = False
@@ -155,13 +152,8 @@ class SlamMapStore:
         self._dropped_structure_tiles = loaded.dropped_structure_tiles
         self._invalid_tiles = loaded.invalid_tiles
         self._truncation_bounds = loaded.bounds
-        # An older cache may have been truncated by bounds this build no longer
-        # applies. Its surviving pages identify how much of the live replay
-        # must be re-observed before the latch may clear; a cache that kept no
-        # page in either layer offers no such evidence and stays latched, as
-        # does one truncated under the current bounds. The original bounds
-        # are persisted until the latch clears, so a restart mid-replay keeps
-        # the latch recoverable.
+        # Keep the original limits and retained pages across restarts. Only a
+        # cache cut by smaller limits with evidence in both layers can recover.
         self._legacy_recovery = (
             LegacyRecovery.from_baseline(
                 loaded.baseline
@@ -258,11 +250,10 @@ class SlamMapStore:
             self._mission_id = tile.mission_id
         target = self._structure_entries if structural else self._entries
         key = tile_key(tile)
-        if self._legacy_recovery is not None:
-            # Live delivery of a page the truncated cache retained is evidence
-            # that this session's replay reaches at least that far; a page
-            # inside the retained area that it lacked fills an eviction gap.
-            self._legacy_recovery.observe(key, structural=structural)
+        recovery = self._legacy_recovery
+        replay_finished = recovery is not None and recovery.observe(
+            key, structural=structural
+        )
         previous = target.get(key)
         digests = self._digests.layer(structural)
         changed = previous is None or digests[key] != digest
@@ -280,6 +271,9 @@ class SlamMapStore:
         if not changed and not identity_changed and not live_session_confirmed:
             if self._enforce_bounds():
                 self._content_changed()
+            elif replay_finished:
+                # The last retained page can match the cache byte for byte.
+                self._notify_listeners()
             return
         self._content_changed(
             topology_changed=(
@@ -532,10 +526,11 @@ class SlamMapStore:
 
     def _content_changed(self, *, topology_changed: bool = True) -> None:
         """Apply bounds and publish one content revision."""
-        self._enforce_bounds()
+        # An existing page can grow enough to evict a different page.
+        evicted = self._enforce_bounds()
         self._revision += 1
         self._last_change = monotonic()
-        if topology_changed:
+        if topology_changed or evicted:
             self._last_topology_change = self._last_change
             self._map_complete = False
         self._schedule_save()
@@ -792,6 +787,11 @@ class SlamMapStore:
     def structure_tile_count(self) -> int:
         """Return the number of cached structural pages."""
         return len(self._structure_entries)
+
+    @property
+    def replay_pending(self) -> bool:
+        """Whether a live replay can still supply missing recovery evidence."""
+        return self._legacy_recovery is not None and not self._legacy_recovery.satisfied
 
     @property
     def map_complete(self) -> bool:

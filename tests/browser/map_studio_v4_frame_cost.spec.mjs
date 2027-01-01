@@ -20,7 +20,8 @@ const CAMERA_FRAME = {
   // The robot's mesh is one draw call and six WebGL calls.
   drawCalls: 32,
   glCalls: 385,
-  textMeasures: 4,
+  // A fixed label font lets the scene reuse the widths at every zoom.
+  textMeasures: 0,
 };
 // Median script time of a camera frame, in milliseconds. The container that
 // set the counts measured a median of 0.5 and at most 4.8; half a 60 Hz frame
@@ -93,7 +94,15 @@ async function loadRenderer(page) {
     const { RendererController, PoseMotion, createGalleryState } = await import("/frame-cost.js");
     const root = document.createElement("div");
     Object.assign(root.style, { position: "relative", width: "800px", height: "600px" });
-    document.body.append(root);
+    // The panel paints labels around the controls in its shadow tree. A
+    // bare canvas skips this path and can hide a forced layout per frame.
+    const host = document.createElement("div");
+    document.body.append(host);
+    host.attachShadow({ mode: "open" }).append(root);
+    root.innerHTML = `<div class="map-rail" style="position:absolute;inset:10px">
+      <div class="map-context" style="width:96px;height:44px"></div>
+      <div class="map-tools" style="position:absolute;right:0;top:0"><button>Map options</button></div>
+    </div>`;
     const canvases = Array.from({ length: 2 }, () => {
       const canvas = document.createElement("canvas");
       Object.assign(canvas.style, { position: "absolute", inset: "0", width: "800px", height: "600px" });
@@ -155,7 +164,7 @@ async function loadRenderer(page) {
       }
       return measured;
     };
-    window.__frameCost = { renderer, state, settle, measure, frame, statuses, frames, PoseMotion };
+    window.__frameCost = { root, renderer, state, settle, measure, frame, statuses, frames, PoseMotion };
   });
 }
 
@@ -198,6 +207,94 @@ for (const view of ["three", "top"]) {
     for (const frame of result.cursor) expect(frame).toMatchObject({ glCalls: 0, overlayRedraws: 1, layoutReads: 0 });
   });
 }
+
+test("one viewport read per pointer event, none for a centered pan or zoom", async ({ page }) => {
+  await loadRenderer(page);
+  const result = await page.evaluate(async () => {
+    const { renderer, state, settle, root } = window.__frameCost;
+    renderer.setState(state);
+    await settle();
+    const canvas = root.querySelector("canvas");
+    const rect = canvas.getBoundingClientRect.bind(canvas);
+    let reads = 0;
+    canvas.getBoundingClientRect = () => { reads += 1; return rect(); };
+    const count = (step) => { reads = 0; step(); return reads; };
+    const keyboard = count(() => { renderer.panBy(3, 2); renderer.zoomAt(1.1); });
+    // Scroll without resizing. The current origin matters even when a drag
+    // starts above the horizon and needs several projections.
+    root.style.left = "35px";
+    const bounds = rect();
+    const x = bounds.left + 350, y = bounds.top + 280;
+    const drag = count(() => renderer.cameraAfterPan({ ...renderer.camera, pitch: 0.18 }, 8, -10, x, bounds.top));
+    const before = renderer.screenToMap(x, y);
+    const zoom = count(() => renderer.zoomAt(1.15, x, y));
+    const after = renderer.screenToMap(x, y);
+    return { keyboard, drag, zoom, before, after };
+  });
+  expect(result).toMatchObject({ keyboard: 0, drag: 1, zoom: 1 });
+  for (const key of ["x", "y"]) expect(result.after[key]).toBeCloseTo(result.before[key], 3);
+});
+
+test("a control replacement, toggle and scroll share one layout read before paint", async ({ page }) => {
+  await loadRenderer(page);
+  const result = await page.evaluate(async () => {
+    const { renderer, state, root, frames, settle, frame } = window.__frameCost;
+    renderer.setState(state);
+    await settle();
+    const box = root.querySelector(".map-context");
+    const tools = root.querySelector(".map-tools");
+    const read = box.getBoundingClientRect.bind(box);
+    let reads = 0;
+    box.getBoundingClientRect = () => { reads += 1; return read(); };
+    frames.clear();
+    // Lit can replace a button with one of equal size in a different place.
+    tools.style.right = "64px";
+    tools.replaceChildren(tools.firstElementChild.cloneNode(true));
+    await Promise.resolve();
+    tools.toggleAttribute("open");
+    tools.dispatchEvent(new Event("scroll"));
+    await frame();
+    await settle();
+    renderer.dispose();
+    return { reads, drawn: [...frames.values()].filter((item) => item.overlayRedraws || item.drawCalls) };
+  });
+  expect(result.reads).toBe(1);
+  expect(result.drawn).toMatchObject([{ overlayRedraws: 1, drawCalls: 0 }]);
+});
+
+test("resizing a control updates only the overlay and releasing labels stops observing", async ({ page }) => {
+  await loadRenderer(page);
+  const result = await page.evaluate(async () => {
+    const { renderer, state, root, frames, settle, frame } = window.__frameCost;
+    renderer.setState(state);
+    await settle();
+    const box = root.querySelector(".map-context");
+    const read = box.getBoundingClientRect.bind(box);
+    let reads = 0;
+    box.getBoundingClientRect = () => { reads += 1; return read(); };
+    const resize = async (width) => {
+      frames.clear();
+      reads = 0;
+      box.style.width = width;
+      await frame();
+      await settle();
+      return { reads, drawn: [...frames.values()].filter((item) => item.overlayRedraws || item.drawCalls) };
+    };
+    const visible = await resize("215px");
+    renderer.setState({ ...state, labelsVisible: false });
+    await settle();
+    const hidden = await resize("165px");
+    renderer.setState(state);
+    await settle();
+    renderer.dispose();
+    const disposed = await resize("140px");
+    return { visible, hidden, disposed };
+  });
+  expect(result.visible.reads).toBeGreaterThan(0);
+  expect(result.visible.drawn).toMatchObject([{ overlayRedraws: 1, drawCalls: 0 }]);
+  expect(result.hidden).toEqual({ reads: 0, drawn: [] });
+  expect(result.disposed).toEqual({ reads: 0, drawn: [] });
+});
 
 test("frames that only advance a scene upload leave the 2D canvas alone", async ({ page }) => {
   await loadRenderer(page);

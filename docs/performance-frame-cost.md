@@ -1,8 +1,8 @@
 # Map frame cost
 
-How the map keeps camera frames cheap, what CI holds it to, and how to measure a
-device. No phone or desktop frame rate has been measured yet; the numbers below
-come from a container and are labelled so.
+Use the frame-cost test to catch repeated work in a camera frame and the
+[device benchmark](#measuring-a-device) to measure smoothness on hardware.
+The [hardware measurements](#hardware-measurements) use the same synthetic scene.
 
 ## What a frame draws
 
@@ -15,11 +15,16 @@ the last-seen mark and the drawing tools. A browser without WebGL2, or one
 whose overlay programs do not link, paints the same shapes on the 2D canvas;
 so do forced colours for the robot.
 
-A frame reads no layout: the resize observer caches the canvas size, and only
-input measures the canvas, for its position. Matrices and overlay buffers are
-reused; a layer is rebuilt and uploaded when its data changes, not when the
-camera moves. A pointer that only moves the cursor mark redraws the 2D canvas
-and leaves WebGL alone. A still map draws nothing.
+A pan from the keyboard uses the cached viewport. An anchored pan or zoom
+reads the canvas position once and reuses it for both ends of the gesture.
+The map measures its floating controls when their layout changes. Each
+scene keeps the widths of its room names for as long as it owns the rooms.
+Moving a control redraws the labels without uploading the scene again.
+
+WebGL applies each point’s color adjustment once, before shading its pixels.
+Matrices and overlay buffers stay in use across camera changes. Moving the
+cursor alone redraws the 2D canvas. A still map draws nothing, including
+when Ride along is waiting for the robot to move.
 
 The robot moves on every frame between the poses Home Assistant pushes. Each
 pose carries the robot's own time, so the map plays them back on that clock a
@@ -50,7 +55,7 @@ view.
 | 2D canvas redraws | 1 | 1 |
 | Draw calls | 32 | 32 |
 | WebGL calls | 385 | 381 to 385 |
-| Text measurements | 4 | 4 |
+| Room name measurements after warm-up | 0 | 0 |
 | Median script time | 8 ms | 0.5 ms |
 
 The photo appearance draws room outlines without filling their interiors,
@@ -63,7 +68,10 @@ varies by machine. Three runs in a loaded four-core container gave a median of
 0.5 ms, a 95th percentile of 0.7 to 3.8 ms and a maximum of 4.8 ms; the 8 ms
 ceiling, half a 60 Hz frame, is a proposal until the owner agrees a limit.
 
-The same spec checks that a still map draws nothing, that a cursor move makes
+The fixture includes the floating controls in a shadow root. It checks
+that an anchored gesture reads layout only once, a centered gesture needs
+no layout read, resizing a control repacks labels, and hiding them
+disconnects their observers. The same spec checks that a cursor move makes
 no WebGL call, and that the frames of a 400,000-point upload redraw the 2D
 canvas at most twice and read no layout. A frame of a moving robot makes the
 draw calls of a camera frame and no more WebGL calls, one 2D canvas redraw, no
@@ -86,52 +94,55 @@ mean interval over four frames ([frame-governor.ts](../frontend/map-studio-v4/fr
 | Recover | 30 samples in a row under 0.8 of the limit: detail + 0.25 |
 | Undone recovery | the next waits twice as long, up to 16 times |
 | Timed frames | those that move the camera |
-| Small scenes | thinning never leaves under 50,000 points |
+| Touch point budget | 350,000 points before any reduction |
+| Small scenes | Auto keeps all points up to 50,000 |
 
-Only camera frames are timed because a still map's frames are slow from page
-work that less detail does not buy back: opening the gallery in headless
-Chromium measured 112 ms a frame on a 5,300-point scene. These values are
-proposals. They are covered by `tests/node/frame_governor.test.mjs` and have
-not been tuned on a device.
+Both renderers apply Auto reductions to the touch budget. Otherwise each level
+could still draw 300,000 of 1.2 million points. A delayed idle callback cannot
+raise the refresh interval beyond the length of the preceding frame.
 
-A reduction lasts until the camera has moved through enough on-time frames, so
-a map that was slow to move stays thinned while it is still. Drawing a still
-map at full detail is a separate change.
+Only camera motion counts. Lower detail would do little for a delay caused
+by other work, such as the 112 ms frame seen when opening a 5,300-point gallery.
+The last detail level stays in effect until enough timely camera frames restore it.
+The proposed limits have tests in `tests/node/frame_governor.test.mjs`.
 
 ## Measuring a device
 
 ```sh
 npm run build:map-studio-v4
-node scripts/measure_frame_rate.mjs --host 0.0.0.0
+node scripts/measure_frame_rate.mjs --tracking --seconds 60
 ```
 
-Open the printed address in the browser under test; a phone on USB can use
-`adb reverse tcp:<port> tcp:<port>` and the default host instead. The page
-loads the built gallery with a deterministic 1.2 million point scene and every
-layer, moves the camera for ten seconds in the 3D view and in the top view at
-Auto detail, and reports the intervals between animation frames. Each run
-prints one JSON line with the commit, browser, graphics adapter, canvas size
-and, per view, frames a second, interval percentiles and the detail Auto ended
-on. It contacts no Home Assistant, robot or external origin.
+Open the printed address and keep the tab visible. On an authorized Android
+device, use `adb reverse tcp:<port> tcp:<port>` over USB and remove it afterward.
+The server verifies the build stamp and freezes every module for the run.
 
-`node scripts/measure_android_latency.mjs` measures touch-to-present latency on
-the same scene, on an Android device attached over USB.
+The default pans, rotates and zooms a synthetic 1.2 million point scene for ten seconds
+each in 3D and overhead, with labels, zones, floor types, Wi-Fi, trail and robot.
+`--tracking` adds Ride along with ten poses per second. Compare Auto and
+`--quality maximum` at the same size. `--points 1500000` tests the largest scene.
 
-## Container receipt
+Keep the revision, change flag, hashes, browser, adapter and canvas size. Compare camera
+changes per second, drawn points, frame rate, p95, p99 and gaps over 25 and 50 ms.
+Callbacks alone cannot prove display rate. Reject hidden tabs, errors and stationary cameras.
+`node scripts/measure_android_latency.mjs` measures touch-to-present latency over USB.
 
-Headless Chromium 153 on SwiftShader (software GL), 920×680 canvas, device
-pixel ratio 1, four cores shared with other work, two runs. This shows that
-the path works. It is not a device frame rate.
+## Hardware measurements
 
-| View | Frames a second | Interval p50, ms | Points drawn of 1,200,000 |
-|---|---:|---:|---:|
-| 3D | 0.9, 1.2 | 1,433, 717 | 600,000 |
-| Top | 1.3, 2.1 | 783, 467 | 400,000, 300,000 |
+At `af0c5f6f` (bundle hash `ef3a9e3f755d`), the camera moved through 1.2 million
+points with all layers on. Rates are animation callbacks per second in a visible tab.
+Each view ran for 60 seconds, or 30 on the phone. Canvas sizes are backing pixels.
 
-## Open
+| Browser and device | Canvas | Points drawn | 3D | Top | Ride along |
+|---|---:|---:|---:|---:|---:|
+| Safari 27.3.1, iPhone 18 Pro | 1206×718 | 300,000 | 54.9 | 54.4 | 60.0 |
+| Chrome 159, Galaxy Tab A9+ | 1350×780 | 300,000 | 89.5 | 88.9 | 89.7 |
+| Same tablet, Maximum | 1350×780 | 1,200,000 | 60.3 | 61.2 | 89.6 |
+| Safari 27.3.1, Mac | 1288×1054 | 1,200,000 | 59.9 | 60.0 | 59.8 |
+| Headless Chromium 153, Mac with Metal | 2120×1360 | 1,200,000 | 60.0 | 60.0 | 60.0 |
 
-- Frame rate on a supported phone and a reference desktop, with the command
-  above. The 0.5 targets were 30 and 55 frames a second.
-- The agreed limits: the script-time ceiling and the Auto values above.
-- WebKit and Firefox run the frame-cost spec nowhere; the counts are the
-  renderer's own calls and do not depend on the engine.
+Auto had no intervals over 50 ms on either touch device. Desktop Safari and
+Maximum on the tablet each had two. Software rendering can be much slower.
+In a four-core container, Chromium 153 with SwiftShader drew 0.9–1.2 frames
+a second in 3D and 1.3–2.1 from above at 920×680. CI limits the work per frame
+in Chromium. Repeat the device run to measure display performance after a change.

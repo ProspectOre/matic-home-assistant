@@ -1,5 +1,5 @@
 import { css, html, nothing } from "lit";
-import type { AreaOutline, AreaPoint } from "./area-outline";
+import { edgeDistance, validOutline, type AreaOutline, type AreaPoint } from "./area-outline";
 import type { AreaCircle } from "./backend-contracts";
 import type { CoordinateEditCapture, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { icon, iconNoticeError } from "./icons";
@@ -8,11 +8,8 @@ import type { MaticMapCanvasV4 } from "./map-canvas";
 import type { RendererController } from "./renderer-controller";
 import { captureCoordinateEdit, hasCoordinateEditAdmission } from "./state";
 
-/**
- * Outline checks loaded alongside the editor and passed in by the shell.
- * The backend's deferred area decoder shares the same geometry module.
- */
-type OutlineGeometry = Pick<typeof import("./area-outline"), "edgeDistance" | "validOutline">;
+// Drawing always needs its brushes and its editor together.
+export { drawHint, drawRecipes, renderDrawControls } from "./draw-tools";
 
 export const insideOutline = (p: AreaPoint, points: readonly AreaPoint[]): boolean => {
   let inside = false;
@@ -29,7 +26,6 @@ export const insideOutline = (p: AreaPoint, points: readonly AreaPoint[]): boole
  * so a long, narrow or slanted part is filled in one piece. An outline too long
  * and narrow for the robot's 512 circles gets none. */
 export const outlineCircles = (
-  { edgeDistance, validOutline }: OutlineGeometry,
   outline: AreaOutline,
   contains: (point: AreaPoint) => boolean,
 ): AreaCircle[] => {
@@ -156,7 +152,6 @@ export const mapScale = (
 
 export class OutlineEditor {
   readonly styles = drawCanvasStyles;
-  readonly #geometry: OutlineGeometry;
   #canvas!: MaticMapCanvasV4;
   #renderer!: () => RendererController | null;
   #intent!: (intent: WorkspaceIntent) => void;
@@ -170,9 +165,6 @@ export class OutlineEditor {
   } | null = null;
   #message = "";
   #selected: number | null = null;
-  constructor(geometry: OutlineGeometry) {
-    this.#geometry = geometry;
-  }
 
   attach(
     canvas: MaticMapCanvasV4,
@@ -212,12 +204,12 @@ export class OutlineEditor {
   #commit(outline: AreaOutline, capture?: CoordinateEditCapture): void {
     const admitted = capture ?? captureCoordinateEdit(this.#canvas.state, "outline");
     if (!this.#canvas.drawingReady || !hasCoordinateEditAdmission(this.#canvas.state, admitted)) return;
-    if (!this.#geometry.validOutline(outline)) {
+    if (!validOutline(outline)) {
       this.#message = this.#t("v4_zone_invalid", "Keep the outline from crossing itself.");
       this.#canvas.requestUpdate();
       return;
     }
-    const circles = outlineCircles(this.#geometry, outline, (p) => this.#renderer()?.containsMapPoint(p) ?? false);
+    const circles = outlineCircles(outline, (p) => this.#renderer()?.containsMapPoint(p) ?? false);
     // Keep a small but valid outline editable so the next point can widen it.
     // Saving remains disabled until it contains verified cleaning coverage.
     this.#message = outline.closed && !circles.length
@@ -350,7 +342,7 @@ export class OutlineEditor {
     const points = outline?.points ?? [];
     const projected = points.map((p) => this.#renderer()?.mapToScreen(p));
     const path = projected.map((p, i) => p ? `${i ? "L" : "M"}${p.x},${p.y}` : "").join(" ");
-    const valid = !outline || this.#geometry.validOutline(outline);
+    const valid = !outline || validOutline(outline);
     const selected = this.#selected !== null && this.#selected < points.length ? this.#selected : null;
     return html`
       <div class="zone-overlay">

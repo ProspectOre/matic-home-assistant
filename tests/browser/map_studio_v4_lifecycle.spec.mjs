@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { loadCard } from "./map_studio_v4_card_fixture.mjs";
+import { installPanelFixture, trackMapWorkers } from "./map_studio_v4_panel_fixture.mjs";
 
 for (const moduleSource of ["typescript", "packaged"]) {
   test(`@safety request diagnostics are passive and scoped to the mounted controller (${moduleSource})`, async ({ page }) => {
@@ -39,7 +40,8 @@ for (const moduleSource of ["typescript", "packaged"]) {
     expect(result.unchanged).toBe(true);
     expect(result.passive).toBe(true);
     expect(result.frozen).toBe(true);
-    expect(result.detached).toEqual({ http: null, workspace: null });
+    expect(result.detached).toEqual({ http: null, workspace: null, actionsPending: 0 });
+    expect(result.remounted.actionsPending).toBe(0);
     for (const metric of Object.values(result.remounted.http)) expect(metric.requests).toBe(0);
     expect(JSON.stringify(result.first)).not.toMatch(/synthetic|entry_id|floor|\/api\//u);
   });
@@ -117,4 +119,51 @@ test("20 admitted panel lifecycles release resources and ignore late history sce
     planReads: 20,
     serviceCalls: 0,
   });
+});
+
+test("a connected first mount reads the catalog once and starts a worker only for a map", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, { moduleSource: "packaged", liveManifest: true });
+  await page.evaluate(async () => {
+    const fixture = window.__panelFixture;
+    fixture.deferNextCatalog();
+    const panel = fixture.createPanel();
+    document.body.append(panel);
+    await panel.updateComplete;
+  });
+  const panel = page.locator(panelTag);
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
+  const before = await page.evaluate(() => {
+    const fixture = window.__panelFixture;
+    const pending = { reads: fixture.catalogReads, ...fixture.stats() };
+    fixture.releaseCatalog();
+    return pending;
+  });
+  expect(before).toMatchObject({ reads: 1, workersCreated: 0, urlsCreated: 0 });
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.workspaceCalls
+    .some(({ type }) => type === "matic_robot/workspace_subscribe"))).toBe(true);
+  expect(await page.evaluate(() => window.__panelFixture.catalogReads)).toBe(1);
+  await panel.evaluate(el => el.remove());
+  expect(await page.evaluate(() => window.__panelFixture.stats())).toMatchObject({
+    workersCreated: 1, workersTerminated: 1, urlsCreated: 1, urlsRevoked: 1,
+  });
+});
+
+test("a dashboard map releases its decoder on every detach and draws again on reattach", async ({ page }) => {
+  await trackMapWorkers(page);
+  const card = await loadCard(page);
+  for (let cycle = 1; cycle <= 3; cycle += 1) {
+    await expect.poll(() => page.evaluate(() => window.__panelFixtureResources.workersCreated)).toBe(cycle);
+    await expect.poll(() => card.locator(".map-canvas").evaluate(el => el.state?.map.available)).toBe(true);
+    const stats = await card.evaluate((el, cycle) => {
+      const parent = el.parentElement;
+      el.remove();
+      const released = { ...window.__panelFixtureResources };
+      if (cycle < 3) parent.append(el);
+      return released;
+    }, cycle);
+    expect(stats).toEqual({
+      workersCreated: cycle, workersTerminated: cycle, urlsCreated: cycle, urlsRevoked: cycle,
+    });
+  }
 });

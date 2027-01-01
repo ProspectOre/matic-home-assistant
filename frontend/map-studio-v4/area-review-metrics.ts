@@ -21,10 +21,16 @@ export const exposedArcs = (circles: readonly AreaCircle[]): readonly ExposedArc
       if (i === j) continue;
       const other = circles[j]!;
       const dx = other.x - circle.x, dy = other.y - circle.y;
+      // Most pairs in a long brush stroke are nowhere near one another.
+      const reach = circle.radius + other.radius;
+      if (Math.abs(dx) >= reach || Math.abs(dy) >= reach) continue;
       const distance = Math.hypot(dx, dy);
-      if (distance >= circle.radius + other.radius) continue;
+      if (distance >= reach) continue;
       if (distance <= Math.abs(circle.radius - other.radius)) {
-        if (other.radius > circle.radius || (other.radius === circle.radius && j < i)) fullyCovered = true;
+        if (other.radius > circle.radius || (other.radius === circle.radius && j < i)) {
+          fullyCovered = true;
+          break;
+        }
         continue;
       }
       const center = Math.atan2(dy, dx);
@@ -46,8 +52,14 @@ export const exposedArcs = (circles: readonly AreaCircle[]): readonly ExposedArc
   return arcs;
 };
 
+// Each edit replaces the immutable circles array. Status and camera updates
+// can reuse its measurement without keeping old drafts or floor plans alive.
+const measuredAreas = new WeakMap<readonly AreaCircle[], number>();
+
 /** Area of the union of the robot-cleanable circles, in square map metres. */
 export const circleUnionArea = (circles: readonly AreaCircle[]): number => {
+  const measured = measuredAreas.get(circles);
+  if (measured !== undefined) return measured;
   let area = 0;
   // Green's theorem over each exposed circular arc. Translate the origin to
   // keep the center terms numerically stable for large map coordinates.
@@ -57,7 +69,9 @@ export const circleUnionArea = (circles: readonly AreaCircle[]): number => {
     area += .5 * (r * x * (Math.sin(end) - Math.sin(start))
       + r * y * (Math.cos(start) - Math.cos(end)) + r * r * (end - start));
   }
-  return Math.max(0, area);
+  const result = Math.max(0, area);
+  measuredAreas.set(circles, result);
+  return result;
 };
 
 const inside = (x: number, y: number, boundary: MapRoom["boundary"]): boolean => {
@@ -83,12 +97,22 @@ interface RoomBounds {
   readonly maxY: number;
 }
 
-const boundsOf = (room: MapRoom): RoomBounds => ({
-  minX: Math.min(...room.boundary.map(([x]) => x)),
-  maxX: Math.max(...room.boundary.map(([x]) => x)),
-  minY: Math.min(...room.boundary.map(([, y]) => y)),
-  maxY: Math.max(...room.boundary.map(([, y]) => y)),
-});
+const roomBounds = new WeakMap<MapRoom["boundary"], RoomBounds>();
+
+const boundsOf = ({ boundary }: MapRoom): RoomBounds => {
+  const known = roomBounds.get(boundary);
+  if (known) return known;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [x, y] of boundary) {
+    minX = Math.min(x, minX);
+    maxX = Math.max(x, maxX);
+    minY = Math.min(y, minY);
+    maxY = Math.max(y, maxY);
+  }
+  const bounds = { minX, maxX, minY, maxY };
+  roomBounds.set(boundary, bounds);
+  return bounds;
+};
 
 const circleTouchesRoom = (circle: AreaCircle, room: MapRoom, bounds: RoomBounds): boolean => {
   if (circle.x + circle.radius < bounds.minX || circle.x - circle.radius > bounds.maxX
@@ -101,9 +125,20 @@ const circleTouchesRoom = (circle: AreaCircle, room: MapRoom, bounds: RoomBounds
   return false;
 };
 
+// Undo can revisit an old drawing after rooms have been renamed or remapped.
+const coverage = new WeakMap<readonly MapRoom[], WeakMap<readonly AreaCircle[], readonly MapRoom[]>>();
+
 /** Rooms touched by at least one inscribed circle used by the robot. */
-export const roomsTouchedByCircles = (circles: readonly AreaCircle[], rooms: readonly MapRoom[]): readonly MapRoom[] =>
-  rooms.filter((room) => room.boundary.length >= 3).filter((room) => {
+export const roomsTouchedByCircles = (circles: readonly AreaCircle[], rooms: readonly MapRoom[]): readonly MapRoom[] => {
+  let byDrawing = coverage.get(rooms);
+  if (!byDrawing) coverage.set(rooms, byDrawing = new WeakMap());
+  const known = byDrawing.get(circles);
+  if (known) return known;
+  const covered = rooms.filter((room) => {
+    if (room.boundary.length < 3) return false;
     const bounds = boundsOf(room);
     return circles.some((circle) => circleTouchesRoom(circle, room, bounds));
   });
+  byDrawing.set(circles, covered);
+  return covered;
+};

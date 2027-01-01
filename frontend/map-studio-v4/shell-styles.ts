@@ -217,7 +217,7 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
     .narrow .mobile-sheet[data-detent="half"] { block-size: calc(min(56%, 30rem) + var(--ms-control) + 1px); }
     /* A full Home stack needs one spacing step of headroom above the tab bar. */
     .mobile-sheet[data-detent="half"][data-workflow="none"] { block-size: auto; max-block-size: calc(min(56%, 30.5rem) + var(--ms-control) + 1px + var(--ms-space-1)); }
-    .narrow .mobile-sheet[data-detent="full"] { block-size: min(92%, calc(100% - 9rem)); }
+    .narrow .mobile-sheet[data-detent="full"] { block-size: min(92%, 100% - min(9rem, 20%)); }
     .narrow .mobile-sheet:is(.dragging, .instant) { transition: none; }
     .narrow .mobile-sheet[data-detent="peek"] .sheet-panel { display: none; }
 

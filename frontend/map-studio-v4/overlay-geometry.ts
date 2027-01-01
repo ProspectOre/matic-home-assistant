@@ -1,8 +1,10 @@
+import { linkProgram } from "./gl-program";
 import type { SceneModel } from "./backend-contracts";
 import type { WorkspaceState } from "./contracts";
 import { overlayShapes, type OverlayShape, type Ring } from "./overlay-shapes";
 import type { MapPoint } from "./renderer-camera";
-import { roomColours, trailVisible, visibleZones } from "./renderer-overlays";
+import { roomColours, trailVisible } from "./renderer-overlays";
+import { visibleZones } from "./overlay-selection";
 import { rgba, type CanvasPalette } from "./theme-probe";
 import { TRAIL_COLOURS, trailScale } from "./trail-colours";
 import { WIFI_BANDS, wifiBand } from "./wifi-scale";
@@ -176,19 +178,10 @@ interface Command {
 }
 
 const createProgram = (gl: WebGL2RenderingContext, vertexSource: string, fragmentSource: string, attributes: readonly number[]): Program => {
-  const program = gl.createProgram();
+  const program = linkProgram(gl, vertexSource, fragmentSource, "overlay-program-failed");
   const vertexArray = gl.createVertexArray();
   const buffer = gl.createBuffer();
-  for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]] as const) {
-    const shader = gl.createShader(type);
-    if (!program || !shader) continue;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-    gl.deleteShader(shader);
-  }
-  if (program) gl.linkProgram(program);
-  if (!program || !vertexArray || !buffer || !gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  if (!vertexArray || !buffer) {
     gl.deleteProgram(program);
     gl.deleteVertexArray(vertexArray);
     gl.deleteBuffer(buffer);
@@ -239,11 +232,12 @@ export class OverlayGeometry {
       this.#fill = createProgram(gl, FILL_VERTEX, FILL_FRAGMENT, [2]);
       this.#stroke = createProgram(gl, STROKE_VERTEX, STROKE_FRAGMENT, [4, 4, 2]);
       this.#surface = createProgram(gl, SURFACE_VERTEX, SURFACE_FRAGMENT, [2]);
+      this.#texture = gl.createTexture();
+      if (!this.#texture) throw new Error("overlay-texture-unavailable");
     } catch (error) {
       this.dispose();
       throw error;
     }
-    this.#texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.#texture);
     for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) {

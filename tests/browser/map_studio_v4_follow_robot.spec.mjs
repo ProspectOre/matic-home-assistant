@@ -45,6 +45,29 @@ const openFollowing = async (page) => {
   return { following, x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 };
 
+test("Ride along lets the browser rest when the robot stops turning", async ({ page }) => {
+  const { following } = await openFollowing(page);
+  const rested = await page.evaluate(async () => {
+    const native = window.requestAnimationFrame;
+    let requested = 0;
+    window.requestAnimationFrame = (callback) => { requested += 1; return native.call(window, callback); };
+    try {
+      // Let any interpolation finish. The compass must not poll a still camera.
+      for (let frame = 0, quiet = 0; frame < 180; frame += 1) {
+        const before = requested;
+        await new Promise((resolve) => native.call(window, resolve));
+        quiet = requested === before ? quiet + 1 : 0;
+        if (quiet === 8) return true;
+      }
+      return false;
+    } finally {
+      window.requestAnimationFrame = native;
+    }
+  });
+  expect(rested).toBe(true);
+  expect(await following()).toBe(true);
+});
+
 test("Map options stays under a press when Ride along appears", async ({ page }) => {
   const { panelTag } = await installPanelFixture(page);
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));

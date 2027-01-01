@@ -35,17 +35,42 @@ def probe(monkeypatch, tmp_path):
         monkeypatch.setitem(sys.modules, name, value)
     for name, filename in (
         ("NVDA_PILOT_DIR", "."),
-        ("NVDA_PILOT_PHASE_FILE", "phase.json"),
         ("NVDA_PILOT_EVENT_FILE", "events.jsonl"),
     ):
         monkeypatch.setenv(name, str(tmp_path / filename))
-    (tmp_path / "phase.json").write_text('{"phase":"tab-1"}')
     source = Path(__file__).parent / "windows/nvda_speech_probe.py"
     spec = importlib.util.spec_from_file_location("windows_probe_test", source)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.GlobalPlugin(), focus, api, tmp_path
+
+
+def test_only_armed_phases_label_speech_and_focus(probe):
+    plugin, focus, _, root = probe
+    focus.name = "View"
+    # Tab can reach a recognized control before all eight attempts are used.
+    for phase in ("tab-1", "tab-2", "nvda-report"):
+        (root / f"phase-{phase}").touch()
+        plugin._on_speech_queued(["View"], None)
+        (root / f"armed-{phase}").touch()
+        plugin.event_gainFocus(focus, lambda: None)
+        (root / f"key-sent-{phase}").touch()
+        (root / f"ack-{phase}").touch()
+    plugin._on_speech_queued(["View"], None)
+    events = [
+        json.loads(line) for line in (root / "events.jsonl").read_text().splitlines()
+    ]
+    assert [(event["kind"], event["phase"]) for event in events] == [
+        ("loaded", "idle"),
+        ("speech", "idle"),
+        ("focus", "tab-1"),
+        ("speech", "tab-1"),
+        ("focus", "tab-2"),
+        ("speech", "tab-2"),
+        ("focus", "nvda-report"),
+        ("speech", "nvda-report"),
+    ]
 
 
 def test_unmatched_speech_and_focus_are_counted_without_private_text(probe):

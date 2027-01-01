@@ -1104,16 +1104,18 @@ async def test_repeated_pause_during_suspension_save_does_not_leave_stale_pause(
         observer.resume_after_initial_pause()
         assert (await observer.next())[0] is RoomRunOutcome.PAUSED
         await manager.ledger.async_mark_suspended("serial", "test-plan", ROOM, "paused")
-        await asyncio.wait_for(
-            async_wait_for_owned_resume(
-                robot.port(session_identity=AsyncMock(return_value=ORIGINAL)),
-                1,
-                None,
-                ROOM,
-                ORIGINAL,
-                resume_event=observer.resume_event,
-            ),
-            0.05,
+        assert observer.resume_event.is_set()
+        # A missed signal cannot be rescued by polling before the deadline.
+        monkeypatch.setattr(
+            managed_observation_module, "ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS", 60
+        )
+        await async_wait_for_owned_resume(
+            robot.port(session_identity=AsyncMock(return_value=ORIGINAL)),
+            1,
+            None,
+            ROOM,
+            ORIGINAL,
+            resume_event=observer.resume_event,
         )
         observer.resume_after_initial_pause()
         outcome, changed = await observer.next()

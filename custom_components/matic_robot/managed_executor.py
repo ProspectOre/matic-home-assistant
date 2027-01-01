@@ -15,6 +15,7 @@ from uuid import uuid4
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import Context, HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
 from . import leg_handoff, managed_run, stop_return
@@ -27,6 +28,7 @@ from .client import MaticError, RobotActivity, UserCommand
 from .const import DOMAIN, EVENT_PLAN_FINISHED, EVENT_PLAN_STARTED
 from .leg_settlement import fire_room_event
 from .managed_run import (
+    PLAN_FINISHED_FIELDS,
     PlanCancelledError,
     PreparedRoomDispatch,
     RobotConnectionLostError,
@@ -817,17 +819,6 @@ class PlanRun:
                 self.robot.set_activity_run_id(None)
 
 
-# The fields of a stored run's end that plan_finished reports as stored.
-_STORED_END = (
-    "ended_at",
-    "outcome",
-    "reason_code",
-    "cause",
-    "terminal_activity",
-    "completed_room_count",
-)
-
-
 async def async_finish_plan_run(
     hass: HomeAssistant,
     manager: CleaningPlanManager,
@@ -875,7 +866,9 @@ async def async_finish_plan_run(
         run = manager.repository.run_record(serial_number, started["run_id"])
         if run is not None:
             stored = run.published()
-            end.update({key: stored[key] for key in _STORED_END if key in stored})
+            end.update(
+                {key: stored[key] for key in PLAN_FINISHED_FIELDS if key in stored}
+            )
             if stored.get("stop_intent") == "after_room":
                 target = smart_stop_target_snapshot(stored.get("smart_stop_target"))
                 if target is not None:
@@ -897,6 +890,9 @@ async def async_finish_plan_run(
                 context=context,
             )
             manager.control.run_ended(serial_number, started["run_id"])
+            async_dispatcher_send(
+                hass, managed_run.SIGNAL_RUN_ENDED, serial_number, started["run_id"]
+            )
 
 
 async def async_execute_rooms(

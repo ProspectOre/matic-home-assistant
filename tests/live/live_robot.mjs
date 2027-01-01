@@ -58,12 +58,15 @@ export const statusBar = (page) => page.getByRole("region", { name: "Robot statu
 export async function openMaticMap(page, hash = "") {
   // An editor closes by going back in history, which can cancel this load.
   await expect(async () => { await page.goto(`/matic-map${hash}`); }).toPass({ timeout: 30_000 });
+  await waitForMaticMap(page);
+}
+
+export async function waitForMaticMap(page, readyTimeout = 60_000) {
   await expect(page.getByRole("heading", { name: "Matic Map", exact: true })).toBeVisible({ timeout: 30_000 });
-  // Home Assistant takes half a minute after it starts to call the map complete.
   await expect.poll(async () => {
     const state = await workspaceState(page);
     return { activity: state?.activity, command: state?.command, scene: state?.resources.scene.status, map: state?.map.complete };
-  }, { timeout: 60_000 }).toEqual({ activity: "docked", command: "idle", scene: "ready", map: true });
+  }, { timeout: readyTimeout }).toEqual({ activity: "docked", command: "idle", scene: "ready", map: true });
 }
 
 /**
@@ -114,11 +117,14 @@ export async function drawZone(page, [x, y], kind) {
 export const received = async (robot, channel = "user_command") =>
   (await robot.state()).commands.filter((command) => command.channel === channel).length;
 
-export async function workspaceState(page) {
-  return page.evaluate(() => {
+export const workspaceState = (page) => readPanel(page, "getWorkspaceSnapshot");
+export const workspaceDiagnostics = (page) => readPanel(page, "getRequestDiagnostics");
+
+async function readPanel(page, getter) {
+  return page.evaluate((method) => {
     const visit = (root) => {
       for (const element of root.querySelectorAll("*")) {
-        if (typeof element.getWorkspaceSnapshot === "function") return element.getWorkspaceSnapshot();
+        if (typeof element[method] === "function") return element[method]();
         if (element.shadowRoot) {
           const value = visit(element.shadowRoot);
           if (value) return value;
@@ -127,5 +133,5 @@ export async function workspaceState(page) {
       return null;
     };
     return visit(document);
-  });
+  }, getter);
 }

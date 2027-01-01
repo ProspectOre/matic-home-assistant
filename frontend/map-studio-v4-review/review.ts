@@ -4,6 +4,7 @@ import "../map-studio-v4/index";
 export * from "../map-studio-v4/contracts";
 export * from "../map-studio-v4/hass-adapter";
 export * from "../map-studio-v4/state";
+export { PoseMotion } from "../map-studio-v4/pose-motion";
 export { selectPrimaryAction } from "../map-studio-v4/workflow-actions";
 export { selectNowActions } from "../map-studio-v4/now-bar";
 export * from "../map-studio-v4/panel";

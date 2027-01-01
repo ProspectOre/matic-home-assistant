@@ -81,6 +81,7 @@ export class QueuePollingController {
     scope: string,
     controller: AbortController,
   ): Promise<void> {
+    let delay = QUEUE_POLL_MS;
     try {
       const snapshot = await this.#backend.queue(url, controller.signal);
       const state = this.#store.value;
@@ -89,6 +90,16 @@ export class QueuePollingController {
       if (snapshot.entryId !== entryId || age > 15 || age < -5
         || state.lastRun?.outcome === "running" && snapshot.runId !== state.lastRun.runId) {
         throw new Error("queue-outdated");
+      }
+      // Without a managed run the robot may report just its current room.
+      // Only back off after two matching, non-editable replies. A new room,
+      // run or acknowledgement still starts a fresh read in observe().
+      const previous = state.resources.queue.value;
+      if (snapshot.source === "current_room" && snapshot.runId === null && snapshot.currentRoomId
+        && previous?.source === "current_room" && previous.runId === null
+        && previous.currentRoomId === snapshot.currentRoomId
+        && state.command === "idle" && !state.queuePending && state.queueUncertainToken === null) {
+        delay *= 2;
       }
       clearTimeout(this.#expiry);
       this.#expiry = setTimeout(() => {
@@ -104,11 +115,11 @@ export class QueuePollingController {
       ) } });
     } finally {
       this.#requests.release("queue", controller);
-      if (!this.#disposed() && this.#scope === scope) {
+      if (!controller.signal.aborted && !this.#disposed() && this.#scope === scope) {
         this.#timer = setTimeout(() => {
           this.#timer = null;
           this.observe(this.#store.value);
-        }, QUEUE_POLL_MS);
+        }, delay);
       }
     }
   }

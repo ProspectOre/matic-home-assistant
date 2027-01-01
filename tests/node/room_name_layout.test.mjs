@@ -15,18 +15,15 @@ const { drawRoomNames, createGalleryState } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`,
 );
 
-// Floating controls are found in the canvas's shadow root.
-globalThis.ShadowRoot ??= class ShadowRoot {};
 const PALETTE = { accent: [6, 120, 206], onAccent: [255, 255, 255], text: [38, 50, 56], quiet: [75, 92, 105],
   plate: [250, 252, 253], roomFill: [231, 238, 242], forced: false };
 const BOUNDS = { width: 800, height: 600 };
 const box = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
 
 /** A 2D context that records each name plate as [left, top, width]. */
-const context = (floating = []) => {
+const context = () => {
   const plates = [];
-  const root = Object.assign(new globalThis.ShadowRoot(), { querySelectorAll: () => floating.map((rect) => ({ getBoundingClientRect: () => rect })) });
-  const canvas = { getRootNode: () => root, getBoundingClientRect: () => box(0, 0, BOUNDS.width, BOUNDS.height) };
+  const canvas = {};
   const ignore = () => {};
   return {
     plates, canvas, measureText: (text) => ({ width: text.length * 7 }),
@@ -40,8 +37,9 @@ const identity = (x, y) => ({ x, y });
 const clear = ([left, top, width], [x0, y0, x1, y1]) => left >= x1 || left + width <= x0 || top >= y1 || top + 20 <= y0;
 
 const layout = ({ rooms, state, bounds = BOUNDS, floating = [], circles = [], previous = new Map(), unplacedFresh = new Set() }) => {
-  const ctx = context(floating);
-  const result = drawRoomNames(ctx, rooms, PALETTE, bounds, state, new Set(), previous, identity, circles, identity, unplacedFresh);
+  const ctx = context();
+  const result = drawRoomNames(ctx, rooms, PALETTE, bounds, state, new Set(), previous, identity, circles, identity, unplacedFresh,
+    floating.map(({ left, top, right, bottom }) => [left, top, right, bottom]));
   return { plates: ctx.plates, result };
 };
 const home = (patch = {}) => ({ ...createGalleryState("ready"), followMode: "off", ...patch });

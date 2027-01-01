@@ -1,4 +1,5 @@
 import { leavePlanEditor } from "./draft-navigation";
+import { activeSpace, SPACE_ROOT } from "./spaces";
 import type { RoomPreviewController } from "./room-preview-controller";
 import { CatalogResources } from "./catalog-resources";
 import { WorkflowEntry, areasNeeded } from "./workflow-loads";
@@ -59,6 +60,12 @@ type CatalogNotices = typeof import("./catalog-action-notices").catalogActionNot
 // Effects name every notice by its key; views translate it at render time.
 
 const MUTATION_RESOURCES = ["plan-mutation", "area-mutation", "setting-mutation"] as const;
+
+// Activity reads the robot's history even before its floor is verified.
+// A failed import must expose the same recovery action wherever we read it.
+const canReadRuns = (state: WorkspaceState): boolean => state.workflow === "runs"
+  ? state.pageActive && state.host.connected && state.host.administrator && !!state.resources.entry
+  : canReadFloorResources(state);
 
 export class EffectController {
   readonly #store: WorkspaceStore;
@@ -162,6 +169,10 @@ export class EffectController {
       return;
     }
     this.#pins.moveHomePin(pin, direction);
+  }
+
+  usesConnection(connection: WorkspaceConnection | undefined): boolean {
+    return this.#workspaceConnection === (connection ?? null);
   }
 
   workspaceDiagnostics() {
@@ -305,7 +316,7 @@ export class EffectController {
         && state.resources.plans.status === "idle" && canReadFloorResources(state)) void this.loadPlans();
       this.#observeQueueLive(state);
       const activity = state.workflow === "runs";
-      if ((activity || (state.workflow === "none" && state.optionalUiReady)) && canReadFloorResources(state)) {
+      if ((activity || (state.workflow === "none" && state.optionalUiReady)) && canReadRuns(state)) {
         const status = state.resources.runs.status;
         if (status === "idle" && (activity || state.activity !== "cleaning")) void this.#runResources().then((runs) => runs?.loadRuns());
         if (status === "ready") void this.#runResources().then((runs) => runs?.watchHistory());
@@ -447,8 +458,9 @@ export class EffectController {
   /** Reports a failed effects chunk on the read it stops; whether it said so. */
   #unavailable(read: "plans" | "areas" | "history" | "runs", problem: string): boolean {
     const state = this.#store.value;
-    if (this.#disposed || !this.#pageLifecycle.active
-      || (read === "history" ? !state.host.connected : !canReadFloorResources(state))) return false;
+    if (this.#disposed || !this.#pageLifecycle.active) return false;
+    const readable = read === "history" ? state.host.connected : read === "runs" ? canReadRuns(state) : canReadFloorResources(state);
+    if (!readable) return false;
     if (state.resources[read].problem !== problem) {
       this.#store.dispatch({ type: "result", resources: { [read]: resource("error", state.resources[read].value, problem) } });
     }
@@ -738,6 +750,10 @@ export class EffectController {
     this.#abortResources();
     const state = this.#store.value;
     const empty = initialWorkspaceState();
+    // During a reload the robot can vanish from the catalog while HA still
+    // knows its entry. Only the tab survives, never an editor or its data.
+    const sameRobot = problem === "no-loaded-robot" && selectedEntryId !== null
+      && state.owner?.entryKey === selectedEntryId;
     this.#store.dispatch({
       type: "transition",
       command: "idle",
@@ -755,8 +771,9 @@ export class EffectController {
       robotDetails: empty.robotDetails,
       floor: empty.floor,
       managedLock: false,
-      workflow: "none",
+      workflow: sameRobot ? SPACE_ROOT[activeSpace(state)] : "none",
       places: empty.places,
+      photoFromActivity: false,
       robotReturn: empty.robotReturn,
       dialog: null,
       notice: null,

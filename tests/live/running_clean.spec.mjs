@@ -60,14 +60,27 @@ for (const now of [false, true]) {
       await robotIs(robot, "cleaning");
       const { current_area: room } = await robot.state();
       await expect(bar.getByText(`Cleaning ${room}`)).toBeVisible({ timeout: 30_000 });
+      await runIsUnderWay(page);
       await bar.getByRole("button", { name: "Finish after this room", exact: true }).click({ timeout: 30_000 });
       await expect(bar.getByText(`Finishing ${room}`)).toBeVisible({ timeout: 30_000 });
+      // The status names the intent. Wait for the robot's actual queue
+      // before ending the visit or it can record a two-room partial clean.
+      await expect.poll(() => plan(robot), { timeout: 30_000 }).toEqual([room]);
       expect((await robot.state()).phase).toBe("cleaning");
       if (now) await bar.getByRole("button", { name: "Stop now and dock", exact: true }).click({ timeout: 30_000 });
-      else for (const step of ["finish_room", "finish_session"]) await robot.step(step);
+      else {
+        await robot.step("finish_room");
+        await robot.step("finish_session");
+        expect((await robot.state()).last_finished_session).toMatchObject({ completed: true, rooms: [room] });
+      }
       await robotIs(robot, "returning");
       await robot.step("arrive_at_dock");
       await expect(bar.getByText("Docked", { exact: true })).toBeVisible({ timeout: 40_000 });
+      await expect.poll(async () => {
+        const history = await entity(page, "^sensor\\..*_cleaning_history$");
+        const { active_plan, native_reconciliation_pending, run } = history?.attributes ?? {};
+        return [active_plan, native_reconciliation_pending, run?.completed_room_count];
+      }, { timeout: 30_000 }).toEqual([null, false, now ? 0 : 1]);
     } finally {
       await action("delete_plan", { plan: "Finish what you start" });
     }

@@ -219,11 +219,14 @@ export class RendererCamera {
     anchorX?: number,
     anchorY?: number,
   ): CameraState {
-    const bounds = this.measureViewport();
+    // Client anchors need the current position. A keyboard pan only needs
+    // the size. Both ends and any horizon search share one projection.
+    const bounds = anchorX === undefined && anchorY === undefined ? this.size() : this.measureViewport();
+    const matrix = this.cameraMatrix(camera);
     const startX = anchorX ?? bounds.left + bounds.width / 2;
     const startY = anchorY ?? bounds.top + bounds.height / 2;
-    const start = this.#screenToMapForPan(startX, startY, camera);
-    const end = this.#screenToMapForPan(startX + deltaX, startY + deltaY, camera);
+    const start = this.#screenToMapForPan(startX, startY, camera.distance, matrix);
+    const end = this.#screenToMapForPan(startX + deltaX, startY + deltaY, camera.distance, matrix);
     // Unproject both ends of the gesture onto the floor plane. This accounts
     // for perspective and pitch, where a fixed world-per-pixel scale can vary
     // dramatically between the foreground and horizon. Bound the result so
@@ -252,7 +255,7 @@ export class RendererCamera {
   }
 
   /** The world position of a map point in metres (the overlay's coordinate space). */
-  worldForMeters(x: number, y: number): readonly [number, number] | null {
+  worldForMeters(x: number, y: number): readonly [x: number, z: number] | null {
     const scene = this.#host.scene();
     if (!scene) return null;
     const world = this.#worldForCell(x / scene.metadata.metersPerCell - scene.metadata.origin[0], y / scene.metadata.metersPerCell - scene.metadata.origin[1]);
@@ -266,22 +269,23 @@ export class RendererCamera {
    * be read. Returns whether it moved; the household's own view is not changed.
    */
   showArea(circles: readonly AreaCircle[]): boolean {
+    const viewport = this.size();
+    if (!circles.length || !viewport.width || !viewport.height) return false;
+    const matrix = this.cameraMatrix();
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
     for (const { x, y, radius } of circles) {
       for (const [dx, dy] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
-        const point = { x: x + dx * radius, y: y + dy * radius };
-        const world = this.worldForMeters(point.x, point.y);
+        const world = this.worldForMeters(x + dx * radius, y + dy * radius);
         if (!world) return false;
         minX = Math.min(minX, world[0]); maxX = Math.max(maxX, world[0]);
         minZ = Math.min(minZ, world[1]); maxZ = Math.max(maxZ, world[1]);
-        const screen = this.mapToScreen(point) ?? { x: -Infinity, y: -Infinity };
+        const screen = this.projectWorld(world[0], 0, world[1], false, matrix, viewport) ?? { x: -Infinity, y: -Infinity };
         left = Math.min(left, screen.x); right = Math.max(right, screen.x);
         top = Math.min(top, screen.y); bottom = Math.max(bottom, screen.y);
       }
     }
     if (!Number.isFinite(minX)) return false;
-    const viewport = this.size();
     if (left >= 0 && top >= 0 && right <= viewport.width && bottom <= viewport.height
       && Math.max(right - left, bottom - top) >= 64) return false;
     const aspect = Math.max(0.2, viewport.width / Math.max(1, viewport.height));
@@ -511,14 +515,6 @@ export class RendererCamera {
     };
   }
 
-  /** The world x and z of a map point in metres, or null without a scene. */
-  worldOfMeters(x: number, y: number): readonly [x: number, z: number] | null {
-    const scene = this.#host.scene();
-    const world = scene && this.#worldForCell(x / scene.metadata.metersPerCell - scene.metadata.origin[0],
-      y / scene.metadata.metersPerCell - scene.metadata.origin[1]);
-    return world ? [world[0], world[2]] : null;
-  }
-
   projectMeters(x: number, y: number, height = 0, clipToViewport = true, matrix = this.matrix): MapPoint | null {
     const scene = this.#host.scene();
     if (!scene) return null;
@@ -539,19 +535,28 @@ export class RendererCamera {
     if (!projected) return null;
     const bounds = this.viewport;
     const worldPerPixel = this.current.distance * 2 / bounds.height;
-    return this.screenToMap(
+    return this.#unproject(
       bounds.left + projected.x + horizontalMeters / worldPerPixel,
       bounds.top + projected.y + verticalMeters / worldPerPixel,
+      this.cameraMatrix(),
     );
   }
 
-  screenToMap(clientX: number, clientY: number, camera: CameraState = this.current): MapPoint | null {
+  screenToMap(clientX: number, clientY: number): MapPoint | null {
+    this.measureViewport();
+    return this.#unproject(clientX, clientY, this.cameraMatrix());
+  }
+
+  centerOnFloor(): MapPoint | null {
+    const { left, top, width, height } = this.measureViewport();
+    return this.#unproject(left + width / 2, top + height / 2, this.cameraMatrix());
+  }
+
+  // Invert the floor-plane homography, including perspective division in 3D.
+  #unproject(clientX: number, clientY: number, matrix: Float32Array): MapPoint | null {
     const scene = this.#host.scene();
-    if (!scene) return null;
-    const bounds = this.measureViewport();
-    if (!bounds.width || !bounds.height) return null;
-    // Invert the floor-plane homography, including perspective division in 3D.
-    const matrix = this.cameraMatrix(camera);
+    const bounds = this.viewport;
+    if (!scene || !bounds.width || !bounds.height) return null;
     const x = (clientX - bounds.left) / bounds.width * 2 - 1;
     const y = 1 - (clientY - bounds.top) / bounds.height * 2;
     const a = matrix[0]! - x * matrix[3]!;
@@ -573,15 +578,15 @@ export class RendererCamera {
     };
   }
 
-  #screenToMapForPan(clientX: number, clientY: number, camera: CameraState): MapPoint | null {
-    const bounds = this.measureViewport();
+  #screenToMapForPan(clientX: number, clientY: number, distance: number, matrix: Float32Array): MapPoint | null {
+    const bounds = this.viewport;
     const centerY = bounds.top + bounds.height / 2;
-    const center = this.screenToMap(clientX, centerY, camera);
-    if (!center) return this.screenToMap(clientX, clientY, camera);
-    const maxOffset = Math.max(0.5, Math.min(this.radius * 2, camera.distance * 4));
+    const center = this.#unproject(clientX, centerY, matrix);
+    if (!center) return this.#unproject(clientX, clientY, matrix);
+    const maxOffset = Math.max(0.5, Math.min(this.radius * 2, distance * 4));
     const isSafe = (point: MapPoint | null): point is MapPoint => Boolean(point
       && Math.hypot(point.x - center.x, point.y - center.y) <= maxOffset);
-    const direct = this.screenToMap(clientX, clientY, camera);
+    const direct = this.#unproject(clientX, clientY, matrix);
     if (isSafe(direct)) return direct;
 
     // A drag can begin above the floor-plane horizon, where no ground point
@@ -593,7 +598,7 @@ export class RendererCamera {
     let safePoint = center;
     for (let attempt = 0; attempt < 16; attempt += 1) {
       const candidateY = (safeY + unsafeY) / 2;
-      const candidate = this.screenToMap(clientX, candidateY, camera);
+      const candidate = this.#unproject(clientX, candidateY, matrix);
       if (isSafe(candidate)) {
         safeY = candidateY;
         safePoint = candidate;
@@ -628,7 +633,7 @@ export class RendererCamera {
     };
     this.fitActive = false;
     if (before && clientX !== undefined && clientY !== undefined) {
-      const after = this.screenToMap(clientX, clientY);
+      const after = this.#unproject(clientX, clientY, this.cameraMatrix());
       if (after) {
         this.current = {
           ...this.current,
@@ -654,9 +659,8 @@ export class RendererCamera {
 
   notify(clientX?: number, clientY?: number): void {
     const home = this.current.orthographic ? this.homeTop : this.homeThree;
-    const bounds = clientX === undefined || clientY === undefined
-      ? this.viewport
-      : this.measureViewport();
+    // A pointer zoom measured this box when it unprojected its anchor.
+    const bounds = this.viewport;
     const origin = clientX === undefined || clientY === undefined || !bounds.width || !bounds.height
       ? undefined
       : {

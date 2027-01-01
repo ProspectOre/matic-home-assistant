@@ -453,7 +453,9 @@ test("optional renderer chunks report delayed and failed imports and ignore late
     const failedStatuses = [];
     const failed = new RendererController(...failedCanvases, {
       onModuleStatus: (module, status) => failedStatuses.push([module, status]),
-      loadDrawOverlays: () => { failures += 1; return Promise.reject(new Error("offline")); },
+      // A rejection can carry any value, even null. Only a fulfilled import
+      // can make the renderer ready.
+      loadDrawOverlays: () => { failures += 1; return Promise.reject(null); },
     });
     const draw = createGalleryState("draw");
     failed.setState(draw);

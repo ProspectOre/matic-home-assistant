@@ -220,7 +220,7 @@
     "v4_no": "No",
     "v4_no_plans_hint": "Create a plan to reuse your rooms, areas, and cleaning settings.",
     "v4_no_robot": "Your map will appear here",
-    "v4_no_robot_body": "Add a robot or check its connection.",
+    "v4_no_robot_body": "Add a robot you’ve set up in the Matic app or check its connection.",
     "v4_no_robot_short": "Connect a robot",
     "v4_ways_to_clean": "Ways to clean",
     "v4_clean_everything": "Clean everything",
@@ -263,6 +263,7 @@
     "v4_reason_clean_rooms_verification": "Waiting for the map to be ready.",
     "v4_reason_locating": "Confirming the current floor",
     "v4_reason_robot_operation_waiting": "Waiting for the robot to finish what it's doing.",
+    "v4_reason_checking_clean": "Checking the last clean with the robot. New cleans are on hold.",
     "v4_reason_run_area": "Can't clean this area until you redraw it.",
     "v4_reason_run_area_draw": "Draw an area to clean it.",
     "v4_reason_run_area_unavailable": "Can't clean this area until the map and robot are ready.",
@@ -567,6 +568,7 @@
     "v4_history_unavailable": "Map history is unavailable right now.",
     "v4_rooms_plans_unavailable": "Home Assistant couldn't load rooms and plans.",
     "v4_unknown": "Unknown",
+    "v4_photo_access": "Sign in to Home Assistant as an administrator to view this photo.",
     "v4_waiting_robot": "Waiting for the robot",
     "v4_home_reconnect": "You can clean once it's connected again.",
     "v4_yes": "Yes",
@@ -1461,7 +1463,7 @@
     "v4_tours_missing": "Unavailable spot",
     "v4_photos_empty": "No photos yet.",
     "v4_photos_show_all": "Show all photos",
-    "v4_photos_first": "Your photos will appear here.",
+    "v4_photos_first": "Take a photo where the robot is, or choose a spot on the map for a photo trip.",
     "v4_photos_failed": "Couldn't load the photos.",
     "v4_photos_from_app": "From the Matic app",
     "v4_photos_loading": "Loading photos…",
@@ -1824,7 +1826,7 @@
           "passkey": "Six-digit code"
         },
         "data_description": {
-          "passkey": "Home Assistant never saves the code."
+          "passkey": "Home Assistant never saves the code. Keep this window open until setup finishes."
         },
         "submit": "Check code"
       },

@@ -49,7 +49,7 @@ export class LayerHistoryController {
   #unsubscribe: (() => void) | null = null;
   #handlingPop = false;
 
-  constructor(store: WorkspaceStore) {
+  constructor(store: WorkspaceStore, readonly onNavigate?: () => void) {
     this.#store = store;
   }
 
@@ -136,6 +136,9 @@ export class LayerHistoryController {
   readonly #popState = (): void => {
     if (this.#hashChange()) return;
     const programmaticTraversal = this.#programmaticClosePending;
+    // The panel also owns query links. Only a person's Back or Forward
+    // can abandon one while its robot loads.
+    if (!programmaticTraversal) this.onNavigate?.();
     const marker = markerFrom(history.state);
     this.#traversalPending = false;
     this.#programmaticClosePending = false;

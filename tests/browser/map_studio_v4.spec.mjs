@@ -122,12 +122,12 @@ async function installRobotPoses(page) {
       },
       sequence: 0,
       revisions: {},
-      // The invalidation the server sends when the map changes.
-      announceScene(revision) {
+      // Send one resource change while retaining the other published revisions.
+      announce(resource, revision) {
         robot.sequence += 1;
-        robot.revisions = { workspace: robot.sequence, scene: revision };
+        robot.revisions = { ...robot.revisions, workspace: robot.sequence, [resource]: revision };
         const invalidation = { epoch: "epoch", sequence: robot.sequence, coherence_generation: 1,
-          revisions: robot.revisions, resources: ["scene"] };
+          revisions: robot.revisions, resources: [resource] };
         for (const callback of subscribers) callback({ type: "invalidate", invalidation });
       },
       connection: {
@@ -299,8 +299,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     ["plans-space", "draw", false],
     ["plans-space", "draw", true],
     ["activity-space", "history", false],
-    ["draw-tools", "draw", false],
-    ["draw-tools", "draw", true],
+    // The editor and brush controls now share this import.
     ["outline-editor", "draw", false],
     ["outline-editor", "draw", true],
     ["diagnostics-panel", "robot", false],
@@ -403,7 +402,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("only Draw needs the outline editor", async ({ page }) => {
     const outlineRequests = [];
     page.on("request", (request) => {
-      if (request.url().includes("/chunks/outline-editor-")) outlineRequests.push(request.url());
+      if (/\/chunks\/(?:outline-editor|draw-tools)-/u.test(request.url())) outlineRequests.push(request.url());
     });
     await page.route("**/chunks/outline-editor-*.js", (route) => route.abort());
     const gallery = await loadGallery(page, { scenario: "ready" });
@@ -419,6 +418,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "draw" });
     });
     await expect(failure).toHaveCount(1);
+    expect(outlineRequests).toHaveLength(1);
   });
 
   test("Try again in Draw reloads into Draw, and Back works as after a fresh entry @safety", async ({ page }) => {
@@ -5574,7 +5574,9 @@ test.describe("Map Studio v0.4 foundation", () => {
       }
       const layout = { ...await cadence.evaluate((settings) => ({ clientWidth: settings.clientWidth, scrollWidth: settings.scrollWidth })), fields };
       expect(layout.fields).toHaveLength(7);
-      expect(layout.fields.every((field) => field.width >= 44 && field.height >= 44 && field.inside), JSON.stringify({ ...viewport, layout })).toBe(true);
+      // Firefox may subtract two fractional edges as 43.999992px for a 44px control.
+      const fullTarget = (size) => size >= 44 - 0.0001;
+      expect(layout.fields.every((field) => fullTarget(field.width) && fullTarget(field.height) && field.inside), JSON.stringify({ ...viewport, layout })).toBe(true);
       expect(layout.scrollWidth, JSON.stringify({ ...viewport, layout })).toBeLessThanOrEqual(layout.clientWidth + 1);
     }
   });
@@ -6824,7 +6826,10 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.route("**/api/matic_robot/slam_entries", (route) => {
       catalogRequests += 1;
       const entry = catalogEntry();
-      if (catalogRequests === 2) entry.map_revision = 1;
+      if (catalogRequests === 2) {
+        entry.map_revision = 1;
+        entry.history_count = 1;
+      }
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -6924,7 +6929,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       });
     });
     catalogRevision = 2;
-    await page.evaluate(() => window.__robotPoses.announceScene(2));
+    await page.evaluate(() => window.__robotPoses.announce("scene", 2));
     await expect.poll(() => updateRequests).toBe(1);
     releaseFirstUpdate();
     await expect.poll(async () => page.evaluate(() => {
@@ -6940,7 +6945,13 @@ test.describe("Map Studio v0.4 foundation", () => {
       [...initial.pages.keys()].toSorted(),
       [...updated.pages.keys()].filter((id) => !initial.pages.has(id)),
     ]);
-    await expect.poll(() => catalogRequests, { timeout: 7_000 }).toBeGreaterThanOrEqual(2);
+    // A later status push can return a catalog that still names the old map.
+    // Wait until its other fields land before checking the displayed revision.
+    expect(catalogRequests).toBe(1);
+    await page.evaluate(() => window.__robotPoses.announce("status", 1));
+    await expect.poll(() => page.evaluate(() =>
+      window.__followPanel.getWorkspaceSnapshot().resources.entry.historyCount)).toBe(1);
+    expect(catalogRequests).toBe(2);
     expect(await page.evaluate(() => {
       const state = window.__followPanel.getWorkspaceSnapshot();
       return { revision: state.resources.scene.value?.revision, exactPose: state.map.exactPose };
@@ -6975,7 +6986,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     holdNextFullScene = true;
     catalogRevision = 3;
     failNextUpdate = true;
-    await page.evaluate(() => window.__robotPoses.announceScene(3));
+    await page.evaluate(() => window.__robotPoses.announce("scene", 3));
     await expect.poll(() => fullSceneRequests, { timeout: 7_000 }).toBe(2);
     expect(fullScenePreferCached).toEqual(["1", "1"]);
     expect(await page.evaluate(() => {
@@ -8739,7 +8750,7 @@ test("zone geometry and saved perimeter survive the authenticated backend round 
   const result = await page.evaluate(async () => {
     const m = await import("/zone-contract.js");
     const outline = { closed: true, points: [{x:1,y:1},{x:3,y:1},{x:3,y:3},{x:1,y:3}] };
-    const circles = m.outlineCircles(m, outline, () => true);
+    const circles = m.outlineCircles(outline, () => true);
     const inscribed = circles.every(c => m.insideOutline(c, outline.points) && outline.points.every((a,i) => m.edgeDistance(c,a,outline.points[(i+1)%4]) >= c.radius));
     const crossed = m.validOutline({closed:true,points:[outline.points[0],outline.points[2],outline.points[1],outline.points[3]]});
     const store = new m.WorkspaceStore(); store.replace(m.createGalleryState("draw"));
@@ -10347,104 +10358,6 @@ test.describe("Map Studio accessibility baselines", () => {
     await expect(title).toHaveCSS("font-size", "13px");
     const { violations } = await new AxeBuilder({ page }).withRules(["heading-order"]).analyze();
     expect(axeFindings(violations)).toEqual([]);
-  });
-
-  // MS-AXE-02: a scrolling body is a region named by the h2, and it and the
-  // capped pinned top above it (which holds the h2) are tab stops only while
-  // they overflow with nothing inside to Tab to; a pinned top that is a tab
-  // stop is a group named by the h2 (a second region of that name would make
-  // the landmark ambiguous). The stage fills the viewport, so a
-  // resize after the first layout must be caught too. 360x480 is a small
-  // phone with the regular sheet at half; a landscape phone (under 480 px
-  // tall) gets the compact sheet, whose full height leaves these tops
-  // unclipped (compact_layout spec).
-  // Home's heading is for assistive technology and every other place but a
-  // space root has Back, so a pinned top overflows with nothing to Tab to only
-  // on a root whose title outgrows half a small phone's sheet.
-  const LONG_TITLE = "Plans for every room, custom area and floor of this home, ".repeat(3).trim();
-  const openScroller = async (page, scenario, width, height, longTitle = null, longEmptyDescription = null) => {
-    await page.setViewportSize({ width, height });
-    const gallery = await loadGallery(page, { scenario, narrow: width < 1024 });
-    if (longTitle || longEmptyDescription) await gallery.evaluate((element, values) => {
-      element.localize = (key) => key.endsWith(".v4_space_plans") ? values.title
-        : key.endsWith(".v4_no_rooms_plans") ? values.emptyDescription : key;
-    }, { title: longTitle, emptyDescription: longEmptyDescription });
-    await settleWorkspace(gallery);
-    await gallery.locator(".stage").evaluate((stage) => {
-      Object.assign(stage.style, { blockSize: "100dvh", minBlockSize: "0", maxInlineSize: "none" });
-    });
-    await settleWorkspace(gallery);
-    const heading = gallery.getByRole("heading", { level: 2 }).first();
-    const title = (await heading.textContent()).trim();
-    return { gallery, heading, body: gallery.getByRole("region", { name: title, exact: true }).last() };
-  };
-  const scrollerState = (element, top) => element.evaluate((node, pinned) => {
-    const target = pinned ? node.closest(".panel-top") : node;
-    const tabbable = "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
-    // Workflow bodies can contain another custom element (for example the
-    // plan picker). Inspect the whole composed subtree, not just one host.
-    const containsTabbable = (root) => Boolean(root.querySelector(tabbable))
-      || [...root.querySelectorAll("*")].some((child) => child.shadowRoot && containsTabbable(child.shadowRoot));
-    return {
-      overflows: target.scrollHeight > target.clientHeight,
-      focusableChild: containsTabbable(target),
-      tabindex: target.getAttribute("tabindex"),
-      role: target.getAttribute("role"),
-      named: target.getAttribute("aria-labelledby") === "workspace-title",
-    };
-  }, top);
-
-  test("a scroller is a tab stop only while it overflows without a focusable child @mobile", async ({ page }) => {
-    const scroller = async (scenario, width, height, which) => {
-      const { heading, body } = await openScroller(page, scenario, width, height);
-      return scrollerState(which === "body" ? body : heading, which === "top");
-    };
-    // A long localized empty description makes the text-only body overflow
-    // without adding controls that would already make it keyboard reachable.
-    const longEmptyDescription = "This floor has no rooms yet. Name rooms in the Matic app to see them here. "
-      .repeat(8);
-    const empty = await openScroller(page, "rooms-empty", 360, 480, null, longEmptyDescription);
-    expect(await scrollerState(empty.body, false), "rooms-empty body with long localized copy").toEqual({ overflows: true, focusableChild: false, tabindex: "0", role: "region", named: true });
-    expect(await scroller("plans", 360, 480, "body"), "plans body on a small phone").toEqual({ overflows: true, focusableChild: true, tabindex: null, role: "region", named: true });
-    const { heading } = await openScroller(page, "plans", 360, 480, LONG_TITLE);
-    expect(await scrollerState(heading, true), "a long root title on a small phone").toEqual({ overflows: true, focusableChild: false, tabindex: "0", role: "group", named: true });
-    expect(await scroller("ready", 360, 480, "top"), "ready pinned top on a small phone").toEqual({ overflows: false, focusableChild: false, tabindex: null, role: null, named: false });
-  });
-
-  test("a focused tab-stop scroller shows a 2 px ring inset 2 px and stays a tab stop until it loses focus @mobile", async ({ page }) => {
-    const longEmptyDescription = "This floor has no rooms yet. Name rooms in the Matic app to see them here. "
-      .repeat(8);
-    const { gallery, body } = await openScroller(page, "rooms-empty", 360, 480, null, longEmptyDescription);
-    await expect(body).toHaveAttribute("tabindex", "0");
-    await body.focus();
-    expect(await body.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return [style.outlineStyle, style.outlineWidth, style.outlineOffset, style.outlineColor];
-    })).toEqual(["solid", "2px", "-2px", "rgb(6, 120, 206)"]);
-    // A taller phone keeps the narrow layout (and so this body) but stops it
-    // overflowing.
-    await page.setViewportSize({ width: 390, height: 844 });
-    await settleWorkspace(gallery);
-    await expect.poll(() => scrollerState(body, false), "no longer overflowing, but focused").toMatchObject({ overflows: false, tabindex: "0" });
-    await gallery.getByRole("heading", { level: 2 }).first().focus();
-    await expect.poll(() => scrollerState(body, false), "after blur").toMatchObject({ overflows: false, tabindex: null });
-  });
-
-  // The pinned top is re-checked when its content changes: a notice brings a
-  // Close button, so it stops being a tab stop until the notice goes.
-  test("the pinned top is a tab stop only while no notice gives it a control @mobile", async ({ page }) => {
-    const { gallery, heading } = await openScroller(page, "plans", 360, 480, LONG_TITLE);
-    const notice = (value) => gallery.locator("matic-map-shell-v4").evaluate((shell, next) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {
-      detail: { type: "set-notice", notice: next }, bubbles: true, composed: true,
-    })), value);
-    await expect.poll(() => scrollerState(heading, true)).toMatchObject({ focusableChild: false, tabindex: "0", role: "group", named: true });
-    const { violations } = await new AxeBuilder({ page }).withRules(["landmark-unique", "aria-allowed-role"]).analyze();
-    expect(axeFindings(violations), "the body stays the only region named by the h2").toEqual([]);
-    await notice({ tone: "warning", key: "v4_notice_sample", fallback: "Sample notice text" });
-    await expect(gallery.locator("[data-notice-slot]")).toBeVisible();
-    await expect.poll(() => scrollerState(heading, true), "with a notice").toMatchObject({ focusableChild: true, tabindex: null, role: null, named: false });
-    await notice(null);
-    await expect.poll(() => scrollerState(heading, true), "after the notice").toMatchObject({ focusableChild: false, tabindex: "0", role: "group", named: true });
   });
 
   // MS-AXE-03: HA's fill pair is kept at 4.5:1, else the

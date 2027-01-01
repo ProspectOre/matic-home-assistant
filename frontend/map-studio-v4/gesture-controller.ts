@@ -57,9 +57,6 @@ interface SafariGestureEvent extends Event {
   readonly clientY?: number;
 }
 
-const cloneCircles = (circles: readonly AreaCircle[]): AreaCircle[] =>
-  circles.map((circle) => ({ ...circle }));
-
 const sameRoomHitContext = (captured: WorkspaceState, current: WorkspaceState): boolean =>
   current.pageActive
   && captured.generation === current.generation
@@ -102,7 +99,7 @@ export class GestureController {
   readonly #pointers = new Map<number, PointerRecord>();
   #spacePressed = false;
   #mode: "idle" | "paint" | "erase" | "pan" | "orbit" | "pinch" | "outline" = "idle";
-  #draft: AreaCircle[] = [];
+  #draft: readonly AreaCircle[] = [];
   #lastMapPoint: MapPoint | null = null;
   #pinchDistance = 0;
   #pinchCenter: MapPoint | null = null;
@@ -219,7 +216,7 @@ export class GestureController {
       this.#mode = "outline";
     } else if (drawing && (state.draw.tool === "paint" || state.draw.tool === "erase")
       && (this.#coordinateCapture = captureCoordinateEdit(state, state.draw.tool))) {
-      this.#draft = cloneCircles(this.#coordinateCapture.baselineCircles);
+      this.#draft = this.#coordinateCapture.baselineCircles;
       if (event.pointerType === "touch") {
         this.#mode = "idle";
         this.#touchArmTimer = window.setTimeout(() => {
@@ -436,7 +433,7 @@ export class GestureController {
       && (this.#mode === "paint" || this.#mode === "erase")
       && this.#callbacks.drawReady()
       && hasCoordinateEditAdmission(this.#callbacks.state(), this.#coordinateCapture)
-      && JSON.stringify(this.#draft) !== JSON.stringify(this.#coordinateCapture!.baselineCircles)) {
+      && this.#draft !== this.#coordinateCapture!.baselineCircles) {
       this.#callbacks.onCircles(this.#draft, this.#coordinateCapture!);
     } else if (event.type !== "pointercancel"
       && this.#mode !== "pinch"
@@ -505,9 +502,11 @@ export class GestureController {
     const brush = this.#renderer.drawOverlays?.brushStroke;
     const erase = this.#mode === "erase";
     if (!point || !brush || (!erase && !this.#renderer.containsMapPoint(point))) return;
-    this.#draft = brush(this.#draft, this.#lastMapPoint || point, point, this.#callbacks.state().draw.brushMeters / 2, erase);
+    const next = brush(this.#draft, this.#lastMapPoint ?? point, point, this.#callbacks.state().draw.brushMeters / 2, erase);
     this.#lastMapPoint = point;
-    this.#callbacks.onCirclePreview(this.#draft, this.#coordinateCapture!);
+    if (next === this.#draft) return;
+    this.#draft = next;
+    this.#callbacks.onCirclePreview(next, this.#coordinateCapture!);
   }
 
   readonly #wheel = (event: WheelEvent): void => {
@@ -584,36 +583,23 @@ export class GestureController {
   };
 
   #keyboardBrush(event: KeyboardEvent): void {
-    const state = this.#callbacks.state();
     if (event.repeat || this.#listeners.signal.aborted || this.#pointers.size
       || event.composedPath()[0] !== this.#host || !this.#host.matches(":focus")
-      || state.workflow !== "draw" || !this.#callbacks.drawReady() || !canEditCoordinates(state)
-      || (state.command !== "idle" && state.command !== "failed")
-      || (state.draw.tool !== "paint" && state.draw.tool !== "erase" && state.draw.tool !== "outline")) return;
-    const canvas = this.#host.querySelector<HTMLCanvasElement>(".scene-canvas");
-    const bounds = canvas?.getBoundingClientRect();
-    if (!bounds?.width || !bounds.height) return;
-    const capture = captureCoordinateEdit(state, state.draw.tool);
-    if (!capture) return;
+      || !this.#callbacks.drawReady()) return;
+    const state = this.#callbacks.state();
+    const { tool, brushMeters } = state.draw;
+    const capture = tool === "pan" ? null : captureCoordinateEdit(state, tool);
+    const point = capture && this.#renderer.centerOnFloor();
+    if (!capture || !point) return;
     event.preventDefault();
     this.#cancelMotion();
-    if (state.draw.tool === "outline") {
-      const point = this.#renderer.screenToMap(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
-      if (point) this.#callbacks.onOutlinePoint?.(point, capture);
+    if (tool === "outline") {
+      this.#callbacks.onOutlinePoint?.(point, capture);
       return;
     }
-    this.#draft = cloneCircles(capture.baselineCircles);
-    this.#lastMapPoint = null;
-    this.#coordinateCapture = capture;
-    this.#mode = state.draw.tool;
-    this.#applyBrush(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
-    this.#mode = "idle";
-    this.#lastMapPoint = null;
-    this.#coordinateCapture = null;
-    this.#callbacks.onCirclePreview(null);
-    if (JSON.stringify(this.#draft) !== JSON.stringify(capture.baselineCircles)) {
-      this.#callbacks.onCircles(this.#draft, capture);
-    }
+    if (tool !== "erase" && !this.#renderer.containsMapPoint(point)) return;
+    const next = this.#renderer.drawOverlays?.brushStroke(capture.baselineCircles, point, point, brushMeters / 2, tool === "erase");
+    if (next && next !== capture.baselineCircles) this.#callbacks.onCircles(next, capture);
   }
 
   readonly #keyDown = (event: KeyboardEvent): void => {

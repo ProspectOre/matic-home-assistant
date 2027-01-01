@@ -57,7 +57,10 @@ async def _check(
     hass, entry = _hass(), _entry([], _Photos(*arrivals))
     entry.runtime_data.client.async_get_state = robot.read
     # Where the robot was before the check.
-    entry.runtime_data.session.state.value.operational.current_area = "Study"
+    if isinstance(robot.state, SimpleNamespace):
+        entry.runtime_data.session.state.value.operational = SimpleNamespace(
+            **{**vars(robot.state), "current_area": "Study"}
+        )
     test_photo_tours._sent.go_to_room.side_effect = robot.go_to
     try:
         check = await photo_tours.async_run_photo_tour(
@@ -248,6 +251,36 @@ async def test_a_robot_sent_elsewhere_before_the_first_stop_is_left_alone() -> N
     assert [name for _, name, _ in _commands(hass)] == ["go_to_room"]
 
 
+async def test_parking_in_the_docks_room_is_still_a_change_of_task() -> None:
+    # The last area report is Study. Going from charging to parked there
+    # cannot be mistaken for a robot that stayed on its dock.
+    robot = _Robot({"Den": _parked_in("Study")})
+    failed, hass, _ = await _check(robot, ["Den", "Kitchen"])
+    assert isinstance(failed, PhotoCheckFailed)
+    assert failed.check.set_out
+    assert [name for _, name, _ in _commands(hass)] == ["go_to_room"]
+
+
+async def test_a_new_destination_after_a_miss_stops_the_next_drive(monkeypatch) -> None:
+    robot = _Robot({"Den": DOCKED})
+    photograph = photo_tours._async_photograph
+    visits = 0
+
+    async def interrupt(*args):
+        nonlocal visits
+        visits += 1
+        if visits == 2:
+            robot.state = _parked_in("Hall")
+        return await photograph(*args)
+
+    monkeypatch.setattr(photo_tours, "_async_photograph", interrupt)
+    failed, hass, _ = await _check(robot, ["Den", "Kitchen"])
+    assert visits == 2
+    assert isinstance(failed, PhotoCheckFailed)
+    assert failed.translation_key == "photo_tour_robot_busy"
+    assert [name for _, name, _ in _commands(hass)] == ["go_to_room"]
+
+
 @pytest.mark.parametrize("start", [DOCKED, _parked_in("Study")])
 async def test_a_robot_that_never_left_is_sent_to_the_second_stop(start) -> None:
     robot = _Robot({"Den": start})
@@ -262,8 +295,10 @@ async def test_a_robot_that_stands_still_off_its_dock_is_sent_to_the_next_stop()
     None
 ):
     """It was idle away from the dock and never moved for the first stop."""
-    idle = SimpleNamespace(**{**vars(DOCKED), "is_charging": False})
-    robot = _Robot({"Den": SimpleNamespace(**{**vars(idle), "current_area": "Study"})})
+    idle = SimpleNamespace(
+        **{**vars(DOCKED), "is_charging": False, "current_area": "Study"}
+    )
+    robot = _Robot({"Den": idle})
     robot.state = idle
     check, _, _ = await _check(robot, ["Den", "Kitchen"], None, _photo(1))
 

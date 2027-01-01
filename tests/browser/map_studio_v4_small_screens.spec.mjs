@@ -289,3 +289,198 @@ test.describe("200% text", () => {
     await expect(ride).toBeVisible();
   });
 });
+
+// Text can wrap correctly and still push a control underneath another one.
+// Check the actual hit target, including the fixed edges of a scrolling panel.
+async function reachable(control) {
+  await expect(control).toBeInViewport({ ratio: 0.98 });
+  await expect.poll(() => control.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const top = element.getRootNode().elementFromPoint(x + width / 2, y + height / 2);
+    return element.contains(top);
+  })).toBe(true);
+}
+
+test.describe("large text keeps actions reachable", () => {
+  for (const size of [[390, 844], [1024, 600]]) {
+    test(`Back keeps the focused shortcut in view at double text size ${size.join("×")}${size[0] < 768 ? " @mobile" : ""}`, async ({ page }) => {
+      const gallery = await stage(page, "ready", size, LARGE_TEXT);
+      const shortcut = gallery.getByRole("button", { name: /^Daily clean 3 rooms/ });
+      await shortcut.scrollIntoViewIfNeeded();
+      await shortcut.focus();
+      await page.keyboard.press("Enter");
+      await expect(gallery.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(shortcut).toBeFocused();
+      await reachable(shortcut);
+    });
+  }
+
+  for (const [height, inset] of [[568, 0], [714, 0], [714, 21]]) {
+    test(`Map history returns focus above the tabs at double text size 320×${height}, inset ${inset} @mobile`, async ({ page }) => {
+      await page.clock.setFixedTime(new Date("2026-10-30T12:00:00Z"));
+      const gallery = await stage(page, "runs", [320, height], LARGE_TEXT);
+      await gallery.evaluate((el, px) => el.style.setProperty("--safe-area-inset-bottom", `${px}px`), inset);
+      await expect(gallery.locator(".week")).toContainText("3 cleans");
+      const history = gallery.getByRole("button", { name: "Map history", exact: true });
+      await history.press("Enter");
+      await gallery.getByRole("button", { name: "Back to Activity" }).press("Enter");
+      await expect(history).toBeFocused();
+      await reachable(history);
+      await expect.poll(async () => {
+        const button = await history.boundingBox();
+        const tabs = await gallery.locator(".ms-tabbar").boundingBox();
+        return tabs.y - button.y - button.height;
+      }).toBeGreaterThanOrEqual(-1);
+    });
+  }
+
+  test("Skip to the panel shows its heading after a long scroll @mobile", async ({ page }) => {
+    const gallery = await stage(page, "rooms-ready", [320, 568], LARGE_TEXT);
+    const panel = gallery.locator(".inspector");
+    const heading = panel.locator(".panel-heading h2");
+    await expect(heading).toBeVisible();
+    await panel.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect(heading).not.toBeInViewport();
+    await gallery.getByRole("button", { name: "Skip to the panel" }).press("Enter");
+    await expect(heading).toBeFocused();
+    await reachable(heading);
+  });
+
+  test("a wrapped action bar leaves focused queue controls in view @mobile", async ({ page }) => {
+    const gallery = await stage(page, "cleaning-live-queue", [320, 720]);
+    const panel = gallery.locator(".inspector");
+    const actions = panel.locator(".now-actions");
+    await expect(actions.getByRole("button", { name: "Finish after this room" })).toBeVisible();
+    const change = panel.getByRole("button", { name: /^Change / }).first();
+    // Focus before the resized bar's first ResizeObserver notification.
+    await change.evaluate((button, size) => {
+      document.documentElement.style.setProperty("font-size", size, "important");
+      button.focus();
+      button.scrollIntoView({ block: "start" });
+    }, LARGE_TEXT);
+    await expect(change).toBeFocused();
+    await expect.poll(async () => {
+      const bar = await actions.boundingBox();
+      return (await change.boundingBox()).y - (bar.y + bar.height);
+    }).toBeGreaterThanOrEqual(-1);
+    await reachable(change);
+  });
+
+  test("Home leaves the first action above the tabs at double text size", async ({ page }) => {
+    const gallery = await stage(page, "ready", [320, 480], LARGE_TEXT);
+    const clean = gallery.getByRole("button", { name: "Clean everything", exact: true });
+    await reachable(clean);
+    const action = await clean.boundingBox();
+    expect(action.y + action.height).toBeLessThanOrEqual((await gallery.locator(".ms-tabbar").boundingBox()).y);
+    await expect(gallery.getByRole("button", { name: /^Last clean/ })).toContainText("Finished");
+  });
+
+  for (const size of [[390, 844], [1024, 600]]) {
+    test(`an idle robot away from its dock leaves Home actions tappable at ${size.join("×")}${size[0] < 768 ? " @mobile" : ""}`, async ({ page }) => {
+      const gallery = await stage(page, "home-daily-summary", size, LARGE_TEXT);
+      await gallery.evaluate(element => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), activity: "idle" }));
+      const panel = gallery.locator(".inspector");
+      const dock = panel.getByRole("button", { name: "Send to dock", exact: true });
+      await reachable(dock);
+      await reachable(panel.locator("button.last-clean"));
+      for (const name of ["Clean everything", "Choose rooms"]) {
+        const action = panel.getByRole("button", { name, exact: true });
+        await action.evaluate(element => element.scrollIntoView({ block: "center" }));
+        await reachable(action);
+        await reachable(dock);
+      }
+      await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
+      await expect(panel.getByRole("heading", { name: "Choose rooms", exact: true })).toBeVisible();
+    });
+  }
+
+  test("dragging the large-text panel down keeps the active controls on screen @mobile", async ({ page }) => {
+    const gallery = await stage(page, "cleaning-progress", [320, 568], LARGE_TEXT);
+    const panel = gallery.locator(".mobile-sheet");
+    const grip = await panel.locator(".sheet-handle").boundingBox();
+    const x = grip.x + grip.width / 2;
+    expect(grip.height).toBeGreaterThanOrEqual(24);
+    // Drag from the padding above the visible line.
+    await page.mouse.move(x, grip.y + 2);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(x, 565, { steps: 6 });
+      await expect(panel).toHaveClass(/dragging/u);
+      for (const name of ["Pause", "Stop cleaning"]) {
+        await reachable(panel.getByRole("button", { name, exact: true }));
+      }
+    } finally {
+      await page.mouse.up();
+    }
+    await expect(panel).toHaveAttribute("data-detent", "peek");
+    await reachable(panel.getByRole("button", { name: "Stop cleaning", exact: true }));
+  });
+
+  for (const size of [[320, 568], [390, 844], [1024, 600]]) {
+    test(`Pause and Stop stay available throughout a clean at ${size.join("×")}`, async ({ page }) => {
+      const gallery = await stage(page, "cleaning-progress", size, LARGE_TEXT);
+      const panel = gallery.locator(".inspector");
+      const stop = panel.getByRole("button", { name: "Stop cleaning", exact: true });
+      const pause = panel.getByRole("button", { name: "Pause", exact: true });
+      await reachable(stop);
+      await reachable(pause);
+      await panel.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+      expect(await panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      await reachable(stop);
+      await reachable(pause);
+      if (size[0] < 768) {
+        await reachable(panel.getByRole("button", { name: "Activity", exact: true }));
+        const floor = gallery.getByRole("combobox", { name: "Choose floor" });
+        const options = gallery.getByRole("button", { name: "Map options", exact: true });
+        const ride = gallery.getByRole("button", { name: "Ride along", exact: true });
+        const [picker, menu] = await Promise.all([floor.boundingBox(), options.boundingBox()]);
+        expect(picker.x + picker.width).toBeLessThanOrEqual(menu.x);
+        for (const control of [options, ride, ...await gallery.locator(".camera-tools-float button:visible").all()]) {
+          await reachable(control);
+          const box = await control.boundingBox();
+          expect(box.y + box.height).toBeLessThanOrEqual((await panel.boundingBox()).y);
+        }
+      }
+    });
+  }
+
+  test("choose a room, reach the last room and the clean action, then change spaces", async ({ page }) => {
+    for (const [width, height, font] of [
+      [320, 480, "14px"], [390, 480, "16px"], [320, 480, LARGE_TEXT],
+      [320, 568, LARGE_TEXT], [320, 640, "21px"], [375, 667, LARGE_TEXT], [390, 844, LARGE_TEXT],
+    ]) {
+      const gallery = await stage(page, "ready", [width, height], font);
+      const panel = gallery.locator(".inspector");
+      await reachable(panel.getByRole("button", { name: "Plans", exact: true }));
+      await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
+      if (height === 480 && font !== LARGE_TEXT) {
+        // The first room must be discoverable above the tabs before scrolling.
+        await reachable(panel.getByRole("checkbox", { name: "Kitchen", exact: true }));
+      }
+      const room = panel.getByRole("checkbox", { name: "Bedroom", exact: true });
+      await room.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+      await reachable(room);
+      await room.click();
+      await expect(room).toBeChecked();
+      const clean = panel.getByRole("button", { name: "Clean 1 room", exact: true });
+      await panel.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+      await reachable(clean);
+      await panel.getByRole("button", { name: "Plans", exact: true }).click();
+      await expect(panel.getByRole("heading", { name: "Plans", exact: true })).toBeInViewport();
+      await panel.getByRole("button", { name: "Photos", exact: true }).click();
+      await expect(panel.getByRole("heading", { name: "Photos", exact: true })).toBeInViewport();
+    }
+  });
+
+  test("expanding a phone panel never makes it smaller", async ({ page }) => {
+    const gallery = await stage(page, "rooms-ready", [320, 568], LARGE_TEXT);
+    const panel = gallery.locator(".inspector");
+    const half = (await panel.boundingBox()).height;
+    const expand = panel.getByRole("button", { name: "Expand panel" });
+    await expand.focus();
+    await expand.press("Enter");
+    await expect(panel).toHaveAttribute("data-detent", "full");
+    await expect.poll(async () => (await panel.boundingBox()).height).toBeGreaterThan(half);
+  });
+});

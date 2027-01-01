@@ -23,8 +23,9 @@ test("an Activity link opens the page of a filtered run beyond the first fifty",
     const older = {
       ...base,
       id: "linked-old-run",
-      startedAt: "2025-01-01T00:00:00Z",
-      endedAt: "2025-01-01T00:05:00Z",
+      // The gallery displays the browser's local calendar date.
+      startedAt: new Date(2025, 0, 1, 12).toISOString(),
+      endedAt: new Date(2025, 0, 1, 12, 5).toISOString(),
     };
     element.replaceWorkspaceState({
       ...state,

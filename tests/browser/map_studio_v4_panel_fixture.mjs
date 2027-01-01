@@ -98,6 +98,15 @@ export const openPlanPicker = (root) => root.locator("matic-map-shell-v4").first
   new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: "plans" }, bubbles: true, composed: true }),
 ));
 
+/** A link arrives with an unsaved drawing on screen. Use the same intents as the drawing tools. */
+export const beginUnsavedDrawing = (panel) => panel.locator("matic-map-shell-v4").evaluate((shell) => {
+  for (const detail of [
+    { type: "open-workflow", workflow: "areas" },
+    { type: "open-workflow", workflow: "draw" },
+    { type: "patch-area-draft", patch: { dirty: true } },
+  ]) shell.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail, bubbles: true, composed: true }));
+});
+
 /** Plan Edit's "Name and rules": its name, whether it runs and shows on Home, its order and occupied rooms. */
 export const openPlanRules = async (root) => {
   const rules = root.locator("details[data-plan-rules]");
@@ -146,6 +155,35 @@ export async function loadsSettled(page) {
   }
 }
 
+export async function trackMapWorkers(page) {
+  await page.addInitScript(() => {
+    window.__panelFixtureResources = {
+      workersCreated: 0, workersTerminated: 0, urlsCreated: 0, urlsRevoked: 0,
+    };
+    const NativeWorker = window.Worker;
+    window.Worker = class extends NativeWorker {
+      constructor(...args) {
+        super(...args);
+        window.__panelFixtureResources.workersCreated += 1;
+      }
+      terminate() {
+        window.__panelFixtureResources.workersTerminated += 1;
+        super.terminate();
+      }
+    };
+    const createObjectURL = URL.createObjectURL.bind(URL);
+    const revokeObjectURL = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      window.__panelFixtureResources.urlsCreated += 1;
+      return createObjectURL(blob);
+    };
+    URL.revokeObjectURL = (url) => {
+      window.__panelFixtureResources.urlsRevoked += 1;
+      revokeObjectURL(url);
+    };
+  });
+}
+
 export async function installPanelFixture(page, {
   initialPlanCatalog = emptyPlans,
   initialAreasCatalog = null,
@@ -185,31 +223,8 @@ export async function installPanelFixture(page, {
     format: "esm",
     write: false,
   }) : null;
+  await trackMapWorkers(page);
   await page.addInitScript(() => {
-    window.__panelFixtureResources = {
-      workersCreated: 0, workersTerminated: 0, urlsCreated: 0, urlsRevoked: 0,
-    };
-    const NativeWorker = window.Worker;
-    window.Worker = class extends NativeWorker {
-      constructor(...args) {
-        super(...args);
-        window.__panelFixtureResources.workersCreated += 1;
-      }
-      terminate() {
-        window.__panelFixtureResources.workersTerminated += 1;
-        super.terminate();
-      }
-    };
-    const createObjectURL = URL.createObjectURL.bind(URL);
-    const revokeObjectURL = URL.revokeObjectURL.bind(URL);
-    URL.createObjectURL = (blob) => {
-      window.__panelFixtureResources.urlsCreated += 1;
-      return createObjectURL(blob);
-    };
-    URL.revokeObjectURL = (url) => {
-      window.__panelFixtureResources.urlsRevoked += 1;
-      revokeObjectURL(url);
-    };
     const activePopstate = new Set();
     window.__panelFixturePopstateCount = () => activePopstate.size;
     const add = EventTarget.prototype.addEventListener;

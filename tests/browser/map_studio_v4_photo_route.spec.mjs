@@ -273,7 +273,7 @@ test("each spot shows its own number of photos", async ({ page }) => {
   await expect(photos).toHaveValue("1");
 });
 
-test("with a keyboard, focus follows a spot as it is added, chosen and removed", async ({ page }) => {
+test("with a keyboard, focus follows a spot as it is added, chosen and removed", async ({ page, browserName }) => {
   const panel = await mount(page);
   const actions = panel.locator("matic-photo-actions-v4");
   await tap(page, panel, 0.3, 0.4);
@@ -285,7 +285,8 @@ test("with a keyboard, focus follows a spot as it is added, chosen and removed",
   await pick.selectOption({ label: "Office" });
   await expect(actions.locator(".spots .active .choose")).toBeFocused();
   await expect(names(panel)).toHaveText(["Kitchen", "Office"]);
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
+  await expect(actions.getByRole("button", { name: "Remove spot 2", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(names(panel)).toHaveText(["Kitchen"]);
   await expect(actions.locator(".spots .active .choose")).toBeFocused();

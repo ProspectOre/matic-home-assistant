@@ -14,10 +14,13 @@ import pytest
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from custom_components.matic_robot import before_after_photos
 from custom_components.matic_robot.client import CannotConnectError
 from custom_components.matic_robot.const import DOMAIN, EVENT_PLAN_FINISHED
+from custom_components.matic_robot.managed_run import SIGNAL_RUN_ENDED
 from custom_components.matic_robot.photo_check_result import (
     PhotoCheck,
     PhotoCheckFailed,
@@ -275,6 +278,18 @@ async def test_stop_during_the_photos_cancels_the_clean(
     assert plan.coverage_commands() == []
 
 
+async def test_docking_after_a_photo_wins_even_if_the_last_room_still_matches(
+    plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+    async with _parked_for_a_photo(plan) as start:
+        robot.state_codes = (107, 109, 212)
+        robot._set_phase(Phase.CHARGING)
+        assert await _refused(start) == "photos_before_clean_ended"
+    assert plan.coverage_commands() == []
+
+
 async def test_a_reload_during_the_photos_cancels_the_clean(
     plan: PlanRun, robot: SimulatedRobot
 ) -> None:
@@ -310,7 +325,10 @@ async def test_a_clean_from_the_matic_app_keeps_the_robot(
     assert plan.coverage_commands() == []
 
 
-@pytest.mark.parametrize("sent", ["home", "home and docked", "to another room"])
+@pytest.mark.parametrize(
+    "sent",
+    ["home", "home and docked", "to another room", "parked before the first poll"],
+)
 async def test_a_robot_sent_elsewhere_during_the_photos_is_left_alone(
     plan: PlanRun, robot: SimulatedRobot, sent: str
 ) -> None:
@@ -320,14 +338,17 @@ async def test_a_robot_sent_elsewhere_during_the_photos_is_left_alone(
     def end() -> None:
         if sent == "home and docked":
             robot.arrive_at_dock()
-        elif sent == "to another room":
+        elif sent in {"to another room", "parked before the first poll"}:
             robot.current_area = "Kitchen"
             robot._set_phase(Phase.PARKED)
 
     async def set_out(*_args: object) -> None:
         # Someone sends the robot elsewhere while it drives to the room.
         robot._set_phase(Phase.RETURNING)
-        plan.hass.loop.call_later(0.1, end)
+        if sent == "parked before the first poll":
+            end()
+        else:
+            plan.hass.loop.call_later(0.1, end)
 
     with patch.object(RobotControls, "async_go_to_room", set_out):
         start = plan.hass.async_create_task(
@@ -340,6 +361,137 @@ async def test_a_robot_sent_elsewhere_during_the_photos_is_left_alone(
         )
         assert await _refused(start) == "photos_before_clean_ended"
     assert plan.coverage_commands() == []
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "failure"),
+    [
+        (Phase.PARKED, None, "schedule"),
+        (Phase.PARKED, None, "battery"),
+        (Phase.PARKED, Phase.PARKED, "schedule"),
+        (Phase.PARKED, Phase.STOPPED, "schedule"),
+        (Phase.PARKED, Phase.PARKED, None),
+        (Phase.STOPPED, Phase.PARKED, None),
+        (Phase.DOCKED, Phase.PARKED, None),
+        (Phase.DOCKED, Phase.STOPPED, None),
+        (Phase.STOPPED, Phase.STOPPED, None),
+    ],
+)
+async def test_a_skipped_photo_check_respects_the_original_parking_place(
+    plan: PlanRun,
+    robot: SimulatedRobot,
+    start: Phase,
+    end: Phase | None,
+    failure: str | None,
+) -> None:
+    robot.current_area = "Kitchen"
+    robot._set_phase(start)
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+
+    async def preflight(*_args: object) -> None:
+        if failure == "battery":
+            robot.set_battery(0.18)
+            return
+        if end is not None:
+            robot.current_area = "Study"
+            robot._set_phase(end)
+        if failure == "schedule":
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="photo_tour_schedule_unavailable",
+            )
+
+    with (
+        patch(
+            "custom_components.matic_robot.photo_tours.async_check_schedule", preflight
+        ),
+        patch.object(RobotControls, "async_go_to_room", AsyncMock()) as drive,
+    ):
+        if end is not None:
+            with pytest.raises(HomeAssistantError) as caught:
+                await plan.hass.services.async_call(
+                    DOMAIN,
+                    "run_selected_plan",
+                    {ATTR_ENTITY_ID: VACUUM, "plan": "photographed"},
+                    blocking=True,
+                )
+            assert caught.value.translation_key == "photos_before_clean_ended"
+            assert plan.coverage_commands() == []
+        else:
+            await plan.start_service("run_selected_plan", plan="photographed")
+            await _finish(plan)
+        drive.assert_not_awaited()
+
+
+@pytest.mark.parametrize("area", [None, "unknown", "unavailable"])
+async def test_an_idle_robot_without_a_room_can_start_its_first_photo_trip(
+    plan: PlanRun, robot: SimulatedRobot, area: str | None
+) -> None:
+    robot.current_area = area
+    robot._set_phase(Phase.STOPPED)
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+    _queue_photos(robot, 1)
+    await plan.start_service("run_selected_plan", plan="photographed")
+    assert len(_photos(plan, "before")) == 1
+    assert plan.coverage_commands()
+
+
+async def test_an_unreachable_first_photo_stop_does_not_cancel_the_clean(
+    plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+
+    async def miss(*_args: object) -> None:
+        robot.current_area = None
+        robot._set_phase(Phase.STOPPED)
+
+    with patch.object(RobotControls, "async_go_to_room", miss):
+        await plan.start_service("run_selected_plan", plan="photographed")
+    assert not _photos(plan, "before")
+    await _finish(plan)
+
+
+@pytest.mark.parametrize(
+    "end", [Phase.STOPPED, Phase.DOCKED, Phase.PARKED, Phase.RETURNING, Phase.CLEANING]
+)
+async def test_a_missed_second_photo_stop_yields_only_to_another_task(
+    plan: PlanRun, robot: SimulatedRobot, end: Phase
+) -> None:
+    await _allow_trips(plan)
+    await _save_plan(plan, "Kitchen", "Study")
+    _queue_photos(robot, 1)
+    drive = RobotControls.async_go_to_room
+    stops: list[str] = []
+
+    async def miss_second(controls: RobotControls, room: str) -> None:
+        stops.append(room)
+        if len(stops) == 1:
+            await drive(controls, room)
+        else:
+            robot.current_area = "Hall" if end is Phase.PARKED else None
+            robot._set_phase(end)
+
+    with patch.object(RobotControls, "async_go_to_room", miss_second):
+        if end is Phase.STOPPED:
+            await plan.start_service("run_selected_plan", plan="photographed")
+            assert plan.coverage_commands()
+        else:
+            with pytest.raises(HomeAssistantError) as caught:
+                await plan.hass.services.async_call(
+                    DOMAIN,
+                    "run_selected_plan",
+                    {ATTR_ENTITY_ID: VACUUM, "plan": "photographed"},
+                    blocking=True,
+                )
+            assert caught.value.translation_key == "photos_before_clean_ended"
+            assert plan.coverage_commands() == []
+    assert len(stops) == 2
+    assert len(_photos(plan, "before")) == 1
+    if end is Phase.STOPPED:
+        await _finish(plan, 2)
 
 
 async def test_a_robot_that_never_left_its_dock_still_cleans(
@@ -420,6 +572,42 @@ async def test_photos_after_a_clean_survive_a_restart(
     assert plan.entry.runtime_data.before_after_photos._waiting is None
 
 
+async def test_after_photos_follow_the_robot_when_its_entity_is_renamed(
+    plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+    _queue_photos(robot, 2)
+    await plan.start_service("run_selected_plan", plan="photographed")
+    assert len(_photos(plan, "before")) == 1
+    er.async_get(plan.hass).async_update_entity(VACUUM, new_entity_id="vacuum.renamed")
+    await plan.poll()
+    assert plan.hass.states.get("vacuum.renamed") is not None
+    assert (await _finish(plan))["outcome"] == "completed"
+    await _settled(plan)
+    assert len(_photos(plan, "after")) == 1
+
+
+async def test_only_the_robots_own_run_can_trigger_after_photos(
+    plan: PlanRun, robot: SimulatedRobot, caplog: pytest.LogCaptureFixture
+) -> None:
+    photos = plan.entry.runtime_data.before_after_photos
+    caplog.clear()
+    with patch.object(photos, "_follow") as follow:
+        # Even a well-formed public event is not an instruction to move.
+        plan.hass.bus.async_fire(EVENT_PLAN_FINISHED, {ATTR_ENTITY_ID: VACUUM})
+        plan.hass.bus.async_fire(
+            EVENT_PLAN_FINISHED, {ATTR_ENTITY_ID: VACUUM, "run_id": "clean"}
+        )
+        async_dispatcher_send(plan.hass, SIGNAL_RUN_ENDED, "another-robot", "clean")
+        await plan.hass.async_block_till_done()
+        assert not [record for record in caplog.records if record.exc_info]
+        follow.assert_not_called()
+        async_dispatcher_send(plan.hass, SIGNAL_RUN_ENDED, robot.serial_number, "clean")
+        await plan.hass.async_block_till_done()
+        follow.assert_called_once_with("clean")
+
+
 async def test_a_newer_clean_ends_the_wait(
     plan: PlanRun, robot: SimulatedRobot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -433,7 +621,7 @@ async def test_a_newer_clean_ends_the_wait(
     assert first is not None and not first.done()
 
     # The same run is only followed once, however often its end is announced.
-    plan.hass.bus.async_fire(EVENT_PLAN_FINISHED, {"run_id": plan.run_id})
+    async_dispatcher_send(plan.hass, SIGNAL_RUN_ENDED, robot.serial_number, plan.run_id)
     await plan.poll()
     assert first.cancelled() and photos._waiting is not first
 

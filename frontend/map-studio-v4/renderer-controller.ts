@@ -6,7 +6,7 @@ import type { RoomIdentityResult } from "./spatial-identity";
 import type { PoseMotion } from "./pose-motion";
 import { RendererMotion } from "./renderer-motion";
 import { canShowExactPose, forcesTop, savedMapPosition, topView } from "./state";
-import { FrameGovernor } from "./frame-governor";
+import { AUTO_TOUCH_POINT_LIMIT, FrameGovernor } from "./frame-governor";
 import type { CanvasPalette } from "./theme-probe";
 import { RendererCamera, angle, type CameraOrigin, type CameraState, type MapPoint } from "./renderer-camera";
 import { RendererGl, advanceUpload, samePointLayout, validDeltaBlocks, type GpuUpload } from "./renderer-gl";
@@ -63,7 +63,6 @@ const sceneContext = (state: WorkspaceState): string => {
 // JavaScript frames. Auto bounds the point workload and, because fill cost
 // grows with device pixels (150% zoom on a tablet: touch-to-present p95 86 ms
 // at full density, 74 ms within this budget), each canvas's backing store.
-const AUTO_TOUCH_POINT_LIMIT = 350_000;
 const AUTO_TOUCH_CANVAS_PIXELS = 1_100_000;
 // A saved map's photo is faded so it is not taken for the live map. Room
 // colors and the shapes over it keep their colour.
@@ -221,6 +220,10 @@ export class RendererController {
 
   screenToMap(clientX: number, clientY: number): MapPoint | null {
     return this.#view.screenToMap(clientX, clientY);
+  }
+
+  centerOnFloor(): MapPoint | null {
+    return this.#view.centerOnFloor();
   }
 
   roomAt(clientX: number, clientY: number): string | null {
@@ -846,11 +849,8 @@ export class RendererController {
         this.#modules.setStatus("surface-geometry", "failed");
       }
     }
-    const auto = this.#state?.quality === "auto";
-    const step = Math.max(
-      auto ? this.#governor.stride(initializedPoints) : Math.ceil(1 / this.#governor.scale),
-      this.#touch && auto ? Math.ceil(initializedPoints / AUTO_TOUCH_POINT_LIMIT) : 1,
-    );
+    const step = this.#state?.quality === "auto"
+      ? this.#governor.stride(initializedPoints) : Math.ceil(1 / this.#governor.scale);
     this.#renderedPoints = this.#points.drawPoints(scene, this.#view.matrix,
       this.#sceneCanvas.width, this.#sceneCanvas.height, step, this.#pixelRatio(), saturation);
   }

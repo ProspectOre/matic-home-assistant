@@ -63,8 +63,7 @@ async def test_a_two_room_run_stays_running_between_rooms(
     assert timing.attributes["status"] == "running"
     assert float(timing.state) >= 0
     robot.finish_room()
-    await plan.poll()
-    await plan.wait_for_room_start()
+    await plan.wait_for_room_start(room="Study")
     timing = hass.states.get(ROOM_TIMING)
     assert timing is not None
     assert timing.attributes["run_id"] == plan.run_id

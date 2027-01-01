@@ -276,8 +276,13 @@ test("the player shows the time and room at its point, by the clock only with or
   await slider.press("ArrowRight");
   await expect(slider).toHaveValue("900000");
   await slider.press("ArrowLeft");
-  await expect(clean.locator("output")).toHaveText(/:17\sPM · Kitchen\s*$/u);
-  await expect(slider).toHaveAttribute("aria-valuetext", /:17\sPM · Kitchen$/u);
+  const position = await gallery.evaluate((el) => {
+    const start = Date.parse(el.getWorkspaceSnapshot().resources.runs.value.runs[0].startedAt);
+    const clock = new Intl.DateTimeFormat("en-US", { timeStyle: "short" });
+    return clock.format(start + 720_000) + " · Kitchen";
+  });
+  await expect(clean.locator("output")).toHaveText(position);
+  await expect(slider).toHaveAttribute("aria-valuetext", position);
   const key = gallery.locator(".map-key");
   await key.locator("summary").click();
   await expect(key.getByText("Replay position")).toBeVisible();

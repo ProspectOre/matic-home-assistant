@@ -16,9 +16,15 @@ const MAX_ON_TIME_SAMPLES_TO_RECOVER = ON_TIME_SAMPLES_TO_RECOVER * 16;
 const REDUCTION_RATIO = 0.75;
 const RECOVERY_STEP = 0.25;
 const MIN_SCALE = 0.25;
-// Thinning a small scene buys no frame time, so Auto leaves at least this many
-// points. The surface chunk keeps as many cells.
+// Start within the touch device's presentation budget. Further reductions
+// apply to that same budget in the point and close-zoom renderers.
+export const AUTO_TOUCH_POINT_LIMIT = 350_000;
 const MIN_POINTS = 50_000;
+
+export const pointBudget = (points: number, scale: number, limit: number | null): number =>
+  // Sampling starts at the first point, so every fourth point in 101 is 26.
+  // Rounding down would choose every fifth point for the entire scene.
+  Math.min(limit ?? points, Math.max(MIN_POINTS, Math.ceil(Math.min(points, limit ?? points) * scale)));
 
 /**
  * Auto quality from the intervals between presented frames. JavaScript time
@@ -41,6 +47,7 @@ export class FrameGovernor {
   #raised = false;
   #drawnAt: number | null = null;
   #idleAt: number | null = null;
+  #lastIntervalMs = 0;
   #refreshMs = 0;
   #auto = false;
   #timed = false;
@@ -62,7 +69,9 @@ export class FrameGovernor {
 
   /** The stride that thins `points` to the scale without leaving under 50,000. */
   stride(points: number): number {
-    return Math.max(1, Math.min(Math.ceil(1 / this.scale), Math.floor(points / MIN_POINTS)));
+    if (points <= MIN_POINTS) return 1;
+    const budget = pointBudget(points, this.scale, this.#touch ? AUTO_TOUCH_POINT_LIMIT : null);
+    return Math.min(Math.ceil(points / budget), Math.floor(points / MIN_POINTS));
   }
 
   /** Forgets the frame being timed, because animation frames stopped. */
@@ -89,9 +98,12 @@ export class FrameGovernor {
     // Two frames with nothing drawn between them give the display's own
     // interval. One that refreshes slower than the target, as a 30 Hz
     // power-saving mode does, is not a slow frame.
-    if (idleAt !== null) this.#refreshMs = time - idleAt;
+    // A stall in the idle callback must not set a slower refresh than
+    // the preceding frame already demonstrated, even with a draw in it.
+    if (idleAt !== null) this.#refreshMs = Math.min(time - idleAt, this.#lastIntervalMs);
     if (drawnAt === null) return false;
-    this.#sampleMs += time - drawnAt;
+    this.#lastIntervalMs = time - drawnAt;
+    this.#sampleMs += this.#lastIntervalMs;
     this.#sampleFrames += 1;
     if (this.#sampleFrames < SAMPLE_FRAMES) return false;
     this.frameMs = this.#sampleMs / SAMPLE_FRAMES;

@@ -9,6 +9,8 @@ from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.translation import async_get_exception_message
 
+from .client import RobotOperationalState
+
 
 @dataclass(frozen=True, slots=True)
 class MissedStop:
@@ -27,6 +29,10 @@ class PhotoCheck:
     # Whether the robot set out, and the last area it reached.
     set_out: bool = False
     area: str | None = None
+    # Compare the fresh state before a clean with the one before preflight.
+    start: RobotOperationalState | None = None
+    # An earlier arrival need not be where a later drive ended.
+    missed_arrival: bool = False
 
 
 class PhotoCheckFailed(HomeAssistantError):

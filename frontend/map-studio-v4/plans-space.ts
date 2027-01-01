@@ -1,3 +1,4 @@
+import { listFormatter, numberFormatter } from "./formatters";
 import { css, html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
@@ -13,57 +14,17 @@ import { circleUnionArea, roomsTouchedByCircles } from "./area-review-metrics";
 import { needsDraftConfirmation } from "./draft-navigation";
 import { recovery } from "./draft-recovery";
 import { SpaceView } from "./space-view";
-// Plans' views, and Draw's precision controls, which the shell renders only
-// in the draw workflow.
 import "./plan-views";
-import "./precision-controls";
 import { zoneControls } from "./zone-draw";
 import { zoneLabel, zoneOverlapNotes } from "./zone-style";
 import { messageText } from "./message-text";
 
 // Plans' chunk: its views, and the shell's plan-only pieces: the plan
-// heading's tools, Done and focus return, and Draw's recipes and hint.
+// heading's tools, Done and focus return.
 export * from "./space-shell";
 export { focusPlanTarget, planDone, planTools } from "./plan-heading";
-export { drawRecipes } from "./draw-recipes";
 /** What the shell's every render keeps in step: the draft kept on this device. */
 export { trackDraft } from "./draft-recovery";
-
-
-// One hint for the tool in hand and how far the drawing is, worded for the
-// pointer that will use it; Move map needs none. The keyboard recipes are
-// assistive text on the map (map-help.ts).
-export const drawHint = (t: Translate, state: WorkspaceState): string | null => {
-  const floorToken = state.resources.areas.value?.floorToken;
-  if (state.resources.areas.status === "error") {
-    return t("v4_area_map_unavailable", "Home Assistant couldn't confirm the current floor. Try again before drawing.");
-  }
-  if (!floorToken) return t("v4_area_map_loading", "Checking the current map…");
-  const { zone } = state.areaDraft;
-  if (state.areaDraftFloorToken !== null && state.areaDraftFloorToken !== floorToken) {
-    // "Add zone" gives a zone's own reason.
-    if (zone) return null;
-    return t("v4_area_map_changed", "The map changed. Redraw this area on the current map.");
-  }
-  const { tool } = state.draw;
-  if (tool === "pan") return null;
-  const coarse = window.matchMedia("(any-pointer: coarse)").matches;
-  if (tool === "outline") {
-    const placed = state.draw.outline?.points.length ?? 0;
-    if (placed > 0 && placed < 3) return placed === 1
-      ? t("v4_points_more", "Add 2 more points to make an area") : t("v4_points_more_one", "Add 1 more point to make an area");
-    if (placed) return t("v4_points_adjust", "Drag a point to move it, or “+” to add one between two");
-    return coarse
-      ? t("v4_points_hint_touch", "Tap to add points · two fingers to move the map")
-      : t("v4_points_hint_pointer", "Click to add points · right-drag to move the map");
-  }
-  if (tool === "erase") return coarse
-    ? t("v4_erase_hint_touch", "Drag to erase · two fingers to move the map")
-    : t("v4_erase_hint_pointer", "Drag to erase · right-drag or Space-drag to move the map");
-  return coarse
-    ? t("v4_draw_hint_touch", "Drag to paint · two fingers to move the map")
-    : t("v4_draw_hint_pointer", "Drag to paint · right-drag or Space-drag to move the map");
-};
 
 const planViewsTag = unsafeStatic(PLAN_VIEWS_TAG);
 
@@ -126,11 +87,11 @@ export class MaticPlansSpaceV4 extends SpaceView {
   #areaReviewSummary() {
     const circles = this.state.draw.circles;
     if (!circles.length) return nothing;
-    const area = new Intl.NumberFormat(this.state.locale, { maximumFractionDigits: 1 }).format(circleUnionArea(circles));
+    const area = numberFormatter(this.state.locale, { maximumFractionDigits: 1 }).format(circleUnionArea(circles));
     const roomCatalog = this.state.resources.areas.value;
     const covered = roomCatalog ? roomsTouchedByCircles(circles, roomCatalog.rooms) : null;
     const names = covered?.length
-      ? new Intl.ListFormat(this.state.locale, { type: "conjunction" }).formatToParts(covered.map((room) => room.name))
+      ? listFormatter(this.state.locale).formatToParts(covered.map((room) => room.name))
       : [];
     const fact = (title: string, value: unknown) => html`<div class="ms-row"><span class="ms-row__body">${title}</span>
       <span class="ms-meta fact">${value}</span></div>`;

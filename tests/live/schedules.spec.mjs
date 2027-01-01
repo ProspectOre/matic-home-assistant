@@ -37,6 +37,8 @@ test("the robot's own cleaning and refill schedules are added, switched off, cha
 
   await add.click();
   const form = panel.getByRole("form", { name: "New schedule" });
+  // A saved plan makes Plan the default. This schedule runs on the robot.
+  await form.getByRole("button", { name: "Rooms", exact: true }).click();
   await form.getByRole("checkbox", { name: "Kitchen" }).check();
   await form.getByRole("button", { name: "Saturday" }).click();
   await form.getByRole("textbox", { name: "Time" }).fill("09:30");

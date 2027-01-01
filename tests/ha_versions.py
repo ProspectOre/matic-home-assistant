@@ -1,16 +1,16 @@
 """Reach the parts of Home Assistant that moved between supported versions.
 
-2026.12 moved the Store's file writer into a file object the store holds, made
-device infos dataclasses, gave repairs a data class of its own and moved event
-entities out of the event component's main module. 2027.1 leaves the Repair values
-an integration names out of its diagnostics download. These helpers work on every
-supported version.
+In 2026.11 DeviceInfo became a dataclass. In 2026.12 its unset marker changed,
+the Store's writer moved to a separate file object, Repairs got a data class and
+event entities moved out of the event component's main module. In 2027.1 the
+diagnostics download omits the Repair values an integration names.
 """
 
 from __future__ import annotations
 
 import sys
 from collections.abc import Callable
+from dataclasses import fields
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -79,10 +79,10 @@ def device_field(info: Any, name: str) -> Any:
     """One field of an entity's device info, or None when it is not set."""
     if isinstance(info, dict):
         return info.get(name)
-    from homeassistant.helpers.typing import Undefined
-
+    # The dataclass default is the unset marker in both versions.
+    default = next(field.default for field in fields(info) if field.name == name)
     value = getattr(info, name)
-    return None if value is Undefined else value
+    return None if value is default else value
 
 
 def repairs_flows(hass: HomeAssistant) -> RepairsFlowManager:

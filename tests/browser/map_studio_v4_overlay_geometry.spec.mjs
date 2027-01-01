@@ -205,8 +205,8 @@ test("a context that cannot link the overlay programs throws and frees what it m
       if (typeof value !== "function") return value;
       return (...args) => {
         const result = value.apply(target, args);
-        if (name === "createProgram" || name === "createVertexArray" || name === "createBuffer") made.push(result);
-        if (name === "deleteProgram" || name === "deleteVertexArray" || name === "deleteBuffer") freed.push(args[0]);
+        if (name === "createShader" || name === "createProgram" || name === "createVertexArray" || name === "createBuffer") made.push(result);
+        if (name === "deleteShader" || name === "deleteProgram" || name === "deleteVertexArray" || name === "deleteBuffer") freed.push(args[0]);
         return result;
       };
     } });

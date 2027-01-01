@@ -79,8 +79,7 @@ async def test_plan_restores_tiptoe_before_second_room(plan, robot, floor, monke
         assert writes == [item[0] for item in changes]
         assert robot.session.rooms == [floor.rooms[1].id]
         check_entities(False, "06:30:00")
-        await plan.poll()
-        await plan.wait_for_room_start()
+        await plan.wait_for_room_start(room="Study")
         robot.finish_room()
         robot.finish_session()
         await plan.poll()

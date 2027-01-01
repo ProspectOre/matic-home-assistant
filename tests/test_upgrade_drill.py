@@ -288,6 +288,27 @@ def test_phase_failure_includes_captured_pytest_diagnostics(
     assert len(message.partition("\n")[2]) <= PHASE_OUTPUT_LIMIT
 
 
+def test_phase_failure_ignores_progress_and_keeps_the_logged_exception() -> None:
+    error = "homeassistant.exceptions.UnsupportedStorageVersionError: wrong history"
+    stdout = (
+        "E                                                               [100%]\n"
+        + "setup wrapper\n" * 300
+        + "E   assert False\n"
+        + "---------------- Captured log setup ----------------\n"
+        + "loading fixture\n" * 200
+        + error
+        + "\n"
+        + "teardown noise\n" * 200
+    )
+
+    excerpt = _phase_failure_output(stdout, "stderr diagnostic")
+
+    assert "E   assert False" in excerpt
+    assert error in excerpt
+    assert "stderr diagnostic" in excerpt
+    assert len(excerpt) <= PHASE_OUTPUT_LIMIT
+
+
 def test_phase_failure_prefers_earliest_traceback_over_later_assertion() -> None:
     stdout = (
         "Traceback (most recent call last):\n"
@@ -551,6 +572,30 @@ def test_downgrade_must_leave_the_history_file_byte_for_byte(tmp_path: Path) -> 
     path.write_bytes(b'{"version": 2, "data": {"snapshots": [{"id": "a"}]}}')
     with pytest.raises(DrillFailed, match="rewrote the v2 store file"):
         require_unchanged_history(stored, tmp_path)
+
+
+@pytest.mark.parametrize("change", ["overwrite", "remove", "none"])
+def test_failed_downgrade_still_checks_history(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, change: str
+) -> None:
+    path = history_path(tmp_path)
+    path.parent.mkdir()
+    path.write_bytes(b'{"version": 2}')
+
+    def fail(_older: Path, phase: str, _live: Path) -> None:
+        assert phase == "downgrade"
+        if change == "overwrite":
+            path.write_bytes(b'{"version": 1}')
+        elif change == "remove":
+            path.unlink()
+        raise DrillFailed("setup failed")
+
+    monkeypatch.setattr(upgrade_drill, "run_phase", fail)
+    reason = "setup failed" if change == "none" else "rewrote the v2 store"
+    with pytest.raises(DrillFailed, match=reason) as failure:
+        upgrade_drill.check_downgrade(tmp_path / "older", tmp_path)
+    if change != "none":
+        assert str(failure.value.__context__) == "setup failed"
 
 
 def _seed_stores(config: Path, minor_version: int) -> None:

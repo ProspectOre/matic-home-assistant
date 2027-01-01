@@ -48,11 +48,9 @@ def _safe_terms(text):
 class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._phase_path = os.environ["NVDA_PILOT_PHASE_FILE"]
+        self._pilot_dir = os.environ["NVDA_PILOT_DIR"]
         self._event_path = os.environ["NVDA_PILOT_EVENT_FILE"]
-        self._counts_path = os.path.join(
-            os.environ["NVDA_PILOT_DIR"], "probe-counts.json"
-        )
+        self._counts_path = os.path.join(self._pilot_dir, "probe-counts.json")
         self._counts = dict.fromkeys(
             (
                 "focusCallbacks",
@@ -76,24 +74,17 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return hashlib.sha256(source.read()).hexdigest()
 
     def _phase(self):
+        # Only Edge can arm a phase. NVDA+Tab can follow any of the eight Tabs.
         try:
-            with open(self._phase_path, encoding="utf-8") as marker:
-                value = json.load(marker)
-            if value.get("phase") not in {
-                "tab-1",
-                "tab-2",
-                "tab-3",
-                "tab-4",
-                "tab-5",
-                "tab-6",
-                "tab-7",
-                "tab-8",
-                "nvda-report",
-            }:
-                return "idle"
-            return value["phase"]
-        except (OSError, ValueError, TypeError):
+            markers = set(os.listdir(self._pilot_dir))
+        except OSError:
             return "idle"
+        if "armed-nvda-report" in markers:
+            return "nvda-report"
+        for index in range(8, 0, -1):
+            if f"armed-tab-{index}" in markers:
+                return f"tab-{index}"
+        return "idle"
 
     def _module_kind(self, obj=None):
         try:

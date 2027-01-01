@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Iterable
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import quote
 
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
@@ -121,16 +121,10 @@ class MaticEntity(Entity):
         return slugify(key)
 
 
-def _configuration_url(entry: MaticConfigEntry) -> str | None:
-    """Link to the panel through a base URL configured for this HA instance."""
-    hass = getattr(entry, "hass", None)
-    config = getattr(hass, "config", None)
-    base_url = getattr(config, "external_url", None) or getattr(
-        config, "internal_url", None
-    )
-    if not base_url:
-        return None
-    return urljoin(f"{base_url.rstrip('/')}/", MATIC_MAP_URL_PATH)
+def _configuration_url(entry: MaticConfigEntry) -> str:
+    """Open this robot in the current Home Assistant session."""
+    robot = quote(entry.entry_id, safe="")
+    return f"homeassistant://{MATIC_MAP_URL_PATH}#robot/{robot}"
 
 
 class MaticPlanDataEntity(MaticEntity):
