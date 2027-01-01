@@ -153,5 +153,10 @@ test.describe("a clean that waits for its photos", () => {
       translation_domain: "matic_robot", translation_key,
     }), reason);
     await expect.poll(() => status(panel)).toEqual({ ...settled, notice });
+    if (reason === "photos_before_clean_ended") {
+      const next = "Check the robot's location and current task before trying again.";
+      await expect(panel.getByText(next, { exact: true })).toBeVisible();
+      await expect(panel.getByRole("alert")).toContainText(next);
+    }
   });
 });

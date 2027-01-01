@@ -194,7 +194,7 @@ test("a check that ends early keeps its photos on screen and says why it ended",
   });
   await controls.getByRole("button", { name: START }).click();
   await expect(controls.getByRole("heading", { name: "Trip ended early" })).toBeFocused();
-  await expect(controls.getByText(/The robot is busy with another task/)).toBeVisible();
+  await expect(controls.getByText(/Try again when the robot is docked/)).toBeVisible();
   await controls.getByRole("button", { name: "Open the photo of Kitchen" }).click();
   await expect(page.locator("[data-test-panel=true]").getByRole("dialog")).toHaveAccessibleName(/^Kitchen · /);
 });

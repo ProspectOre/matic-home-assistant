@@ -438,6 +438,31 @@ async def test_an_idle_robot_without_a_room_can_start_its_first_photo_trip(
     assert plan.coverage_commands()
 
 
+@pytest.mark.parametrize("area", [None, "unknown", "unavailable"])
+async def test_a_parked_robot_without_a_known_room_is_left_alone(
+    plan: PlanRun, robot: SimulatedRobot, area: str | None
+) -> None:
+    # A completed Go to room command can park it elsewhere between polls.
+    robot.current_area = area
+    robot._set_phase(Phase.PARKED)
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+    with (
+        patch.object(RobotControls, "async_go_to_room", AsyncMock()) as drive,
+        pytest.raises(HomeAssistantError) as refused,
+    ):
+        await plan.hass.services.async_call(
+            DOMAIN,
+            "run_selected_plan",
+            {ATTR_ENTITY_ID: VACUUM, "plan": "photographed"},
+            blocking=True,
+        )
+    assert refused.value.translation_key == "photos_before_clean_ended"
+    drive.assert_not_awaited()
+    assert plan.coverage_commands() == []
+    assert robot.phase is Phase.PARKED
+
+
 async def test_an_unreachable_first_photo_stop_does_not_cancel_the_clean(
     plan: PlanRun, robot: SimulatedRobot
 ) -> None:
