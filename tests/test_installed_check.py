@@ -264,7 +264,7 @@ async def test_entities_count_enabled_entities_and_read_the_robot_state() -> Non
 async def test_entities_report_user_renamed_legacy_entries_without_failing() -> None:
     candidate = _candidate()
     ha = EntityCheckHomeAssistant("87")
-    expected = []
+    expected: list[str] = []
     for domain, key in candidate.retired_entities:
         entity_id = f"{domain}.owner_name_{len(expected)}"
         ha.registry.append(
@@ -355,6 +355,15 @@ async def test_entities_fail_an_enabled_entity_without_an_available_state(
         await check.entities()
 
 
+async def test_dock_check_fails_when_the_robot_disappears() -> None:
+    ha = EntityCheckHomeAssistant("87")
+    check = InstalledCheck(ha, _candidate(), Options())  # type: ignore[arg-type]
+    await check.entities()
+    ha.states.pop(0)
+    with pytest.raises(CheckFailed, match="selected vacuum has no state"):
+        await check._robot_state()
+
+
 async def test_full_run_installs_checks_and_runs_the_physical_steps(
     tmp_path: Path,
 ) -> None:
@@ -415,9 +424,8 @@ async def test_stale_served_assets_fail() -> None:
     candidate = _candidate()
     ha = FakeHomeAssistant(candidate)
     ha.served.popitem()
-    receipt = (
-        await InstalledCheck(ha, candidate, Options(install=False)).run()
-    ).as_json()  # type: ignore[arg-type]
+    check = InstalledCheck(ha, candidate, Options(install=False))  # type: ignore[arg-type]
+    receipt = (await check.run()).as_json()
     assert "answered 404" in receipt["steps"][-1]["error"]
 
 
@@ -877,7 +885,7 @@ async def test_an_unexpected_error_is_still_recorded(tmp_path: Path) -> None:
     async def disconnected() -> tuple[int, bytes]:
         raise ConnectionResetError("socket closed")
 
-    ha.get = lambda _: disconnected()  # type: ignore[method-assign]
+    ha.get = lambda path: disconnected()  # type: ignore[method-assign]
     check = InstalledCheck(ha, candidate, Options(install=False))  # type: ignore[arg-type]
     receipt = await check.run()
     written = json.loads(receipt.write(tmp_path).read_text())

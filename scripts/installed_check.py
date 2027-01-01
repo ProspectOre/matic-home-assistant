@@ -28,9 +28,14 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import aiohttp
+
+if TYPE_CHECKING or __package__:
+    from scripts.installed_plan_buttons import disabled_plan_buttons
+else:  # Executed directly as scripts/installed_check.py.
+    from installed_plan_buttons import disabled_plan_buttons
 
 DOMAIN = "matic_robot"
 INTEGRATION = f"custom_components/{DOMAIN}"
@@ -627,29 +632,40 @@ class InstalledCheck:
             else {}
         )
         retired: list[str] = []
-        current: list[str] = []
+        current: dict[str, dict[str, Any]] = {}
         for entry in enabled:
             entity_id = entry["entity_id"]
             domain = entity_id.partition(".")[0]
             if key := retired_keys.get((domain, entry.get("unique_id"))):
                 retired.append(key)
             else:
-                current.append(entity_id)
+                current[entity_id] = entry
         states = {
-            state["entity_id"]: state["state"]
-            for state in await self.ha.call("get_states")
+            state["entity_id"]: state for state in await self.ha.call("get_states")
         }
-        missing = sorted(entity for entity in current if entity not in states)
-        unavailable = sorted(
-            entity for entity in current if states.get(entity) == "unavailable"
+        missing = sorted(current.keys() - states.keys())
+        unavailable = {
+            entity
+            for entity in current
+            if entity in states and states[entity]["state"] == "unavailable"
+        }
+        disabled = await disabled_plan_buttons(
+            self.ha,
+            vacuums[0].get("config_entry_id"),
+            serial,
+            unavailable,
+            current,
+            states,
         )
+        unavailable -= disabled
         if missing or unavailable:
-            raise CheckFailed(f"missing {missing}, unavailable {unavailable}")
+            raise CheckFailed(f"missing {missing}, unavailable {sorted(unavailable)}")
         return {
             "enabled": len(enabled),
             "checked": len(current),
             "retired_legacy": sorted(retired),
-            "robot_state": states[robot],
+            "robot_state": states[robot]["state"],
+            **({"disabled_plan_buttons": len(disabled)} if disabled else {}),
         }
 
     async def actions(self) -> dict[str, Any]:
@@ -711,9 +727,12 @@ class InstalledCheck:
     async def _robot_state(self) -> str:
         assert self.robot is not None
         states = await self.ha.call("get_states")
-        return next(
-            state["state"] for state in states if state["entity_id"] == self.robot
-        )
+        for state in states:
+            if state["entity_id"] == self.robot and isinstance(
+                value := state.get("state"), str
+            ):
+                return value
+        raise CheckFailed("the selected vacuum has no state")
 
     async def _clean(self, service_data: dict[str, Any]) -> None:
         """Clean, watching the robot leave and return to the dock.

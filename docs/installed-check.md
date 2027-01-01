@@ -15,6 +15,11 @@ For 0.6 candidates, the check lists entities the integration retired as `retired
 It matches the robot's exact registry IDs, including entries you renamed. The registry stays
 intact and all enabled current entities must still pass.
 
+A disabled cleaning plan makes its Run button unavailable. The check counts that button
+under `disabled_plan_buttons` only when its registry ID and attributes identify the same
+robot and plan, and the robot's saved plans contain exactly one match marked disabled.
+A missing button, an unreadable plan list or a conflicting state fails the check.
+
 Home Assistant requests and SSH file reads time out after 60 seconds; each assistant-tool request
 times out after 30 seconds. A stalled operation or connection failure produces a failed receipt.
 Timed-out local MCP and SSH subprocesses are stopped. Receipt filenames are unique, so repeated
@@ -28,7 +33,7 @@ Restart polling also has a ten-minute deadline; physical waits allow up to an ho
 | `install` | Downloads the tag through HACS, restarts Home Assistant and waits until it is running again. |
 | `served_assets` | The loaded manifest version matches the tag. The icon and Matic Map URLs are content-addressed, so a 200 with the tag's exact bytes shows the running process loaded these files. |
 | `installed_files` | With `--ssh`, hashes every installed file on the host and compares the set with the zip (missing, extra and changed files). |
-| `entities` | Exactly one Matic vacuum. Current enabled entities must be available, except verified idle Stop. Exact 0.6 retirements are listed as legacy residue. |
+| `entities` | Exactly one Matic vacuum. Current enabled entities must be available, except verified Run buttons for disabled plans. Exact 0.6 retirements are listed as legacy residue. |
 | `actions` | The registered `matic_robot` actions are exactly the ones in `services.yaml` at the tag. |
 | `assistant_tools` | With `--aspenos`, calls each home-mcp `matic_get_*` tool through its stdio bridge. |
 | `physical` | With `--physical --room NAME`, vacuums one room on Quick, waits for the dock, then makes one sink trip. |
