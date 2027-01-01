@@ -123,6 +123,7 @@ def _entry(
         schedules=SimpleNamespace(async_read=AsyncMock(return_value=())),
     )
     operational = SimpleNamespace(
+        state_codes=(),
         cleaning=cleaning,
         paused=paused,
         returning=returning,

@@ -499,6 +499,12 @@ class _Tour:
 
     async def async_run(self) -> None:
         """Visit every shot, then finish up."""
+        # Even a failed schedule or battery check hands control back to the
+        # clean. Remember where it can safely start before the first await.
+        operational = self.entry.runtime_data.session.state.value.operational
+        self.seen.origin = operational.current_area
+        if parked(operational):
+            self.seen.parked_origin = operational.current_area
         try:
             async with self.operation_timeout():
                 await async_check_schedule(self.entry)
@@ -507,8 +513,6 @@ class _Tour:
         if self.clean is None:
             _last_tour_started[self.entry.entry_id] = monotonic()
         self.started = True
-        operational = self.entry.runtime_data.session.state.value.operational
-        self.seen.origin = operational.current_area
         try:
             for position, shot in enumerate(self.shots):
                 self.position = position

@@ -41,7 +41,10 @@ class TourObservations:
             return left_parked(state, arrivals[-1])
         if self._started:
             return self.never_left(state)
-        if busy(state):
+        if busy(state) or (
+            self.parked_origin is not None
+            and not left_parked(state, self.parked_origin)
+        ):
             return False
         self._started = True
         self.origin = state.current_area or self.origin

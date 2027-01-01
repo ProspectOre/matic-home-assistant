@@ -351,6 +351,52 @@ async def test_a_robot_sent_elsewhere_during_the_photos_is_left_alone(
     assert plan.coverage_commands() == []
 
 
+@pytest.mark.parametrize(
+    "failure", ["schedule", "battery", "moved", "moved before drive"]
+)
+async def test_a_skipped_photo_check_respects_the_original_parking_place(
+    plan: PlanRun, robot: SimulatedRobot, failure: str
+) -> None:
+    robot.current_area = "Kitchen"
+    robot._set_phase(Phase.PARKED)
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+
+    async def preflight(*_args: object) -> None:
+        if failure == "battery":
+            robot.set_battery(0.18)
+            return
+        if failure.startswith("moved"):
+            robot.current_area = "Study"
+            robot._set_phase(Phase.PARKED)
+            if failure == "moved before drive":
+                return
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="photo_tour_schedule_unavailable"
+        )
+
+    with (
+        patch(
+            "custom_components.matic_robot.photo_tours.async_check_schedule", preflight
+        ),
+        patch.object(RobotControls, "async_go_to_room", AsyncMock()) as drive,
+    ):
+        if failure.startswith("moved"):
+            with pytest.raises(HomeAssistantError) as caught:
+                await plan.hass.services.async_call(
+                    DOMAIN,
+                    "run_selected_plan",
+                    {ATTR_ENTITY_ID: VACUUM, "plan": "photographed"},
+                    blocking=True,
+                )
+            assert caught.value.translation_key == "photos_before_clean_ended"
+            assert plan.coverage_commands() == []
+        else:
+            await plan.start_service("run_selected_plan", plan="photographed")
+            await _finish(plan)
+        drive.assert_not_awaited()
+
+
 async def test_a_robot_that_never_left_its_dock_still_cleans(
     plan: PlanRun, robot: SimulatedRobot
 ) -> None:
