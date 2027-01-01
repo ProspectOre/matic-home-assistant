@@ -1,5 +1,5 @@
-// The three spaces (docs/redesign/structure.md): Home, Plans and Activity,
-// switched by tabs that keep each space's place. Phones get a tab bar at the
+// The four tabs (DESIGN.md) show Home, Plans, Photos and Activity,
+// keeping each tab's place. Phones get a tab bar at the
 // bottom of the sheet at half and full; wide screens get a segmented tab list
 // under the Now bar. Back, Escape, browser Back and a tab all ask once before
 // a dirty draft is lost.

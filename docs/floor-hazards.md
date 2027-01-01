@@ -1,19 +1,13 @@
 # Floor hazards
 
-[Documentation](README.md) · [Matic Map](map.md) · [Automations](automation.md)
+Before starting a plan, check **Pick up first** for cords, cloth and pet waste
+in the rooms you selected. In [Matic Map](map.md#details), tap a marker to
+see the room and when the robot first noticed the item.
 
-While it cleans, the robot marks cords, cloth and pet waste on its own map. The
-Matic app doesn't show them. Matic Map does, as 🔌, 👕 and 💩, and a plan's page
-starts with **Pick up first** when some lie where it will clean, such as "2
-cords in Living Room".
+Home Assistant checks the map after a clean. New markers usually appear
+about a minute later. After you pick something up, its marker stays until
+the robot sees that spot clear on a later clean. **A clear map doesn’t
+guarantee a clear floor.**
 
-Home Assistant reads the marks after each clean, so a new one appears a minute
-or so after the clean ends. Point at it, or tap it, to see what it is, its room
-and when the robot first marked it. It goes away by itself once the robot marks
-that floor as clear, so after you pick something up it stays until the robot has
-cleaned there again.
-The robot can be wrong or miss something, so a clear map doesn't promise a clear
-floor.
-
-To hear about new ones, use the [Floor hazard alert](automation.md) blueprint or
-the [events and entities](automation-events.md#floor-hazards) behind it.
+Use the [Floor hazard alert blueprint](automation.md#ready-to-import-blueprints)
+for phone alerts, or build your own with [events and sensors](automation-events.md#floor-hazards).

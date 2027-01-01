@@ -17,6 +17,11 @@ in HACS. Keep the backup in case you need to go back.
 
 ## On the map
 
+![Matic Map showing a kitchen due for mopping, a Smart Order plan and a live cleaning queue](images/matic-map.png)
+
+*Choose rooms, preview a plan and follow a clean in a simulated home.*
+[Set up an away plan](features.md) · [Browse the guides](README.md)
+
 - **Start on the right robot.** Visit uses your current Home Assistant session.
   You don’t need to set a Home Assistant URL. Back or Cancel stops a pending
   switch, and you can keep editing a plan before leaving it.

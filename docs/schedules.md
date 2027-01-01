@@ -1,25 +1,47 @@
 # Schedules
 
-[Documentation](README.md) · [Matic Map](map.md) · [Automations](automation.md)
+Open **Matic Map > Plans > Schedules** as an administrator. Choose **Add**,
+select a plan, rooms or a water refill, then pick the days and time. The
+week view shows the next clean and a switch for each schedule.
 
-An administrator finds **Schedules** at the top of **Plans**: the next clean, the week, and every schedule with its switch. **Add** takes a plan, rooms or a water refill, then the days and time. A plan's own page has its schedules too.
+| What runs | Whose clock? | If Home Assistant is off |
+| --- | --- | --- |
+| Saved plan | Home Assistant | Can start up to an hour late |
+| Rooms or water refill | The robot | Runs independently. The Matic app shows the same schedule. |
 
-- **The robot runs rooms and refills by itself**, even when Home Assistant is off. The Matic app shows the same ones.
-- **Home Assistant starts plans**, in its own time zone, so it has to be running at that time. The start counts as the schedule's in **Activity**.
+To change *how* a room gets cleaned, edit its [cleaning routine](room-schedules.md).
+For a start that depends on who’s home, use an [automation](automation.md).
 
-When the robot holds a suggested schedule, it is listed under **Suggested**. It never runs, and no plan waits for it, until you press **Use** or open it and save. Removing one can't be undone.
+## Avoid duplicate starts
 
-If two schedules start the same plan at the same time, it runs once. Editing one schedule to match another keeps a single schedule. It stays off if both were off. Adding the same schedule again turns it on. If someone changes a schedule while you have it open, check the refreshed list before trying again.
+- Turn off an existing automation before scheduling the same plan and time.
+- Two plan schedules at the same time start that plan once. Adding an
+  identical schedule enables it. Editing one to match another keeps one
+  copy, off only if both were off.
+- A **Suggested** schedule reserves no time until you choose **Use** or
+  edit and save it. Removing one is permanent.
+- If another person edits a schedule, review the refreshed list before
+  trying again. Deleting a plan also deletes its schedules.
 
-A scheduled plan never interrupts a clean, a paused one included. When the robot is busy or offline, its schedules cannot be read, it needs attention, its lid is open, or every room in the plan is occupied, the plan waits and starts as soon as it can. A robot schedule or refill set for about the same minute goes first. After an hour it is skipped, and the schedule says why. A paused plan, one that needs attention or one whose rooms have all reached their daily limit is skipped at once.
+## If a plan didn’t start
 
-If Home Assistant was off at the time, it starts the plan when it is back within the hour. A start that a restart cuts off isn't repeated, so a plan never runs twice for one time. When the clocks change, a time that doesn't exist that day moves on to one that does, and one that happens twice counts once. Changing a schedule or turning it on is for the next time, never for one just past. Deleting a plan deletes its schedules.
+Check the reason beside the schedule and look in **Activity**.
 
-When Home Assistant cannot confirm a start that may have reached the robot, it
-does not send it again. Check **Activity** to see whether it ran. A refusal
-before any command was sent because the robot became busy or offline, or the
-rooms became occupied, waits within the same hour. The waiting reason survives
-a Home Assistant restart. A robot schedule or refill within two minutes on
-either side takes priority. If a schedule read fails, the plan waits for the next
-successful read. Only entries with a day and time reserve a slot. The robot
-must still be idle. Firmware without schedule support can run scheduled plans.
+- **Waiting.** A clean is running or paused, the robot is offline, its lid
+  is open, it needs attention, or every room is occupied. Home Assistant
+  waits up to an hour. It won’t interrupt another clean.
+- **Robot schedule first.** A room clean or refill within two minutes on
+  either side takes priority. Only entries with a day and time count.
+  If reading the schedules fails, the plan waits for a successful read.
+  Firmware without schedule support can still run scheduled plans.
+- **Skipped.** The plan is paused, needs attention, all rooms reached
+  their [daily limit](room-schedules.md#daily-clean-limit), or the hour expired.
+
+If a start might have reached the robot, Home Assistant won’t repeat it.
+If the robot becomes busy or offline or the rooms become occupied before
+any command goes out, the plan can still start within the original hour.
+Waiting survives a restart.
+
+When clocks change, a missing time moves forward to a valid time and a
+repeated time runs once. Editing or enabling a schedule applies only to
+future starts. [Check a robot schedule](native-schedule-diagnostics.md)

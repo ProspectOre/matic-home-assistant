@@ -1,149 +1,138 @@
 # Matic Map
 
-[Cleaning and plans](cleaning.md) · [Entities](entities.md#maps) · [Privacy](privacy.md#map-access)
+[Cleaning](cleaning.md) · [Dashboard card](dashboard-card.md) · [Map privacy](privacy.md#map-access)
 
-Every Home Assistant user can open **Matic Map** in the sidebar. Administrators get everything below. Other users get robot status, Stop, Pause, Resume and **Send to dock**, **Clean everything** (every room, robot defaults, shared routines and daily limits), **Shortcuts** to run each enabled plan, and the same live map: 3D and 2D, turning, zooming, room names and **Ride along**. Whoever may see the `Map` camera sees it; [Privacy](privacy.md#map-access) says how to close it.
-Choosing rooms, areas, editing, Photos, Activity, saved maps and Robot settings are not shown to them. Their buttons call Home Assistant actions, so Home Assistant's permissions apply.
-For a shared dashboard, add the [Matic Map card](dashboard-card.md).
+Open **Matic Map** in the sidebar or choose **Visit** on a robot’s device
+page. With several robots, use the gear to switch. Check the area, device
+or entity ID if names match. Tap the chevron beside the map title to
+open the sidebar.
+
+Administrators see all four tabs. Other users can check status, pause,
+resume, stop, dock, clean the whole floor and run enabled plans. Home
+Assistant permissions apply. The live map follows access to the robot’s
+[Map camera](privacy.md#map-access).
+
+The panel follows each user’s Home Assistant language in English, French
+and Spanish. Entity names follow the system language. Guides and blueprints
+are in English.
 
 ## Home, Plans, Photos and Activity
 
-Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the phone panel.
+On a phone the tabs are at the bottom. On a larger screen they sit below
+the [Now bar](#now-bar).
 
-- **Home** lets you clean everything, choose rooms, clean a saved custom area or draw a new one. **Repeat last clean** names its rooms and lists up to five recent cleans to choose from. The status at the top always says what the robot is doing now, with how the last clean ended on the line under it; tap it to open that clean.
-- **Plans** holds reusable cleaning settings and **Custom areas**. **Run** starts a plan; tap the rest of its row to change it. [**Schedules**](schedules.md) starts plans, rooms or a water refill at set times.
-- **Photos** lets you browse photos and send the robot to a spot to take one.
-- **Activity** lists [cleans and photo trips](#activity) by day and opens **Map history**.
-
-The gear opens **Robot settings**. Set **Cleaning defaults**, the cleaning mode and vacuum coverage new plan rooms and one-time cleans start with. Turn **Double-pass mopping**, **Pet-waste avoidance**, **Tiptoe** and **Child lock** on or off, set **Mopping water flow** from 0.5× to 1.5×, set Tiptoe's quiet hours in the robot's time, see a full or missing bag and firmware, rename the robot, its floors and the current floor's rooms under **Names**, set **Photo privacy** and **Count app-started cleans**, change **Map display**, manage **Maps and storage** or copy **Map details** for support. While quiet hours are on, Home says when they end.
-With multiple robots, the name appears beside the gear. Switch robots in settings. The area, device or entity ID distinguishes matching names.
-If the **Matic Map** title has a chevron, tap it to open the Home Assistant sidebar.
-
-## Move around
-
-Under the layers icon, **2D** and **3D** switch the view and keep your place. The compass points the way the map is turned; press it to straighten the map again. The layers icon opens **Map options**. Choose **3D**, **2D photo** or **2D rooms** for color-coded rooms, or press **Turn** and **Tilt** instead of using a gesture.
-Every view faces the same way. Switching tabs, choosing rooms and checking an area keep your map view; what you choose turns blue. Drawing an area needs 2D, and your view returns afterward.
-
-| Input | Move | Zoom | Turn or tilt |
-| --- | --- | --- | --- |
-| Mouse | Drag | Scroll | Right-drag or Shift-drag turns the 3D view |
-| Trackpad | Scroll | Pinch | Twist in Safari |
-| Touch | Drag with one finger | Pinch | Twist two fingers to turn; in 3D, drag two fingers up or down to tilt |
-| Keyboard | Arrows | + and − | [ and ] turn; in 3D, Page Up and Page Down tilt |
-
-A two-finger gesture keeps its starting action until you lift your fingers. Tap a room for details. While choosing rooms, tap to add or remove a room.
-
-The floor menu lists mapped floors. The live map follows the robot between floors. If the map fails to load, select **Try again**.
+| Tab | Start here |
+| --- | --- |
+| **Home** | [Choose rooms](cleaning.md#one-time-cleaning), clean a spill, repeat a recent clean or [change the queue](queue-changes.md). Tap the last result to open it. |
+| **Plans** | Preview a [saved plan](cleaning.md#saved-plans), draw a custom area or set a [schedule](schedules.md). **Run** starts immediately. |
+| **Photos** | Browse photos or [send the robot to take one](photo-tours.md). |
+| **Activity** | Check a room’s result, replay a clean or open [Map history](#saved-maps). |
 
 ## Now bar
 
-The Now bar shows robot status and, when idle, battery level. It stays visible in **Full map** and above the collapsed phone panel.
-The room count includes only confirmed results. It can update several rooms at once.
-Crossing a room or reordering the queue doesn’t count as finishing it.
-**Overall** refers to the full clean. **Of this room** estimates progress in the current room only.
-During a clean, choose **Pause**, **Resume** or **Stop**. Smart Stop names the room or area the robot will finish first.
-When the robot stands away from its dock, for example after **Go to room**, the bar names the room and offers **Send to dock**.
-Controls disappear when the robot is offline or you lose access. You can’t resume a paused plan once Home Assistant ends it.
-Select **Exit full map** to bring back the panel.
+The bar stays visible in **Full map** and above the collapsed phone panel.
+It shows the robot’s current task or battery level when idle.
+
+- **Overall** estimates progress for the whole clean. **Of this room**
+  covers just the current room. Completed rooms appear only after confirmation,
+  sometimes several at once. Driving through a room doesn’t count.
+- **Pause**, **Resume** and **Stop** control the current clean.
+  [Smart Stop](cleaning.md#stopping-a-plan) names the room or area to finish.
+  Once a plan ends, it can’t resume.
+- When the robot is parked elsewhere, choose **Send to dock**.
+  Controls disappear if the robot is offline or you lose access.
+  Choose **Exit full map** to bring back the panel.
+
+## Move around
+
+Use the layers icon for **3D**, **2D photo** or **2D rooms**. The compass
+straightens the map. **Fit map** shows the whole floor. Switching tabs
+keeps your view. Drawing temporarily switches to 2D.
+
+| Input | Move | Zoom | Turn or tilt |
+| --- | --- | --- | --- |
+| Touch | Drag one finger | Pinch | Twist two fingers, or slide both vertically to tilt in 3D |
+| Mouse | Drag | Scroll | Right-drag or Shift-drag turns in 3D |
+| Trackpad | Scroll | Pinch | Twist in Safari |
+| Keyboard | Arrows | + and − | `[` and `]` turn. Page Up and Page Down tilt in 3D. |
+
+A gesture keeps its first action until you lift your fingers. You can also
+use **Turn** and **Tilt**. The question mark opens control help.
+The live floor follows the robot. The floor menu lists other mapped floors.
 
 ## Map options
 
-- Matic Map opens on the whole floor, in 3D or 2D as you left it; turns, tilts and zooms last until you leave the page. Use **−** and **+** to zoom or **Fit map** to see the whole floor again. The question mark opens gesture and keyboard help.
-- For a preset or a precise zoom from 100% to 1000%, open the gear, then **Map display** and **Map zoom**.
-  **Auto detail** adapts to your device. Choose **Efficient** for smoother movement,
-  **Balanced** for more detail, or **Maximum** to draw every point. Without WebGL,
-  a preview appears while the detail fills in.
-- **Layers** counts the switches that are on, even when a layer has no data yet.
-  Each browser remembers your choices per robot.
-  **Room names** and **Zones and floor hazards** start on. Hiding zones leaves the robot’s restrictions in place.
-  **Robot trail**, **Carpet** and **Wi-Fi signal** start off. A trail
-  appears as the robot moves. If a layer fails to load, choose **Try again**
-  beneath it. **Reset** restores defaults for the layers listed.
-- **Map key** identifies carpet, vent, zone and trail outlines, and floor hazards.
-
-To close **Map options**, select **×**, tap outside or press **Escape**. On a phone, the panel returns to its previous height.
+- **Layers** remembers switches in this browser for each robot. **Room names**
+  and **Zones and floor hazards** start on. Hiding a [zone](zones.md) leaves
+  its restrictions in place. **Map key** explains the markings. If a layer
+  fails, choose **Try again**. **Reset** restores the listed defaults.
+- Under the gear, open **Map display** to set zoom (100–1000%) or detail.
+  **Auto detail** adapts to the device. Try **Efficient** for smoother movement,
+  **Balanced** for more detail or **Maximum** for every point. Without WebGL,
+  a preview appears while detail loads.
+- In **Robot settings**, change cleaning defaults, double-pass mopping,
+  water flow (0.5×–1.5×), pet-waste avoidance, Tiptoe quiet hours on the
+  robot’s clock and child lock. Check [bag and firmware](robot-care.md),
+  edit **Names**, set **Photo privacy**, choose whether to
+  [count app-started cleans](room-schedules.md#which-cleans-count) or copy
+  **Map details** for support.
 
 ## Details
 
-On the live map, tap or click the robot, a trail point, a zone or a room for a
-details card; with the map focused, **Enter** shows what is in its middle.
-The card's actions match what the robot is doing:
+Tap an item, or focus the map and press **Enter** for the center point.
+While choosing rooms, tapping selects or deselects a room instead.
 
-- **Robot**: its status and **Ride along**. Pause, Resume and Stop are
-  in the Now bar.
-- **Room**: its size, whether the robot is in it, carpet or vent under your tap
-  while **Carpet** is on. Choose **Clean**, or, at the ringed point, **Go to this spot**,
-  [**Clean a stain**](robot-command-actions.md#clean-a-stain) or [**Edit room**](rooms.md). Links offer **Go to room**.
-- **Zone**: its kind, what the robot does there, size and rooms. **[Floor hazard](floor-hazards.md)**: its room and when first seen, also shown when you point at it.
-- **Trail point**: when the robot was there, by the robot's own clock, how far
-  into the clean that was, and **Earlier point** and **Later point** to step
-  along the path, which a ring marks. The trail's colour runs through the whole
-  clean: blue where it began, then violet, pink and orange, to yellow where the
-  robot was last. Arrowheads show the way it went. A stripe down the middle marks backing up when the robot's reported heading
-  and position agree. The trail keeps closer samples around turns, and keeps a
-  step back or aside of 2 cm or more. It leaves gaps where positions were
-  missing. Trails recorded by an earlier version have no
-  times. The robot doesn't report its cleaning mode with its position, so the trail can't
-  show vacuuming and mopping apart.
+- **Robot** opens status and **Ride along**. Drag to turn, drag vertically
+  in 3D to tilt and pinch to zoom. If location is lost, the view waits.
+  Tap **Ride along** again to restore the previous view.
+- **Room** shows size and whether the robot is there. Choose **Clean**,
+  **Go to room**, **Go to this spot**, [Clean a stain](robot-command-actions.md#clean-a-stain)
+  or [Edit room](rooms.md) when available.
+- **Zone** shows its kind, restrictions, size and rooms. A [floor hazard](floor-hazards.md)
+  shows the room and when it was first seen. **Carpet** marks rugs in brown
+  and vents, when available, in blue.
+- **Robot trail** runs from blue to yellow. Arrows show direction and a stripe
+  marks confirmed backing up. Tap a point for time, then **Earlier point**
+  or **Later point**. Missing positions leave gaps. Older trails can lack times.
+- **Live cleaning coverage** shows passes seen since tracking started.
+  Solid outlines mean vacuumed, dashed mean mopped and double mean both.
+  The trail alone can’t distinguish them. Wi-Fi takes priority over coverage.
 
-- **Ride along** keeps the robot centered. Drag with one finger to rotate the view.
-  In 3D, drag up or down to tilt. Pinch to zoom. The camera keeps your angle
-  as the robot turns. If position is lost, the view waits for a new reading.
-  Tap **Ride along** again to restore your previous view, or choose **Fit map**.
-- **Live cleaning coverage** shows new passes observed on this floor since
-  tracking began. Solid outlines mean vacuumed, dashed mean mopped and double
-  mean both. Wi-Fi takes priority when enabled. Saved maps open separately.
-- **Wi-Fi signal** colors the cells the robot surveyed in four bands: strong
-  (-55 dBm and up), good (-67 to -56), weak (-80 to -68) and very weak (below
-  -80). Cells with few or old readings are fainter. Tap or click a spot to see
-  its measured signal or a labeled estimate based on nearby readings in the
-  same room, when available. The readout shows the number and age of the
-  readings; the legend also lists summaries for surveyed rooms. Turn on the
-  robot's **Wi-Fi survey** switch first. While it's away from the dock, the
-  robot scans again 5 seconds after each scan ends, as the Matic app does. The colors are the signal the robot's own
-  radio reports near the floor, not a phone or laptop reading.
-  **Clear Wi-Fi survey** starts over, for example after you move your router.
-- **Carpet** outlines rugs and carpet in brown. If the robot also finds floor vents,
-  the layer becomes **Carpet and vents** and shows vents in blue.
+### Wi-Fi signal
 
-No-go, stair and pass-through zones show in the Matic app's colours. To add or
-remove one, see [Zones](zones.md).
+Turn on the robot’s **Wi-Fi survey** switch, then the **Wi-Fi signal** layer.
+Away from the dock, the robot starts another scan five seconds after each
+one ends. Readings reflect signal near the floor.
+
+Tap a cell for a measurement or an estimate from nearby readings in that
+room. Fainter cells have fewer or older readings. Strong starts at −55 dBm,
+good at −67, weak at −80 and very weak falls below −80. The legend summarizes
+each surveyed room. **Clear Wi-Fi survey** starts over after a router move.
 
 ## Activity
 
-**Activity** lists cleans and photo trips by day, newest first, with the last
-seven days added up at the top; choose a room to narrow it. A clean's small map
-shows vacuumed floor in teal, mopped in purple, both in navy. Tap a clean for how
-it ended, each room's result, its trail, photos from the same time and, when that
-is known, what started it: the Matic app, a schedule, the robot's button,
-voice, a gesture, Matter or another clean that took over a plan.
+Filter the last seven days’ totals and the list of cleans and trips by room.
+Teal shows vacuuming, purple mopping and navy both. Open a clean to check
+[what started it](coexistence.md), how it ended, room results and photos.
 
-Drag the trail's slider or press play to watch the clean again. The slider's
-colours are the trail's, so a colour on the map shows when the robot was there. The coloured trail
-ends at the robot, turned as it was then; the rest of the path stays faint. If a clean crossed maps, choose
-each trail by its time; **Show trail on saved map** draws it on a matching map. Home
-Assistant keeps 200 paths per robot, up to 1,200 points each. Location gaps stay visible.
+Press play or drag the slider to replay the trail. The remaining path stays
+faint. If a clean crossed maps, pick a trail by time and choose **Show trail
+on saved map**. Home Assistant keeps 200 paths per robot, up to 1,200 points each.
 
 ## Saved maps
 
-**Activity > Map history** lists saved maps by date, each
-showing one floor, read only and never where the robot is now. With three or
-more, a slider runs from **Oldest** to **Live**. **Mapped floors** appears when
-another floor is mapped. Going back to **Activity** returns to the live floor.
+**Activity > Map history** shows read-only snapshots of one floor. These
+can’t show the robot’s current position. With three or more snapshots, use
+the slider from **Oldest** to **Live**. Return to **Activity** for the live floor.
 
-Open **Settings > Maps and storage** to see how many maps you have and how
-much space they use. Tap a map’s name to rename, keep or delete it.
-Select checkboxes to work with multiple maps.
+Open **Robot settings > Maps and storage** to check usage, rename a map
+or select several maps. Home Assistant keeps up to 12 snapshots and 48 MiB
+compressed per robot across all floors, including kept and recently deleted maps.
 
-- Home Assistant saves maps on its own and replaces the oldest when it needs
-  room. **Keep** protects a map from replacement. Turn off **Automatically save maps**
-  to stop saving new snapshots. Existing maps and cleaning are unaffected.
-- A robot holds up to 12 saved maps and 48 MiB of compressed map data across
-  all its floors, counting kept and recently deleted maps.
-- **Delete** removes a map from history immediately. It still counts toward
-  storage for 24 hours. Choose **Recently deleted** from the **Saved maps**
-  menu to see when it will disappear or delete it permanently sooner.
+- **Keep** protects a snapshot when older ones are replaced. Turning off
+  **Automatically save maps** preserves existing snapshots.
+- **Delete** hides the snapshot immediately. It uses space for another
+  24 hours unless you delete it permanently under **Recently deleted**.
 
-None of this changes the robot's own map, your plans, custom areas, cleaning
-history or photos. Deleting a floor or resetting the robot's map stays in the
-Matic app.
+These changes leave the robot’s own map, plans, custom areas, history and
+photos alone. Use the Matic app to delete a floor or reset the robot’s map.

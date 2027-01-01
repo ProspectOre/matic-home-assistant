@@ -20,8 +20,7 @@ If the card isn't listed right after an update, reload the page.
   Map on that robot. Dragging on it scrolls the dashboard.
 - **The robot's status**, with **Pause**, **Resume**, **Stop** or
   **Send to dock** when one applies.
-- **Clean everything** and a **Run** button for each enabled plan. They leave
-  while the robot works, and the map uses their space.
+- **Clean everything** and a **Run** button for each enabled plan. During a clean the map expands to fill their space.
 
 With more than one robot, the card also shows its robot's name. Add one card for
 each robot.
@@ -37,8 +36,8 @@ how to close it. The card then keeps its buttons.
 | --- | --- | --- |
 | Robot | `entity` | The robot's vacuum entity. Without one the card uses your first robot. |
 | Show the map | `show_map` | Turn it off for a small card with only the controls. |
-| Show Clean everything | `show_clean_everything` | |
-| Show saved plans | `show_plans` | |
+| Show Clean everything | `show_clean_everything` | Hide the whole-floor start button on a shared dashboard. |
+| Show saved plans | `show_plans` | Show or hide the plan buttons. |
 | Plans to show | `plans` | Plan names, in the order to show them. Leave it empty for every enabled plan. With several robots the editor lists all their plans, and the card shows only its own robot's. If you rename a plan, choose it again here. |
 
 The three switches are on unless you turn them off.

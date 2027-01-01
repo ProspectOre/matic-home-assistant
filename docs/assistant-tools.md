@@ -1,100 +1,71 @@
-# Assistant and MCP tools
+# Assist and MCP tools
 
-[Documentation](README.md) · [Entities](entities.md)
+[Automation examples](automation.md) · [Entities](entities.md) · [Data sharing](privacy.md#assistant-tools)
 
-Three LLM APIs serve Assist conversation agents and Home Assistant's MCP
-server. Choose them where you set up the agent or the MCP server. Only
-administrators get tools; anyone else gets no tools and a one-line prompt to
-ask an administrator. Each tool call checks again that the caller is an
-administrator.
+To ask “Which rooms would the evening plan clean next?”, expose the vacuum
+under **Settings > Voice assistants > Expose** and choose the read-only API
+when setting up your conversation agent or MCP server. You need an administrator
+account and an agent that supports tools. The built-in sentence agent can’t
+use them.
 
-| API | Tools | Changes anything |
-| --- | --- | --- |
-| **Matic: Robot status, read-only (administrators only)** | The read tools below | No |
-| **Matic: Robot status and control (administrators only)** | The read tools and the control tools below | Starts, stops and moves the robot, resets cleaning routine progress and takes photos |
-| **Matic: Firmware research (administrators only)** | Firmware reports and research records | Writes research records only |
+## Choose access
 
-Choose the read-only API to let an agent or MCP client look but not act.
-Choose one of the first two, not both: the control API already has every read
-tool.
+| API | What it allows |
+| --- | --- |
+| **Matic: Robot status, read-only (administrators only)** | Check the robot, preview plans and look up history. |
+| **Matic: Robot status and control (administrators only)** | All read tools plus movement, cleaning, photos and progress resets. |
+| **Matic: Firmware research (administrators only)** | Read and write research records. No robot commands. Select explicitly in an MCP client. |
 
-Every tool sees only robots whose vacuum is exposed to Assist, under
-**Settings > Voice assistants > Expose**. The MCP server and conversation
-agents use the same exposure as Assist. With no robot exposed, a tool says so
-instead of answering.
+Choose one of the first two. Every call checks administrator access and
+vacuum exposure. Assist prefixes tool names with `matic_robot__`.
+After an update, reconnect clients that show old descriptions. The 0.5
+**Matic: Robot status** API is now **Matic: Robot status and control**.
+If you select several APIs, Home Assistant includes the API name in tool names.
 
-The read tools report robot status, a plan's next run, whether its saved areas
-are ready on the current map, robot-reported history, recent events, command
-activity, recent runs, the robot's own schedules and its zones
-(`MaticGetOperations`, `MaticGetPlan`, `MaticGetPlanReadiness`,
-`MaticGetNativeHistory`, `MaticGetRecentEvents`, `MaticGetActivity`,
-`MaticGetRunHistory`, `MaticGetSchedules`, `MaticGetZones`,
-`MaticGetFirmware`). `MaticGetNativeHistory` and `MaticGetRunHistory` ask the
-robot for its cleaning history; the others read what Home Assistant already
-holds.
+## Read a plan or check the robot
 
-The control tools use Matic Map's own actions and checks: `MaticRunPlan` (a
-plan name, which can be left out while the robot has one plan), `MaticCleanRooms` (up to 100 room names and one
-cleaning mode; each room keeps its saved schedule), `MaticStopCleaning`,
-`MaticResetSchedule` (mopping or vacuum rotation progress for one room or a
-whole plan), `MaticGoToRoom` (one room, using [Go to room](actions.md#go-to-room)),
-`MaticSendToSink` (the [sink refill](actions.md#sink-refill)), and
-`MaticTakePhoto` and `MaticInvestigate` (a [photo trip](photo-tours.md) to
-one room or viewpoint). When Matic Map would refuse, the tool returns the same reason
-instead. `MaticGoToRoom` and `MaticSendToSink` also refuse while the robot is
-offline, still stopping or on an unconfirmed map, and relay the action's own
-refusal, such as no saved sink location. `MaticRunPlan` and `MaticCleanRooms`
-wait five seconds for an early refusal, then report that the run started; the
-run continues after the reply. Assist agents get the read and control tools,
-prefixed `matic_robot__`, for administrators.
+| Tool | Result |
+| --- | --- |
+| `MaticGetOperations` | Status, bag observations and the same active time, duration estimate and progress shown on the map. The sample refreshes every five seconds. Pauses freeze time. Even 100% is an estimate. |
+| `MaticGetPlan` | [Next run](cleaning.md#how-a-plan-runs) in parts. Consecutive rooms share a part and each custom area has its own. |
+| `MaticGetPlanReadiness` | Whether the map and saved areas are ready for a preview. A start still checks the robot. |
+| `MaticGetSchedules` | Up to 64 robot schedules, scheduled plans and up to 14 starts in the next seven days. Excludes water refill schedules. Suggestions don’t run. |
+| `MaticGetZones` | Up to 64 zones on the current floor and their rooms, excluding carpet and hard-floor zones. |
+| `MaticGetFirmware` | [Firmware reports](firmware-intelligence.md). |
 
-`MaticGetPlan` lists the next run as legs, one per native mission: consecutive
-rooms share a leg and each custom area is its own leg. The robot usually returns to the dock after each custom area.
-`MaticGetNativeHistory` returns 5 runs by default and up to 20, with at most 64
-room results per response. `MaticGetRecentEvents` returns up to 64 events kept
-since Home Assistant started, and `MaticGetActivity` pages through up to 128
-observations at a time.
-Recent events keep room and final-state evidence separate from the
-[command and raw-state observation trail](activity-diagnostics.md).
-`MaticGetRunHistory` lists up to 20 recent runs, newest first, the same runs
-as Matic Map's history. Runs Home Assistant started say why they ended (finished,
-stopped, low battery, a robot problem, taken over by another task or lost
-contact with the robot);
-runs started in the Matic app or by a robot schedule come from the robot's
-history, and `started_by` names what the robot recorded as starting each, or
-`home_assistant` for a single clean sent from here. A run
-another task took over names what started that task in `taken_over_by` once the
-robot's history shows it. Captured stop reasons distinguish finished, stopped and
-unknown without identifying who stopped the run. The ending is separate from the outcome
-and per-room completion results. If the robot's history can't
-be read, `robot_history` is false and only Home Assistant's runs are listed.
-`MaticGetSchedules` lists the robot's weekly schedules, the plans Home Assistant
-starts on a schedule and the scheduled runs in the next 7 days (up to 14). Water refill schedules are excluded. One the robot only suggests has `suggested` set and never runs. See also the
-[robot schedules calendar](entities.md), which also excludes water refill schedules. `MaticGetZones` lists the zones on the
-current map and the rooms each one covers, except carpet and hard-floor zones.
-Both read up to 64 schedules or zones from the robot. When the robot's list
-couldn't be read, `schedules_readable` or `zones_readable` is false. No
-assistant tool changes a schedule or zone.
-`MaticGetOperations` includes current-room active time, expected duration and
-Estimated % from the same entity sample shown in Matic Map. Paused time stays
-frozen; unknown estimates stay unknown. Even Estimated 100% does not prove a
-room finished. The sample refreshes every five seconds; the tool never starts
-another clock or sends a command to read it. Missing, disabled, unavailable or
-unmatched timing stays unknown. Dust-bag observations are also available here.
+`schedules_readable` or `zones_readable` is false when the corresponding
+list can’t be read. No tool edits a zone or schedule.
 
-These tools ship with the Home Assistant integration. After installing an
-update and restarting Home Assistant, reconnect the MCP client if it retains
-the previous tool descriptions. An agent or MCP server set up with the API
-that 0.5 called **Matic: Robot status** now has **Matic: Robot status and
-control**, with the same tools. With several APIs chosen, Home Assistant names
-each tool after its API, so those tool names change with the API's name.
-`MaticGetPlanReadiness` reports only map and saved-area readiness for a
-preview; the normal robot control checks still decide whether a cleaning run
-can start.
+## Understand a past run
 
-**Matic: Firmware research (administrators only)** reads the
-[firmware intelligence inbox](firmware-intelligence.md) (`MaticGetFirmware`) and
-claims and completes research (`MaticClaimFirmwareInvestigation`,
-`MaticCompleteFirmwareInvestigation`). It writes research records only, never a
-robot command. Assist never receives it; a client such as an MCP client must
-select this API explicitly.
+- `MaticGetNativeHistory` reads five robot runs by default, up to 20 with
+  a maximum of 64 room results per response. Supply
+  [the cleaning mode](native-cleaning-results.md#history-for-assistants)
+  for matching completion flags.
+- `MaticGetRunHistory` returns up to 20 runs, newest first. `started_by` and
+  `taken_over_by` identify controllers when known. Check individual room
+  results separately from how the run ended. If `robot_history` is false,
+  only Home Assistant runs are available.
+- `MaticGetRecentEvents` returns up to 64 recent events since startup.
+  `MaticGetActivity` pages through up to 128 [command and state observations](activity-diagnostics.md)
+  at a time. It can’t show commands sent by the Matic app.
+
+## Control the robot
+
+| Tool | What to provide |
+| --- | --- |
+| `MaticRunPlan` | Plan name, optional only with a single plan |
+| `MaticCleanRooms` | Up to 100 room names and one cleaning mode. Each room keeps its cleaning routine. |
+| `MaticStopCleaning` | Robot to stop using [Smart Stop](cleaning.md#stopping-a-plan) |
+| `MaticResetSchedule` | Room or plan and the mop or vacuum count to reset |
+| `MaticGoToRoom` | One [room](actions.md#go-to-room) |
+| `MaticSendToSink` | Robot with a [saved sink location](actions.md#sink-refill) |
+| `MaticTakePhoto` or `MaticInvestigate` | One room or saved spot for a [photo trip](photo-tours.md), with a preview or an AI question |
+
+The tools apply the same checks as Matic Map. Plan and room starts wait
+five seconds for an early refusal. The robot can still be cleaning after
+the reply. Room and sink trips also require a connected robot, a confirmed
+map and no stop in progress.
+
+Only the firmware research API offers `MaticClaimFirmwareInvestigation` and
+`MaticCompleteFirmwareInvestigation`. Assist doesn’t receive them.

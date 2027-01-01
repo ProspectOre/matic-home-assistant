@@ -25,8 +25,8 @@ version that isn't listed has not been tried, which is not the same as broken.
 
 ## Automatic firmware checks
 
-After a firmware update, the integration reads 40 kinds of robot data and
-compares what comes back with the previous firmware. The **Firmware check
+After a firmware update, the integration compares the [robot’s replies](firmware-endpoint-map.md)
+with those from the previous version. The **Firmware check
 status** sensor shows the result.
 
 - A Repair appears when the same read fails repeatedly and clears once it
@@ -53,10 +53,11 @@ changed, see [firmware alerts](firmware-intelligence.md).
 - The guides and blueprints are in English only.
 - Assist can run a plan or stop only with a conversation agent that can use
   tools. Home Assistant's built-in sentence agent can't.
-- Not tried yet on real hardware: pairing a second robot to the same Home
-  Assistant, a Windows screen reader or High Contrast, restoring a full Home
-  Assistant backup, a real firmware change alert from start to finish, and
+- Real-home checks still include pairing a second robot to one host, restoring a
+  full backup, following a firmware change alert from start to finish and
   running for weeks without a restart.
+- The [Windows test](testing.md#windows-screen-reader-pilot) checks forced colors
+  and queued speech. A person still needs to try the tasks with a screen reader.
 - Going back to an earlier release needs the Home Assistant backup made before
   the update ([updating](../README.md#updating)).
 

@@ -2,8 +2,8 @@
 
 [Working alongside the Matic app](coexistence.md)
 
-Home Assistant writes these to the robot only when someone asks for
-it. What each one checks first, and how to undo it:
+Check what each change does before applying it. Deleted rooms, deleted photos
+and regenerated room labels can’t be recovered here.
 
 - **Updates and restarts.** The app offers both at any time. Home Assistant
   refuses them while the robot cleans, is paused, drives, maps or charges to go

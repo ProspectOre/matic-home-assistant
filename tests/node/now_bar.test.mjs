@@ -16,7 +16,7 @@ const host = (fields) => ({ ...ready, host: { ...ready.host, ...fields } });
 const offered = (state) => selectNowActions(state).map(({ id, enabled }) => (enabled ? id : `${id} (disabled)`));
 
 test("selectNowActions follows the Now bar table", () => {
-  // One row per robot state in docs/redesign/structure.md.
+  // Check the available actions for each state (docs/map.md#now-bar).
   const rows = [
     ["docked, idle", { ...ready, activity: "docked" }, []],
     ["cleaning", { ...ready, activity: "cleaning" }, ["pause", "stop"]],

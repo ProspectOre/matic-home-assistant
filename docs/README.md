@@ -1,82 +1,62 @@
 # Matic guides
 
-[Project overview](../README.md) · [What Home Assistant adds](features.md) ·
-[Releases](https://github.com/ProspectOre/matic-home-assistant/releases)
+[Install or update](../README.md#install) · [Pairing](hermes-pairing.md) · [Compatibility](firmware-compatibility.md) · [Privacy](privacy.md) · [Troubleshooting](troubleshooting.md)
 
-## Get more from your robot
+## Start with a clean
 
-| I want to… | Start here |
+| I want to… | Open |
 | --- | --- |
-| Rotate fairly through rooms and save per-room settings | [Plans and Smart Order](cleaning.md#saved-plans) |
-| Mix rooms and custom areas, and know when the robot docks | [How a plan runs](cleaning.md#how-a-plan-runs) |
-| Mop or deep-clean a room every few cleans | [Cleaning routine](room-schedules.md) |
-| Clean when I leave or another device triggers it | [Automations and blueprints](automation.md) |
-| Finish the current room before docking | [Smart Stop](cleaning.md#stopping-a-plan) |
-| Skip a room, clean one next or clean one again mid-clean | [Changing a running clean](queue-changes.md) |
-| Draw reusable areas | [Custom areas](cleaning.md#custom-areas) |
-| Explore the map, its layers and all four tabs | [Matic Map](map.md) |
-| Put the live map and controls on a dashboard | [Dashboard card](dashboard-card.md) |
-| Merge, split or delete a room | [Edit rooms](rooms.md) |
-| Map a new floor or room, or divide a floor into rooms again | [Map a floor](map-a-floor.md) |
-| Add or remove a no-go, pass-through, carpet or hard-floor zone | [Zones](zones.md) |
-| Hear about cords, cloth and pet waste on the floor, and pick them up first | [Floor hazards](floor-hazards.md) |
-| Build your own dashboard or use room statistics | [Entities](entities.md) |
-| Understand what actually finished | [Cleaning results](native-cleaning-results.md) |
-| Send the robot to a spot to take photos, with rooms you leave out | [Photo trips](photo-tours.md) |
-| Photograph each room of a plan before and after its clean | [Before and after photos](before-after-photos.md) |
-| Save a photo trip and run it from a button or automation | [Saved photo trips](photo-routes.md) |
-| Keep photo trips from filling the robot's storage | [Clear trip photos off the robot](clear-trip-photos.md) |
-| Clean at set times without an automation | [Schedules](schedules.md) |
-| Ask Assist about the robot or have it start a clean | [Assistant tools](assistant-tools.md) |
+| Clean while everyone is out and give waiting rooms a turn | [Set up an away plan](features.md) |
+| Pick rooms, draw a custom area or decide when to dock | [Cleaning, Smart Order and Smart Stop](cleaning.md) |
+| Mop every few cleans or limit how often a room gets cleaned | [Cleaning routines and daily limits](room-schedules.md) |
+| Start a plan, clean rooms or refill at a set time | [Schedules](schedules.md) |
+| Skip a room, move it up or clean it again | [Change a running clean](queue-changes.md) |
+| See what finished and what still needs cleaning | [Results](native-cleaning-results.md) · [Why the robot is returning](returning-from.md) |
 
-## Setup and help
+## Map, photos and robot
 
-- [Install or update](../README.md#install) and [pair the robot](hermes-pairing.md).
-- [What you need](../README.md#what-you-need), and
-  [compatibility](firmware-compatibility.md): the robot firmware checked so far
-  and known limits.
-- [Troubleshooting](troubleshooting.md): start here when something goes wrong.
-  It leads to [interrupted cleaning](activity-diagnostics.md), a
-  [Home Assistant restart during a clean](restart-recovery.md),
-  [firmware alerts](firmware-intelligence.md) and
-  [robot schedules that look wrong](native-schedule-diagnostics.md).
-- [Privacy](privacy.md): what is stored, who can see it and how to remove it.
+- [Matic Map](map.md) shows the live robot, Wi-Fi signal, past runs and saved maps.
+  [Add the map to a dashboard](dashboard-card.md).
+- [Map a floor](map-a-floor.md), [edit rooms](rooms.md) or [mark zones](zones.md).
+- [Check floor hazards](floor-hazards.md) and [care for the robot](robot-care.md).
+- [Take photos](photo-tours.md), [save a trip](photo-routes.md),
+  [compare before and after](before-after-photos.md) or [clear trip photos](clear-trip-photos.md).
 
-[Report a bug](https://github.com/ProspectOre/matic-home-assistant/issues/new?template=bug_report.yml) ·
-[Request a feature](https://github.com/ProspectOre/matic-home-assistant/issues/new?template=feature_request.yml) ·
-[Community discussion](https://community.home-assistant.io/t/matic-unofficial-local-robot-vacuum-control-map-room-plans-and-intelligent-rotation/1017684)
+## Automations
 
-## Reference for automations
+Start with a [blueprint or YAML example](automation.md).
+[Assist and MCP](assistant-tools.md) can also preview and run plans.
 
-- [Actions](actions.md), with [plan actions](plan-actions.md) and
-  [robot command actions](robot-command-actions.md).
-- [Entities](entities.md) and the [entity reference](entity-reference.md).
-- [Robot care](robot-care.md): brush roll, holiday music, updates and restart.
-- [Automation events](automation-events.md).
-- [Why the robot is returning](returning-from.md).
+| Reference | Use it for |
+| --- | --- |
+| [Actions](actions.md) · [Plan actions](plan-actions.md) · [Robot commands](robot-command-actions.md) | What to call and which fields to send |
+| [Entities](entities.md) · [Entity IDs](entity-reference.md) | Controls, room statistics and dashboard data |
+| [Events and triggers](automation-events.md) | Reacting to a room, a plan or a whole clean finishing |
+
+## When something goes wrong
+
+Check **Settings > System > Repairs**, then [find your symptom](troubleshooting.md).
+
+- [Interrupted clean](activity-diagnostics.md) · [Restart during a clean](restart-recovery.md) · [Another controller took over](coexistence.md)
+- [Unexpected schedules](native-schedule-diagnostics.md) · [Firmware alerts](firmware-intelligence.md)
+- [Report a bug](https://github.com/ProspectOre/matic-home-assistant/issues/new?template=bug_report.yml) · [Request a feature](https://github.com/ProspectOre/matic-home-assistant/issues/new?template=feature_request.yml) · [Report a security issue privately](../SECURITY.md)
+
+## Releases
+
+[Downloads](https://github.com/ProspectOre/matic-home-assistant/releases) · [0.6 upgrade guide](release-notes-0.6.0.md#before-you-update) · [Roadmap](roadmap.md)
+
+<details>
+<summary>Earlier versions and beta changes</summary>
+
+[0.5 upgrade](release-notes-0.5.0.md) · [0.5 archive](https://github.com/ProspectOre/matic-home-assistant/tree/v0.5.3/docs)
+
+0.6 [beta 1](release-notes-0.6.0-beta1.md) · [beta 2](release-notes-0.6.0-beta2.md) · [beta 3](release-notes-0.6.0-beta3.md) · [beta 4](release-notes-0.6.0-beta4.md) · [beta 5](release-notes-0.6.0-beta5.md) · [beta 6](release-notes-0.6.0-beta6.md)
+
+</details>
 
 ## For contributors
 
-Start with [Contributing](../CONTRIBUTING.md) and [Security](../SECURITY.md).
-
-| Topic | Read |
-| --- | --- |
-| How the code is organized | [Architecture](architecture.md) |
-| Sharing the robot with the Matic app | [Working alongside the Matic app](coexistence.md) and [changes on the robot](robot-changes.md) |
-| Words shown to users | [Copy style](copy-style.md) |
-| The robot's local protocol | [Robot protocol map](firmware-endpoint-map.md), [protocol notes](protocol-notes.md), [coverage](coverage-protocol.md), and the [pairing import contract](pairing-import-contract.md) |
-| Tests and what each one proves | [Testing](testing.md), the [plan run contract](e2e-contract.md), the [simulated robot](e2e-harness.md), the [installed check](installed-check.md), the [upgrade drill](upgrade-drill.md), the [map capacity lab](performance-map-lab.md) and the [map frame cost](performance-frame-cost.md) |
-| Reviews and releases | [Contributing](../CONTRIBUTING.md#changes-and-pull-requests), the [roadmap](roadmap.md), the [0.6 notes](release-notes-0.6.0.md), the [0.6 beta 1 notes](release-notes-0.6.0-beta1.md), the [0.6 beta 2 notes](release-notes-0.6.0-beta2.md), the [0.6 beta 3 notes](release-notes-0.6.0-beta3.md), the [0.6 beta 4 notes](release-notes-0.6.0-beta4.md), the [0.6 beta 5 notes](release-notes-0.6.0-beta5.md) and the [0.6 beta 6 notes](release-notes-0.6.0-beta6.md) |
-| The approved redesign, being built for 0.6 | [Redesign](redesign/README.md): [audit](redesign/audit.md), [structure](redesign/structure.md), [cleaning](redesign/cleaning.md), [map](redesign/map.md), [activity](redesign/activity.md), [Home Assistant's screens](redesign/home-assistant.md), [visual system](redesign/visual-system.md), [settings](redesign/settings.md) and [build plan](redesign/build-plan.md) |
-
-## Older records
-
-Release notes are on the
-[releases page](https://github.com/ProspectOre/matic-home-assistant/releases);
-the 0.5 upgrade steps are also [kept here](release-notes-0.5.0.md). The longer
-notes for each release up to 0.5.1, with the 0.5 test records, performance
-reports, interface specification and release candidate notes, were removed
-from this folder and remain in the
-[v0.5.3 tree](https://github.com/ProspectOre/matic-home-assistant/tree/v0.5.3/docs).
-The 0.6 map design proposals are in
-[an earlier commit](https://github.com/ProspectOre/matic-home-assistant/tree/c71361576978b4bf71dc818673cc9348987b4db5/docs).
+- [Contributing](../CONTRIBUTING.md) · [Architecture](architecture.md) · [Design](../DESIGN.md) · [Writing](copy-style.md)
+- [Changes on the robot](robot-changes.md) · [Protocol map](firmware-endpoint-map.md) · [Decoding notes](protocol-notes.md) · [Coverage](coverage-protocol.md) · [Pairing import](pairing-import-contract.md)
+- [Testing](testing.md) · [Plan behavior](e2e-contract.md) · [Simulator](e2e-harness.md) · [Installed build](installed-check.md) · [Upgrade drill](upgrade-drill.md)
+- [Map capacity](performance-map-lab.md) · [Frame timing](performance-frame-cost.md) · [Original design proposal](https://github.com/ProspectOre/matic-home-assistant/tree/de50ddce748eb68e81d435ee4f1c3606f521e053/docs/redesign)

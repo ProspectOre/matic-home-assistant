@@ -1,4 +1,4 @@
-// The Now bar (docs/redesign/structure.md): one place for the robot's status
+// The Now bar (DESIGN.md#one-map-four-tabs): one place for the robot's status
 // and for Pause, Resume and Stop, in the wide inspector, at the top of the
 // phone sheet at every detent and as the Full map pill.
 import { expect, test } from "@playwright/test";

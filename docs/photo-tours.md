@@ -1,90 +1,70 @@
 # Photo trips
 
-[Saved trips](photo-routes.md) · [Before and after a clean](before-after-photos.md) · [Actions](actions.md#photo-trips) · [Privacy](privacy.md) · [Automation blueprints](automation.md)
+[Save a trip](photo-routes.md) · [Before and after a clean](before-after-photos.md) · [Photo alerts](automation.md#ready-to-import-blueprints) · [Privacy](privacy.md#photo-links-and-sharing)
 
-`matic_robot.run_photo_tour` visits stops in order and returns up to 12 photos.
-
-- `room: Kitchen` lets Matic choose where to stop and face.
-- For one trip, an admin can send one robot a room ID and `pose` with `x` and `y` in metres, `heading` in radians and the current `map_session_key`.
-- `viewpoint: Front door` uses a saved spot: a position and a direction. For either precise option, `look_around` takes 2 to 4 photos evenly spaced around a full turn.
-
-Saved spots worked on a real robot, which faced within 1 degree of the saved direction. `look_around` has run on the simulated robot only.
-In **Photos**, tap the map to [send the robot to a spot](photo-routes.md#choose-spots-on-the-map),
-or choose **Take photo now** where the robot stands.
-If you switch tabs while choosing spots, choose **Choose a spot** to pick them up on the same
-robot and map. Going back keeps them too, until you leave Photos. The AI task, question and consent are not kept.
-**Run again** opens the last successful trip for review. On a phone held sideways where the panel is still a sheet, **Browse** jumps to the gallery filters.
-Review **Photo privacy** for exclusions, permission and the time between trips. Under **More options**, **Ask AI about each photo** takes a task
-and asks you to confirm sharing for this trip. Answers appear only while Photos stays open. **Take photo** says why it is off.
-While a trip runs, Photos lists its spots and puts each photo in its spot as it arrives.
-**Stop trip** stays on screen; leaving Photos does not stop the robot. A finished trip shows each
-photo with its AI answer and any spot it missed, then becomes one album named after the saved trip. **Compare** in
-a photo offers earlier ones from the same spot. A refused trip keeps its spots and says what to do next.
-
-Open a photo and choose **Ask AI**. This appears when an available Home Assistant AI task supports images.
-Review the task before choosing **Send photo and question**. Its provider may use the cloud.
-
-## Saved spots
-
-`matic_robot.save_photo_viewpoint` saves a named spot. Without coordinates it
-saves where the robot stands and the way it faces, so drive it there in the
-Matic app first. With `x`, `y` (metres on the map) and `heading` (degrees
-counter-clockwise from the map's x axis) it saves that spot instead. A
-spot has to be inside a room, at least 25 cm from a no-go zone or stairs,
-and not in a no-photo room. `matic_robot.delete_photo_viewpoint` removes one by name or ID.
-Both are for administrators only. Spots are kept in Home Assistant's
-private storage and erased when the robot is removed.
-
-The robot has reached a spot once it parks within 40 cm of it,
-facing within 20 degrees of the heading, in the spot's room. A robot that
-reports no heading, as on the dock, is taken to face the right way. It waits two
-seconds before the photo so it is not blurred. A spot saved on another
-floor is refused until the robot is on that floor.
+Open **Matic Map > Photos**. **Take photo now** uses the robot’s current
+position. To send it elsewhere, enable trips first.
 
 ## Set up privacy and safety
 
-Open **Photo privacy** in Matic Map's **Robot settings** or on **Photos**, or choose **Photo privacy** in the integration's settings.
-Trips are disabled until **Allow photo trips** is enabled.
-This applies to every trip, including one from an automation or assistant.
-The manual **Take photo** button does not enable trips.
+1. Open **Photo privacy** from Photos, Robot settings or the integration
+   settings. Choose the rooms where Home Assistant must never take photos.
+2. Review doorways. Exclusions check **where the robot stands**. It can
+   still see into a private room through an open door. Avoid a full turn
+   near that doorway. The Matic app has its own controls.
+3. Turn on **Allow photo trips**. This also allows automations and assistants
+   to request trips. Taking a single photo in place leaves this setting alone.
 
-Choose the rooms where Home Assistant must not take photos. The restriction
-applies to trips, saved spots and manual snapshots. With no-photo rooms
-configured, an unknown room or an unavailable map stops a snapshot; a room
-removed by remapping must be reviewed in settings before photo commands resume.
-The check is on the room the robot stands in, not what the camera sees: a photo
-from a permitted room can show a no-photo room through an open doorway, so aim
-spots away from one. A stop with `look_around` above 1 faces every
-direction, so do not use it beside a doorway into a no-photo room. These settings do not control photos requested in the Matic app.
+Exclusions apply to trips, saved spots and manual snapshots. With exclusions
+set, an unknown room or missing map blocks snapshots. If a private room
+disappears during remapping, review the list to resume photos.
 
-The minimum time between trips defaults to 15 minutes; `skip_cooldown: true`
-starts one anyway, for a trip a person asked for. Trips around a clean don't
-count. Only one trip may run per robot. It requires at least 20% battery, checks again between stops,
-and stops after 15 minutes. A cleaning or refill due soon also prevents a trip
-from starting. If a refill may be due and its time is unknown, try the trip later. If another clean or navigation takes over, the trip yields.
+Only one trip runs per robot. It needs at least 20% battery at the start
+and between stops. It ends after 15 minutes. An upcoming clean, refill or
+uncertain refill time can block a start. Trips yield to other navigation
+or cleaning.
+
+The default wait between trips is 15 minutes. Photos around a clean don’t
+count. Reserve `skip_cooldown: true` for a trip someone explicitly requests.
+
+## Take a photo
+
+1. [Choose and aim a spot](photo-routes.md#choose-spots-on-the-map) or
+   use **Add another spot** to visit several in order.
+2. Choose **Take photo**. **Stop trip** ends the trip. Leaving Photos
+   alone won’t stop the robot. A refused trip keeps your chosen spots.
+3. Open a result as it arrives. **Compare** shows earlier photos from
+   the same spot. A trip keeps its own album, including photos taken before
+   a [missed stop](photo-routes.md#missed-stops-and-failures).
+
+**Choose a spot** resumes a selection on the same robot and map after
+switching tabs. **Run again** opens the last successful trip for review.
+On a phone in landscape, use **Browse** to reach gallery filters.
+
+## Saved spots
+
+Administrators can save a spot in Photos or use `matic_robot.save_photo_viewpoint`.
+Without coordinates it saves where the robot stands and faces. For a fixed
+position, pass `x` and `y` in meters and `heading` in **degrees** counterclockwise
+from the map’s x axis. `matic_robot.delete_photo_viewpoint` removes a spot by
+name or ID. Removing the robot erases its saved spots.
+
+Choose a permitted room at least 25 cm from stairs or a no-go zone. The
+spot must be on the robot’s floor. Arrival requires the right room, a
+position within 40 cm and a heading within 20 degrees when available.
+The robot waits two seconds before taking a photo.
 
 ## Results and notifications
 
-Each photo has `photo_id`, `captured_at` and `room`. Saved spots also have `viewpoint` and `heading` in degrees.
+`matic_robot.run_photo_tour` returns up to 12 photos. Choose a room to let
+the robot pick its position or use a saved spot. For a one-time position,
+an administrator can pass one robot a room ID and `pose` with `x` and `y` in
+meters, `heading` in **radians** and the current `map_session_key`.
+For a precise position or spot, `look_around` requests two to four views
+around a turn. That option has only been tested in simulation.
 
-The action checks access to Latest photo when returning results, including partial results. Without access, a person's response omits `url`, `preview_url`, `map_url` and the AI answer or error. Automations running without a user can still receive them.
-
-By default, `url` serves a pixelated WebP mosaic of the preview or, if missing, of the full image. Set `full_resolution: true` for the full photo. The `preview_url` link always serves a preview. Use `map_url` to open Matic Map. Links in `matic_robot_photo_taken` events require a signed-in user who can see Latest photo.
-
-In Matic Map, Photos and Activity show sharp thumbnails from the original photos. Notification previews stay unchanged.
-
-See [Missed stops and failures](photo-routes.md#missed-stops-and-failures) for partial results.
-
-Signed `url` and `preview_url` links work for 24 hours without signing in. Browsers never cache the images.
-Home Assistant saves each photo to
-`matic_robot/photos/<entry id>` in its configuration folder, so links survive a
-restart. Each trip files its photos in an album of its own; other snaps go
-to the Manual album. Photos older than 30 days are removed, and the oldest go
-first once the folder passes 500 MB; the robot keeps its own copies unless you
-[clear them](clear-trip-photos.md). To delete
-a photo from the robot and Home Assistant, an administrator opens it in Matic
-Map and chooses **Delete photo**. It can't be undone. If a photo can't be written, a
-Repair names the folder and the photo is saved on the next read.
+This example sends the first available preview. Its caption uses the room
+reported for that photo, even if the robot missed the first stop.
 
 ```yaml
 actions:
@@ -102,48 +82,54 @@ actions:
          and tour.robots[0].photos[0].url is defined }}
   - action: notify.mobile_app_my_phone
     data:
-      message: Front door just now
+      message: "Photo from {{ tour.robots[0].photos[0].room }}"
       data:
         image: "{{ tour.robots[0].photos[0].url }}"
 ```
 
+- Results include `photo_id`, `captured_at` and `room`. Saved spots add
+  `viewpoint` and `heading` in degrees.
+- `url` defaults to a pixelated WebP. Set `full_resolution: true` to send
+  the original. `preview_url` always gives a preview. **Anyone with either
+  signed link can open it for 24 hours.** `map_url` opens Matic Map.
+  Links in `matic_robot_photo_taken` require sign-in and **Latest photo** access.
+- Without that access, a person’s result omits links and AI answers or
+  errors, even for partial trips. Automations without a user can receive them.
+- Photos and Activity use sharp thumbnails. [Storage limits](privacy.md#stored-data)
+  apply to the Home Assistant copies. A write failure creates a Repair and
+  the next read retries. **Delete photo** permanently deletes the photo from
+  both Home Assistant and the robot. [Clear trip photos](clear-trip-photos.md)
+  affects only the robot.
+
 ## Ask a question about a photo
 
-Pass `question` and `ai_task_entity_id` together to have a Home Assistant AI
-Task entity look at each photo. The entity must be able to generate data from
-image attachments; the integration never picks an entity or provider for you.
-It receives the full photo and your question, and its provider may send them
-outside your home. A person can ask only if they can see Latest photo. Each photo then carries `analysis`, with `problem` and
-`unclear` (the photo doesn't show enough to tell), each true or false, and a short
-`summary`. The answer is returned to the caller only: it is not added to an event,
-an entity or the log. If the AI task fails, the photo is still returned, with
-`analysis_error` instead, and the trip goes on. The copy handed to the entity is deleted.
+Open a photo and choose **Ask AI**, or use **More options > Ask AI about
+each photo** before a trip. Review the task before sharing. **The provider
+receives the full image and question and may process them in the cloud.**
+The panel keeps no consent or question for reuse. Answers disappear when
+you leave Photos.
 
-The **Matic: Photo trip on alert** blueprint sends the robot to a room or saved spot
-when a sensor turns on or an alarm goes off. Tap **Send home** to stop the trip.
-Tap the notification or **Open photo** to see the saved image. **Send robot again**
-requests another trip, even during the cooldown. The caption shows the capture
-time or AI answer. Look-around photos stay together. If the trip fails or stops,
-the notification explains why. Previews are pixelated unless you enable
-**Send the full photo**. **Time-sensitive notifications** sets time-sensitive
-delivery on iPhone and high priority on Android.
+For automations pass `question` and `ai_task_entity_id` together. Choose
+an AI Task that supports images. Each `analysis` has `problem`, `unclear`
+and `summary`. On failure, `analysis_error` accompanies the photo and the
+trip continues. Answers stay out of events, entities and logs. The temporary
+copy used by the task is deleted.
 
-Admins using Assist or MCP can request a pixelated preview with `MaticTakePhoto` or ask an AI Task entity a question with `MaticInvestigate`.
-Both run a one-spot trip with every safety check above.
+The [alert blueprint](automation.md#ready-to-import-blueprints) offers
+**Send home**, **Open photo** and **Send robot again**. The last can bypass
+the wait between trips. Time-sensitive delivery uses high priority on Android.
+[Assist and MCP](assistant-tools.md) can request one stop with `MaticTakePhoto`
+or `MaticInvestigate`.
 
 ## Stops and errors
 
-The trip requests docking when it finishes, or after an error, only while
-the robot is still parked where the trip left it. Start, Pause, Stop or Return
-to dock on the robot's Home Assistant entity ends a running trip with an error
-before it sends the robot anywhere else; photos it already took are kept. It does not send a stop
-or dock command to interrupt a task that took over. Reloading or disabling
-the integration ends a running trip the same way, and sends the robot
-nothing: a robot parked at a stop docks on its own after its ten-minute
-countdown, as it does after any Go to room. Docking is a request, not
-proof that the robot physically reached the dock.
+Arrival has a three-minute limit and a fresh photo has 40 seconds within
+the trip deadline. An unconfirmed arrival, wrong room or old image gives
+no photo. Start, Pause, Stop or Return to dock on the vacuum ends the trip.
+Photos already taken stay available.
 
-No photo is returned for an unknown or mismatched room, an old capture, or an
-unconfirmed arrival. Arrival has a three-minute limit and a new photo has a
-40-second limit within the overall trip deadline. A stop that runs into one is
-[missed](photo-routes.md#missed-stops-and-failures) or ends the trip; no photo is mislabelled.
+At the end or after an error, the trip requests docking only if the robot
+is still parked where the trip left it. Check the robot’s status to confirm
+arrival. A new task takes priority. Reloading or disabling the integration
+ends the trip without a command. A robot parked at a stop normally docks
+after its own ten-minute countdown.
