@@ -140,8 +140,10 @@ Before a pull request merges:
   current head and answer each finding with a fix or a reason.
 - A maintainer, or an agent working for one, merges. Auto-merge and force pushes stay off.
 
-The reviewer starts automatically. When a fresh pass is needed after findings
-or an eligible hold, a maintainer can comment `/review`; avoid duplicate requests.
+The in-house `prospectore-review` GitHub App is the sole reviewer. It starts
+automatically when a pull request opens or changes. Before a maintainer uses
+`/review` for an eligible retry, check the current head, base and requests.
+Do not repeat a pending or completed review of the same changes.
 
 ## Install a branch build
 
