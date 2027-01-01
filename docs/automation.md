@@ -9,9 +9,10 @@ and notification action with your own. To start a plan at set times, a
 
 ## Ready-to-import blueprints
 
-Choose a link to import the **0.6 beta 6** copy into Home Assistant. Review
-the inputs and create an automation. Use these links again if you need to
-reimport during the beta.
+These links always import the **0.6 beta 6** copies. For a stable installation,
+use the [stable blueprints](https://github.com/ProspectOre/matic-home-assistant/blob/main/docs/automation.md#ready-to-import-blueprints).
+For a newer beta, use that release’s guide. Review the inputs in Home
+Assistant before creating an automation.
 
 | Import blueprint | What it does |
 | --- | --- |

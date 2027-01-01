@@ -119,24 +119,24 @@ against the build. Follow the [copy guide](docs/copy-style.md).
 
 ## Releasing
 
-1. Get owner approval for each release. In a PR, update `manifest.json` and `pyproject.toml`, run `uv lock` and
-   write `docs/release-notes-<version>.md`. Use `0.6.0b1` for `v0.6.0-beta1`
-   or `0.6.0rc1` for `v0.6.0-rc1`. The notes filename uses the tag without `v`.
-2. Start the notes with `# Title`. Publishing points relative guide links
-   like `map.md` at that tag. Link headings through the filename, for example
-   `release-notes-0.6.0-beta1.md#before-you-update`. Release pages lack heading
-   targets. Images and code stay as written. Use an absolute image URL
-   at a commit that contains the screenshot.
-3. Before replacing a candidate, record its commit and keep its ZIP for
-   rollback. Release removes other candidate releases and tags for that
-   version. Stable tags and releases stay.
-4. Wait for Test to pass on the exact branch head from a push or manual
-   run. If the artifact expired, run Test again. Run Release on
-   `release/X.Y` or `main` for a candidate. For stable, merge the release
-   branch into `main` first and publish there.
-5. Release checks the tag, branch, version, notes and artifact. It checks
-   the ZIP digest, integration files and built panel, then attests and
-   publishes that same ZIP. Check a downloaded copy with the command below.
+1. Get owner approval for each release. In a PR, update `manifest.json` and
+   `pyproject.toml` and run `uv lock`. Use `0.6.0b1` for `v0.6.0-beta1` or
+   `0.6.0rc1` for `v0.6.0-rc1`.
+2. At every release and blueprint change, update the version label and all
+   [import links](docs/automation.md#ready-to-import-blueprints). For a beta or RC,
+   use a commit containing the intended files. Check `git diff --exit-code SHA -- blueprints`
+   and test each import. For stable, switch the links to `main` and remove the beta notice.
+3. Write `docs/release-notes-<tag without v>.md` with `# Title` first.
+   Publishing points relative guide links at that tag. Link headings through
+   the filename, like `release-notes-0.6.0-beta1.md#before-you-update`.
+   Use absolute image URLs at a commit containing the screenshots.
+4. Keep the previous candidate’s commit and ZIP for rollback. Release removes
+   older candidates and tags of that version. Stable releases and tags stay.
+5. Wait for a passing push or manual Test run on the exact head. Rerun Test
+   if the artifact expired. Run Release on `release/X.Y` or `main` for a
+   candidate. For stable, merge into `main` first and publish there.
+6. Release checks tag, branch, version, notes, ZIP digest, integration files
+   and built panel, then attests and publishes that ZIP. Check a download with
 
 ```sh
 gh attestation verify matic_robot.zip --repo ProspectOre/matic-home-assistant

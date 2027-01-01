@@ -43,9 +43,11 @@ Start in **Settings > System > Repairs**. For a clean that ended early, open
 
 ## After an update
 
-Restart Home Assistant, then open the live map. Reimport [blueprints](automation.md)
-to get the latest version. Reconnect an MCP client if its tool descriptions
-are stale. To roll back, restore your pre-update backup.
+Restart Home Assistant and open the live map. For updated blueprints, use
+the [stable list](https://github.com/ProspectOre/matic-home-assistant/blob/main/docs/automation.md#ready-to-import-blueprints)
+or the guide for the [beta you installed](https://github.com/ProspectOre/matic-home-assistant/releases).
+An older beta guide imports that beta’s copies. Reconnect MCP clients with
+stale tool descriptions. To go back, restore your pre-update backup.
 
 ## Report a problem
 
