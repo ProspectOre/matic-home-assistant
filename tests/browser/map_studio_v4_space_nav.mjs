@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-// The way between the panel's places (docs/redesign/structure.md): the
+// The way between the panel's places (DESIGN.md#one-map-four-tabs): the
 // spaces' tabs, a tab list on wide screens and a tab bar of buttons on a
 // phone, the rows of the Plans and Activity roots, and the robot's name.
 

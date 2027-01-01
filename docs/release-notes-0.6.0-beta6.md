@@ -17,6 +17,11 @@ in HACS. Keep the backup in case you need to go back.
 
 ## On the map
 
+![Matic Map showing a kitchen due for mopping, a Smart Order plan and a live cleaning queue](https://raw.githubusercontent.com/ProspectOre/matic-home-assistant/e5274068875e2cb5ce1caacb0a228b554000f794/docs/images/matic-map.png)
+
+*Choose rooms, preview a plan and follow a clean in a simulated home.*
+[Set up an away plan](https://github.com/ProspectOre/matic-home-assistant/blob/e5274068875e2cb5ce1caacb0a228b554000f794/docs/features.md) · [Browse the guides](https://github.com/ProspectOre/matic-home-assistant/blob/e5274068875e2cb5ce1caacb0a228b554000f794/docs/README.md)
+
 - **Start on the right robot.** Visit uses your current Home Assistant session.
   You don’t need to set a Home Assistant URL. Back or Cancel stops a pending
   switch, and you can keep editing a plan before leaving it.

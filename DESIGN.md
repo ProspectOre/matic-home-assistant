@@ -6,10 +6,8 @@ Someone who cleans the same rooms every day should be able to start a saved
 plan from Home. Neither task should require learning the robot's protocol.
 
 Use the [Home Assistant design guide](https://contributors.home-assistant.io/design/)
-and [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). The
-[redesign proposal](docs/redesign/README.md) records the owner's map and
-cleaning decisions. Its sketches are proposals. The [map guide](docs/map.md)
-describes the shipped navigation.
+and [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/).
+The [map guide](docs/map.md) describes the controls people use.
 
 ## One map, four tabs
 
@@ -22,6 +20,8 @@ describes the shipped navigation.
 - Plans is for reusable cleans, schedules and custom areas. A row opens the
   editor. Run starts the plan. Keep the two targets distinct and name the
   plan in the accessible label. Show what the next run will skip and why.
+  Keep the order of rooms separate from how often to mop or change vacuum
+  coverage. Make it clear when changing one room also affects other plans.
 - Photos separates capturing from the current spot from sending the robot
   somewhere. Make privacy controls available before the first trip.
 - Activity shows recorded results. Keep dates, floor and gaps in the record
@@ -69,6 +69,11 @@ the panel, the dashboard card, translations and guides. Distinguish waiting,
 no results, no access and a failed read. Explain the next step where the
 person can take it. Never show a successful result for a command that is
 still waiting for the robot.
+
+A start button names what will run and acts on the first press. Opening
+a plan, checking a route or restoring an edit must never start the robot.
+Keep Smart Stop specific to each room or custom area. Show the target the
+robot will finish and offer immediate docking while that is still possible.
 
 Protect unsaved changes. Name what will be lost before deleting or resetting
 it. Stop needs no confirmation. A stale map cannot authorize motion, and a

@@ -1,149 +1,106 @@
 # Cleaning results
 
-[All guides](README.md) · [Automation events](automation.md#events-and-observability) ·
-[Interrupted cleaning](activity-diagnostics.md)
+[Activity](map.md#activity) · [Events](automation-events.md) · [Interrupted cleaning](activity-diagnostics.md)
 
-The robot records a vacuum result and a mop result for every room it is sent
-to: **completed**, **partial**, **unattempted** or unknown, each with a
-duration. The integration counts a room as cleaned only from that record, with
-[one exception](#rooms-finished-before-a-queue-change).
+**Smart Order** considers which rooms had a turn. **Last cleaned** records
+completed work. A room the robot partly cleaned can move back in the order
+while its last completed date stays the same.
 
 ## What counts as cleaned
 
-- A vacuum-and-mop clean needs both modes completed with a duration above zero.
-  A vacuum-only or mop-only clean needs that one mode.
-- Visiting a room, docking or the whole clean ending does not mark a room
-  cleaned. A missing result does not say why a room was skipped.
-- A stop followed by docking can succeed while unfinished rooms stay due. The
-  robot can report a stopped room as completed, so a plan also checks that it
-  still owned the clean and how the clean ended
-  ([interrupted cleaning](activity-diagnostics.md)).
-- Partial or completed work changes a room's place in the rotation;
-  unattempted work does not.
+The robot records vacuuming and mopping separately. Each required mode
+must be complete with a positive duration. A vacuum-and-mop room needs both.
+Entering the room, docking or ending the run alone can’t prove completion.
 
-For completion automations, use `matic_robot_room_completed` or the room's
-**Last cleaned** sensor. The `latest_mode_results` attribute is live only and
-is not recorded.
+For automations, use `matic_robot_room_completed` or **Last cleaned**. The
+`latest_mode_results` attribute is available live only. An incomplete result
+never erases an earlier completed clean.
 
 ## Plans
 
-A plan runs in one or more parts ([how a plan runs](cleaning.md#how-a-plan-runs)):
-consecutive rooms share one and each custom area gets its own. Each room is checked against the robot's record of
-the part that plan started, so a partly finished part counts only its completed
-rooms. Each part carries an ID the plan chose, and only the robot's record
-with that ID counts. A new record the integration can't decode withholds
-credit. A record with no such ID keeps plans from starting, with
-`reason_code: native_history_incomplete`, until the robot drops it.
+Home Assistant checks each [part](cleaning.md#how-a-plan-runs) against the
+robot’s record with the matching ID. A plan must still own the clean and
+check how it ended. This matters because the robot can mark a room complete
+even after a stop. An unreadable record withholds credit. A missing task ID
+can block starts with `native_history_incomplete` until that record expires.
 
-The robot's summary of a custom area names no room or area. An area counts as
-finished when the part the plan started for it ends normally while the plan
-still owns the robot. One whose record says the robot never cleaned it, or that
-the clean was cancelled, gets no credit: `matic_robot_area_failed` fires with
-`reason_code: area_not_cleaned` and the plan goes on. A finished area updates
-that area's history, never a room's schedule. **Plan finished** reports
-`completed` when every room has a result and every area's part has ended. Its
-`reason_code` is then `all_rooms_verified`, or `all_rooms_settled` when a room
-was skipped or the robot couldn't clean a room or an area.
+A custom area has its own part. It counts when that part ends normally
+under the plan’s control. An area cancelled or never cleaned gets
+`matic_robot_area_failed` with `area_not_cleaned`. Its history is separate
+from room counts.
+
+**Plan finished** can say `completed` after every room and area has a result,
+including skips. Look for `all_rooms_verified` if every room needs to be
+confirmed. `all_rooms_settled` can include a skipped or unsuccessful stop.
 
 ## Cleans started outside Home Assistant
 
-Room **Last cleaned** and **Last clean duration** also count cleans started in
-the Matic app or by a robot schedule, when the robot reports a completed mode
-with a duration above zero. These cleans never create a plan run.
+Confirmed work from the Matic app or robot schedules updates room times
+without creating a plan run. **Count app-started cleans** also advances
+[shared cleaning counts](room-schedules.md#which-cleans-count) by default.
 
-**Count app-started cleans**, on by default in the integration's options, also
-lets them advance [shared cleaning counts](room-schedules.md).
+- Counting starts when enabled. Turning it off preserves earlier counts.
+  Creating or reconnecting a shared routine starts a new count.
+- Counts require a known source, matching floor and room, normal finish
+  and completed modes with positive durations. Reading a result again
+  or recognizing a Home Assistant start never doubles it.
+- A confirmed mop resets its count, even early. Imported work can’t confirm
+  a vacuum level or clear an explicit one-time request.
+- Each room keeps up to 1,024 completion and reset records. At the limit,
+  reset both counts to resume shared routines. Plans and history stay saved.
 
-- Counting starts when the option is turned on, with no backfill. Turning it
-  off keeps earlier counts. Creating or rebinding a shared routine starts a
-  new count.
-- A clean counts only with a known starter, matching floor and room, a finished
-  ending and completed modes with durations. Cancelled, partial and unclear
-  records never count.
-- Cleans Home Assistant started are never counted a second time this way.
-- Confirmed mopping restarts the shared mop count, even when early.
-  Imported results do not confirm vacuum coverage, so a due vacuum rotation
-  stays due. An imported result never clears an explicit one-time request.
-- Each room keeps up to 1,024 completion and reset records. Past that, progress
-  can't be confirmed and its shared routines wait until you reset both
-  room-schedule counters. Saved plans and run history are kept.
-
-History matches the robot's own IDs for the clean, the floor and the room, so a
-record from another floor never updates the active floor's rooms and a renamed
-room keeps its history. An unknown room ID never falls back to a name. Older
-records without IDs match only a unique room name on a single known floor, so
-on a home with more than one floor only records that name the active floor
-count. `statistics_source` on each sensor says which kind of match was used
-(`robot_native_mode_result_identity_match` or
-`robot_native_mode_result_room_name_match`), and
-`native_statistics_blocked_reason` says why a statistic is withheld. Reading
-history twice never counts work twice, and a newer partial clean does not erase
-an older completed one.
+History follows the robot’s clean, floor and room IDs through renames.
+Unknown room IDs never fall back to names. Older records without IDs
+need a unique name on a single known floor. With several floors the record
+must identify the active one. Check `statistics_source` for the match and
+`native_statistics_blocked_reason` for missing statistics.
 
 ## Rooms the robot could not reach or finish
 
-When a plan sends the robot to a room it cannot enter, such as one behind a
-closed door, the robot leaves it out. When it gets in but cannot cover the
-whole floor, it cleans what it can and moves on. The integration reads the
-record of the clean it started. In a record that finished, a room with every
-requested mode **unattempted** was unreachable; a room with some mode attempted
-but not every requested mode **completed** was partly cleaned. The Matic app
-shows a single-room record like either one as **Area inaccessible**. A room the
-plan took out of the queue for Smart Stop, or the owner skipped, is neither.
+| Result | Meaning | Next run |
+| --- | --- | --- |
+| **Couldn’t reach** | The robot attempted none of the requested modes. Check for a blocked doorway. | Keeps its turn. No work counts. |
+| **Partly done** | It started work but didn’t finish all requested modes. | Uses its turn. Some work can advance the [cleaning routine](room-schedules.md#understand-progress-and-results). |
 
-The room closes as **Couldn't reach** or **Partly done** without credit and
-stays due, and the plan moves on to the next room. A partly cleaned room keeps
-its turn in the rotation, as partial work always does, and counts toward its
-[room schedule](room-schedules.md#understand-progress-and-results) as the modes
-the robot started; an unreachable one gets its turn back and counts nothing. `matic_robot_room_skipped`
-fires with `reason_code: room_unreachable` or `room_partly_cleaned` and
-`cause: robot`. A run whose other rooms all completed ends `completed` with
-`reason_code: all_rooms_settled`, the same as a run with an owner-skipped room.
+Neither updates **Last cleaned**. The plan moves on and sends
+`matic_robot_room_skipped` with `cause: robot` and `room_unreachable` or
+`room_partly_cleaned`. Skips by the user and Smart Stop are separate.
 
-Any other ending still ends the plan with `reason_code: native_task_ended`: a
-clean the user or the robot cancelled, or one with no stop reason. Only a
-different active task is reported as
-`native_task_taken_over`; a robot that stops answering ends the plan with
-`connection_lost`. [Protocol notes](protocol-notes.md#cleaning-history-coverage_session_history)
-has the fields behind this. A clean that finished unseen after a pause counts too.
+Cancellations and unknown endings can close the plan with
+`native_task_ended`. A different active task gives `native_task_taken_over`.
+Lost contact gives `connection_lost`. [How the robot reports a clean](protocol-notes.md#cleaning-history-coverage_session_history)
 
 ## Rooms finished before a queue change
 
-When a clean's queue changes, the robot's record of it lists only the rooms on
-the last list it was sent. A room finished before a **Skip**, **Clean next**,
-**Clean again** or Smart Stop is in no record. A plan counts it as cleaned when
-Home Assistant saw the robot clean there, with a cleaning phase during at least
-30 unbroken seconds in the room, and then move on to the next room by itself.
-A room it only drove through doesn't count, and neither does a skipped one. If
-the record names the room, the record decides.
+The robot’s final record can omit earlier rooms after **Skip**, **Clean next**,
+**Clean again** or Smart Stop. If it still names a room, its result decides.
+Otherwise Home Assistant can count an earlier room only if it saw at least
+30 continuous seconds in that room including cleaning, then saw the robot
+move on by itself. Driving through, a skipped room or an edit in the Matic
+app earns no credit.
 
-- `matic_robot_room_completed` then carries `reason_code: cleaning_observed`, and
-  so does `matic_robot_room_reconciled` for a late record. **Last cleaned** is
-  when the robot was last seen cleaning there, and **Last clean duration** is
-  unknown until the room's next clean. Estimates don't change.
-- Home Assistant can't tell if the robot left part of such a room uncleaned.
-- A restart before the change keeps the credit, unless the robot left the room
-  during it or up to 30 seconds before. A change in the Matic app gives none.
+- Completion and late confirmation events use `reason_code: cleaning_observed`.
+  **Last cleaned** uses the last observed cleaning time. Duration stays
+  unknown until next time. Estimates stay unchanged.
+- Home Assistant can’t tell whether the robot missed part of the room or
+  confirm the vacuum level. A restart can lose credit if the robot left
+  during it or in the preceding 30 seconds.
 
 ## Durations and estimates
 
-- A room's **Last clean duration** uses the robot's work time for that room
-  when the result has it, otherwise the active time Home Assistant tracked.
-  The newest result wins, and a plan's result wins a tie.
-- The robot's own **Last clean duration** is the latest clean from start to
-  end, so it can differ from the room figures.
-- Durations are stored in seconds. Rooms show minutes and whole cleans hours by
-  default; changing the unit changes nothing else.
-- **Current room expected duration** is the median of up to the last seven
-  confirmed durations for that room with the same cleaning mode and coverage.
-  It and **Current room estimated progress** stay unknown until three exist.
-  Progress stops at 100% and never marks a room finished.
+A room’s **Last clean duration** uses the robot’s work time when available,
+otherwise the active time Home Assistant observed. The newest result wins.
+A plan wins a tie. Whole-clean duration runs from start to finish. Both are
+stored in seconds, displayed as minutes for rooms and hours for whole cleans
+by default.
+
+**Current room expected duration** uses the median of up to seven confirmed
+durations with matching mode and coverage. It and estimated progress stay
+unknown until three are available. Even 100% is an estimate.
 
 ## History for assistants
 
-The administrator-only assistant history has the same per-mode detail. Supply
-`cleaning_mode` so the completion flags and durations match the work that was
-asked for; without it the flags can be empty. A finished event keeps the
-robot's own room summary, labelled as such, beside separate vacuum, mop and
-combined completion counts. That summary does not say which mode a plan asked
-for.
+[Administrator tools](assistant-tools.md) report per-mode details. Supply
+`cleaning_mode` to get matching completion flags and durations. Without it,
+flags may be empty. The robot’s summary in a finished event is separate
+from the vacuum, mop and combined counts. It can’t tell you what a plan requested.

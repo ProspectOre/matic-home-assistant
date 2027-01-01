@@ -129,20 +129,20 @@ Callbacks alone cannot prove display rate. Reject hidden tabs, errors and statio
 
 ## Hardware measurements
 
-At `af0c5f6f` (bundle hash `ef3a9e3f755d`), the camera moved through 1.2 million
-points with all layers on. Rates are animation callbacks per second in a visible tab.
-Each view ran for 60 seconds, or 30 on the phone. Canvas sizes are backing pixels.
+Beta 6 (bundle `84add62d66f1`) ran in Chrome 159 on a Galaxy Tab A9+.
+These are frames presented per second on a 1350 × 780 canvas using synthetic
+maps. Each view ran for the time shown. No measured gap exceeded 50 ms.
 
-| Browser and device | Canvas | Points drawn | 3D | Top | Ride along |
-|---|---:|---:|---:|---:|---:|
-| Safari 27.3.1, iPhone 18 Pro | 1206×718 | 300,000 | 54.9 | 54.4 | 60.0 |
-| Chrome 159, Galaxy Tab A9+ | 1350×780 | 300,000 | 89.5 | 88.9 | 89.7 |
-| Same tablet, Maximum | 1350×780 | 1,200,000 | 60.3 | 61.2 | 89.6 |
-| Safari 27.3.1, Mac | 1288×1054 | 1,200,000 | 59.9 | 60.0 | 59.8 |
-| Headless Chromium 153, Mac with Metal | 2120×1360 | 1,200,000 | 60.0 | 60.0 | 60.0 |
+| Detail | Map points | Drawn | Seconds | 3D | Top | Ride along |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Auto | 1,200,000 | 300,000 | 60 | 89.7 | 89.7 | 89.7 |
+| Maximum | 1,200,000 | 1,200,000 | 45 | 60.0 | 60.3 | 89.7 |
+| Auto | 1,500,000 | 300,000 | 30 | 89.6 | 89.8 | 89.8 |
 
-Auto had no intervals over 50 ms on either touch device. Desktop Safari and
-Maximum on the tablet each had two. Software rendering can be much slower.
-In a four-core container, Chromium 153 with SwiftShader drew 0.9–1.2 frames
-a second in 3D and 1.3–2.1 from above at 920×680. CI limits the work per frame
-in Chromium. Repeat the device run to measure display performance after a change.
+In a separate swipe test, all 40 swipes moved the view. Across 1,200 touch
+moves, time to presentation was 10.2 ms at the median and 29 ms at p95.
+
+Browser callbacks measure a different stage. An earlier build (`af0c5f6f`)
+on an iPhone 18 Pro in Safari 27.3.1 reported 54.9, 54.4 and 60.0 callbacks
+per second on the 1.2 million point map. Software rendering can be far slower.
+Measure on the target device before drawing conclusions from CI.

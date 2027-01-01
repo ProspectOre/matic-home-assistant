@@ -3,26 +3,26 @@
 [Contributing](../CONTRIBUTING.md) · [Simulated robot](e2e-harness.md) ·
 [Plan run contract](e2e-contract.md)
 
-[Contributing](../CONTRIBUTING.md) has the commands. This page says
-what each kind of test proves, so a change gets the right one. Everything that
-runs in CI uses synthetic fixtures: no test there talks to a real robot or a
-real home.
+CI uses synthetic fixtures. A passing build can confirm behavior against
+a simulated robot. Check installation, real robot behavior and device
+usability separately.
 
 ## What runs on every pull request
 
-| Tests | Where | What they prove |
-| --- | --- | --- |
-| Python | `tests/test_*.py`, `tests/plans`, `tests/store_files` | The integration's logic; `tests/plans` holds the plan manager and managed run tests, one module per owner, and `tests/store_files` the tests that read and write real store files. A pull request needs one of them to run every line and take every branch it adds to `custom_components/matic_robot`. `tests/test_release_metadata.py` also holds versions, the documented actions and entities, and the wording of the household guides ([copy style](copy-style.md)) to what the code ships. |
-| Simulated robot | `tests/e2e` | Home Assistant, the config entry and the real client against [a simulated robot](e2e-harness.md), with nothing between them mocked. The [plan run contract](e2e-contract.md) lists the outcomes these tests hold. `test_snapshots.py` pins what the integration decides for every entity of a configured robot, and its redacted diagnostics, as plain data that reads the same on every supported Home Assistant; after an intended change, rerun it with `--snapshot-update` and review the diff. |
-| Frontend modules | `tests/node` | The build tools and the Matic Map modules that need no browser (`npm run test:build`). |
-| Browser | `tests/browser` | Matic Map, built by `npm run build:map-studio-v4`, on synthetic fixtures in Chromium, Firefox and WebKit, with emulated phone sizes (`npm run test:browser`). The shared panel fixture answers with the catalog, history, area, plan, workspace and pose messages in `tests/browser/fixtures/backend_wire.json`, which `tests/e2e/test_browser_wire.py` records from the integration on the simulated robot and fails on when they drift; `--snapshot-update` rewrites it. Tests tagged `@household` cover a home with more than one robot; `npm run test:browser:household` runs just those. |
-| [First pairing](e2e-harness.md) | `tests/live/first_setup.mjs` | Fresh setup through room selection on a phone-sized screen with a simulated robot (`npx playwright test --config playwright.pairing.config.mjs`). |
-| Live browser | `tests/live` | Matic Map and its dashboard card inside a real Home Assistant frontend paired to the simulated robot (`npx playwright test --config playwright.live.config.mjs`). |
-| Public tree | `scripts/check_public_tree.py` | No private file type, address or identifier is committed. |
+| Test | Scope |
+| --- | --- |
+| Python | Integration behavior, plans (`tests/plans`) and real storage (`tests/store_files`). Cover every new line and branch in the integration. |
+| Documentation | `tests/test_docs.py` and `tests/test_release_metadata.py` check links, labels, documented actions, entities and [copy style](copy-style.md). |
+| [Simulated robot](e2e-harness.md) | `tests/e2e` runs Home Assistant, setup and the real client against the simulator. `test_snapshots.py` covers entity data and redacted diagnostics. |
+| Frontend | `npm run test:build` exercises build tools and browser-independent modules. `npm run test:browser` runs Chromium, Firefox and WebKit. Use `npm run test:browser:household` for multiple robots. |
+| Pairing | `npx playwright test --config playwright.pairing.config.mjs` covers first setup through room selection on a phone-sized screen. |
+| Live browser | `npx playwright test --config playwright.live.config.mjs` opens the panel and dashboard card in Home Assistant with a simulated robot. |
+| Public tree | `scripts/check_public_tree.py` flags private file types, addresses and identifiers. |
 
-A passing run shows the code does what the fixtures describe. It doesn't show
-that a release was installed, that a real robot accepts a command or that a
-person can use the page on a real phone.
+`tests/e2e/test_browser_wire.py` checks that the browser’s shared messages in
+`tests/browser/fixtures/backend_wire.json` match the integration. For an
+intended fixture or snapshot change, rerun the affected test with
+`--snapshot-update` and inspect the diff.
 
 ## What runs by hand
 
@@ -83,8 +83,13 @@ and what to try. `--print` prints the URL without opening a browser, `--port`
 picks another port and `--lan` also serves the cell on the local network, for a
 real phone or tablet, until you stop the script. A banner on the page has one
 button per step of the journey. A misspelled step or setting shows an error and
-is never staged as another state. The screenshot in the project overview is
-cell `R01-C04`, so it shows a synthetic home.
+is never staged as another state.
+
+The [README](../README.md) shows three synthetic views side by side. At 402 × 874 in WebKit, open
+`/map-studio-v4-stage-frame#steps=rooms-ready&theme=light&motion=reduce`,
+then use `plan-saved-intelligent` in dark mode and `cleaning-progress` in
+light mode. Wait for `html[data-stage-ready]` before capturing each view.
+Never use a household map.
 
 `npm run audit:ux` captures every staged state at each supported width, runs
 axe on it and writes a summary under the git-ignored `tests/browser/.generated/`.
@@ -102,6 +107,6 @@ colors and that NVDA 2026.2 queues the expected phrases after real Tab and
 Insert+Tab key presses. `scripts/qualify_windows_accessibility.ps1` is the
 whole procedure.
 
-It shows that NVDA generated speech, not that anyone heard it, and it is not a
-required check. Matic Map has not passed it yet, which is why a Windows screen
-reader is listed under [known limits](firmware-compatibility.md#known-limits).
+The [beta 6 check](https://github.com/ProspectOre/matic-home-assistant/actions/runs/53090519240)
+confirmed forced colors and queued NVDA speech. It can’t tell whether
+a person heard the right words or could complete the task independently.

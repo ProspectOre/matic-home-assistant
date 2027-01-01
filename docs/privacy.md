@@ -1,143 +1,115 @@
 # Privacy
 
-[Documentation](README.md) · [Security](../SECURITY.md)
+Home Assistant talks directly to the robot over an encrypted local connection.
+This integration runs without telemetry, analytics or a maintainer cloud service.
 
-Routine control, maps, and state travel directly between Home Assistant and the
-robot over an encrypted LAN connection. The integration has no telemetry,
-analytics, or maintainer cloud service.
-
-## Recover an interrupted edit
-
-Open the same editor on the same browser profile and floor. For a new plan,
-choose **Plans → Create a plan**. For a new area, return through **Clean an area**
-or **Plans → Custom areas → New area**, whichever you used to start it.
-For a saved area, open it in **Plans → Custom areas**. Restoring a changed
-shape opens the drawing tools so you can check the outline.
-Choose **Restore draft** to review your work or **Discard draft** to remove
-the copy. Restoring never saves a plan or starts cleaning.
-
-Matic Map keeps the latest edits for each item in browser local storage for
-up to 24 hours of recovery. Copies can include names, room choices, cleaning
-settings, occupancy sensor IDs and drawn geometry. The panel checks the signed-in user, robot and
-map before offering a copy. This check does not encrypt browser storage.
-Avoid shared browser profiles for private edits. Saving or discarding clears
-the matching copy. Expired copies are removed when an editor next checks
-storage. Clearing site data removes them too.
-
-Recovery depends on available browser storage and a verified map. Private
-windows, changed maps, competing tabs and very large drafts can prevent
-recovery. A draft contains the latest shape, without its undo history.
-
-## Stored data
-
-| Data | Where it lives |
-| --- | --- |
-| Local credential, endpoint, certificate identity, and the robot's Bluetooth address | Home Assistant config entry |
-| Plans and their schedules, room preferences, cleaning routine progress, room duration history, results, custom-area geometry, and a running plan's restart checkpoint | Private integration storage |
-| Cords, cloth and pet waste on the floor | Private integration storage: kind, position and when first seen, for up to 100 items on each of 8 maps. Entities and events name only the kind, room and count; positions go to administrators in Matic Map |
-| Wi-Fi survey readings | Private integration storage; mean signal per one-foot (30 cm) map cell, up to 4,096 cells on each of 8 floors. Network names are not stored |
-| Current photographic map and saved map history | Private integration storage; the current map holds up to 4,096 pages per layer and 64 MiB of raw page data, and history is capped at 12 scenes and 48 MiB |
-| Robot camera photos | On the robot, and copied to `matic_robot/photos` in the Home Assistant configuration folder, outside `www`, for up to 30 days and 500 MB. Album, capture time, where the robot was and the clean a photo was taken for are in private integration storage; never in the Recorder |
-| Firmware endpoint summaries and research reports | Private storage, up to 52 snapshots and 8 superseded reports; sizes, hashes, and field shapes without payload values, plus any investigator's research text and public source links |
-| Activity and enabled entity states | Home Assistant Recorder, according to its configuration |
-| Command names, transport outcomes, and raw state transitions with timestamps | Last 512 observations in memory; local events follow Recorder retention |
-| Recent room, plan, firmware, and Cues events for the assistant tools | Last 64 in memory, limited to short scalar fields; cleared on restart |
-
-Room lists, Wi-Fi SSID, schedules, detailed session results, and plan history are
-live template attributes but are excluded from Recorder. Opt-in room statistics
-record room names and durations. The cleaning-finished event includes room
-results, so automations or event recording can retain them. The Cleaning run
-event entity records each run event's fields, including room and area names,
-but not Cleaning finished's room lists and durations.
-
-Bluetooth passkeys are used for one pairing attempt and are never stored.
-Custom-area coordinates are omitted from entity state, action data, events,
-and downloaded diagnostics; automations refer to areas by name.
+**Sharing a dashboard can reveal your home.** Check the robot’s **Map**
+camera and **Latest photo** image before giving others access. Protect
+backups, screenshots and notifications too.
 
 ## Map access
 
-Every Home Assistant user can open Matic Map. **A user who is not an
-administrator sees the live map too, and its 3D photo can show the inside of
-your home**: floors, furniture and belongings, with room outlines, room names
-and the robot's position. They also see the robot's status, the names of
-enabled plans and the controls listed in [Matic Map](map.md). The controls read
-Home Assistant entity states and call Home Assistant actions, so Home
-Assistant's entity permissions apply.
+Every Home Assistant user can open [Matic Map](map.md). The live 3D view
+can show belongings, room names and the robot’s location. The [dashboard
+card](dashboard-card.md) follows the same rules.
 
-The live map follows the permission of the robot's `Map` camera. To keep it to
-administrators, disable that camera under the device's entities; this also
-removes the camera from dashboards. A user whose permissions leave out the
-camera does not get the map either. The
-[dashboard card](dashboard-card.md) shows the same map under the same rule.
+| What to restrict | Where to change it |
+| --- | --- |
+| Live map | Disable the **Map** camera on the device to keep the panel’s map for administrators. This also removes that camera from dashboards. A user without camera access can’t see the map. |
+| Separate photographic map camera | Leave it disabled (the default) or restrict camera permissions. |
+| Latest and saved photos | Restrict or disable **Latest photo** (`image.matic_latest_photo`). Other users need access to this image to open saved photos. |
+| Cleaning controls | Home Assistant entity permissions apply. Hiding a map leaves status, plan names and available controls visible. |
 
-The saved-map, area, plan, queue, schedule, photo gallery, Wi-Fi, floor layer and history
-endpoints, and the workspace updates, require an administrator. The separate
-photographic map camera, a picture for dashboards, is disabled by default; if
-you enable it, Home Assistant's camera permissions govern access.
+Administrators have access to map history, plans, queue details, schedules,
+the gallery, Wi-Fi data and floor layers. Map and photo responses tell browsers
+not to cache them. Reloading keeps the stored maps.
 
-Map responses are not browser-cached. An ordinary reload preserves the local
-map store; removing the integration deletes it.
+### Photo links and sharing
 
-`image.matic_latest_photo` shows pictures the robot took inside your home.
-Every Home Assistant user who can see entities can open it; disable the entity
-if that is not wanted. Saved photos follow that entity: a user who isn't an
-administrator can open one only while they can see it. Browsers never cache
-them. A photo trip returns links signed for 24
-hours, unless the person who ran it can't see that entity. Each opens one
-photo without signing in, so notifications can show
-it; anyone holding such a link can open that photo until it expires. Home Assistant backups may include
-credentials, plans, maps and saved photos—protect backups and screenshots
-accordingly. Removing the robot erases its saved photos, photo spots and photo trips.
+- **Anyone with a signed photo link can open that photo for 24 hours**
+  without signing in. Trip links are returned only when the person requesting
+  them can access **Latest photo**. Automations running without a user can
+  also receive links. Notification previews default to pixelated images.
+- [Photo trips](photo-tours.md#set-up-privacy-and-safety) start off. Excluded
+  rooms block trips, saved spots and snapshots from Home Assistant. A camera
+  in another room can still see through an open door. The Matic app has its
+  own controls.
+- An administrator can delete an individual photo from Home Assistant and
+  the robot. [Automatic cleanup](clear-trip-photos.md) deletes older trip
+  photos only from the robot and starts off. Backups may retain copies.
 
-[Photo trips](photo-tours.md) need explicit opt-in and defaults to pixelated
-notification previews. Configured no-photo rooms block photo trips, saved spots and manual
-snapshots requested through Home Assistant. They do not control the Matic app
-or remove existing photos from the robot. An administrator can delete one photo
-at a time from the robot and Home Assistant in Matic Map; a Home Assistant
-backup can still hold it. **Clear trip photos off the robot**, off until you turn it
-on, deletes [older trip photos](clear-trip-photos.md) from the robot only.
+## Stored data
+
+| Where | What’s kept |
+| --- | --- |
+| Home Assistant config entry | Pairing credential, network address, robot certificate identity and Bluetooth address. The one-time code is never stored. |
+| Private integration storage | Plans and schedules, room preferences, progress, results, durations, areas and the current plan’s restart data. |
+| Floor hazards | Kind, position and first sighting for up to 100 items on each of 8 maps. Only administrators see positions. Events and entities give kind, room and count. |
+| Wi-Fi survey | Mean signal per 30 cm cell, up to 4,096 cells on each of 8 floors. The survey stores no network names. |
+| Maps | Up to 4,096 pages per layer and 64 MiB of raw data for the current map. [Saved maps](map.md#saved-maps) share a 12-map, 48 MiB limit. |
+| Photos | Robot originals and a copy in `matic_robot/photos` outside `www`, up to 30 days and 500 MB. Private storage holds album, time, position and related clean. |
+| Firmware | Up to 52 summaries and 8 older reports. Sizes, hashes and field shapes, plus research text and public links. No raw values. |
+| In memory | The last 512 command and state observations with times and outcomes. Assistant tools also keep 64 recent events with short fields until restart. |
+
+Home Assistant Recorder keeps enabled entity states and events according to
+your settings. It excludes the live room lists, Wi-Fi network name, schedules,
+detailed results and plan history. Opt-in room statistics record names and
+durations. The **Cleaning run** entity can record room and area names.
+Automations or event recording can retain **Cleaning finished** results.
+
+Custom-area coordinates stay out of entity state, action data, events and
+diagnostics. Automations refer to the saved area by name.
+
+## Recover an interrupted edit
+
+Return to the same browser, account, robot, floor and editor. For a new plan
+use **Plans > Create a plan**. For a new area reopen **Clean an area** or
+**Plans > Custom areas > New area**, whichever you used. Open existing areas
+in **Plans > Custom areas**.
+
+**Restore draft** opens the last edit for review without saving or starting
+a clean. A shape has no undo history. Saving or choosing **Discard draft**
+removes the copy. Clearing site data removes all local drafts.
+
+Drafts can include names, rooms, settings, sensor IDs and outlines.
+**Browser storage is unencrypted.** Avoid shared browser profiles for private
+edits. Recovery lasts up to 24 hours. Editors remove expired copies on the
+next storage check. Private windows, map changes, competing tabs, very
+large edits or lack of storage can prevent recovery.
 
 ## Assistant tools
 
-The [assistant and MCP tools](assistant-tools.md) are offered only to
-administrators. Their results include robot, plan, room, and area names,
-cleaning history, and command activity, but no map geometry or area
-coordinates. Results go to the conversation agent or MCP client you connect; if
-that agent runs in the cloud, they leave your network.
+[Assist and MCP tools](assistant-tools.md) require an administrator.
+Robot, room, plan and area names, recent activity and cleaning history can
+go to the connected agent or client, including cloud providers. Map geometry
+and area coordinates stay local. [Ask AI](photo-tours.md#ask-a-question-about-a-photo)
+can send a full photo and question to the provider you select.
 
 ## Matic Cues
 
-The integration receives Cues status and intent categories, not transcripts,
-audio, video, person identity, or pointing coordinates.
-
-Enabling Cues activates Matic's separate voice processing. Matic says wake-word
-and gesture detection run on the robot; audio after the chime is sent to Gemini.
-Read [Matic's voice-data explanation](https://maticrobots.com/blog/how-your-voice-data-is-handled).
-The integration offers no recording, clip-sharing, or clip-deletion controls.
+The integration receives status and command categories. It receives no
+audio, video, transcripts, person identity or pointing coordinates. It has
+no recording or clip controls. Matic says detection runs on the robot and
+audio after the chime goes to Gemini when Cues is enabled.
+[Matic’s voice data policy](https://maticrobots.com/blog/how-your-voice-data-is-handled)
 
 ## Diagnostics
 
-**Download diagnostics** (Settings > Devices & services > Matic (Unofficial) >
-⋮ on the robot's entry) creates a report only when requested. It contains
-software/protocol versions, state and error codes, counters, endpoint/map
-health, the pairing method, a check that the running code matches the
-installed integration files, and the bounded
-[command and state observation trail](activity-diagnostics.md).
-Observations contain no command payloads or exception messages.
-The report omits credentials, addresses, serials, certificate identity, names,
-room/map content, Wi-Fi identities, schedules, and detailed cleaning history.
+From **Settings > Devices & services > Matic (Unofficial)**, open the robot
+menu and choose **Download diagnostics**. The report contains versions,
+state and error codes, counters, connection and map health, pairing method,
+a running-code check and [recent observations](activity-diagnostics.md).
 
-Home Assistant adds the texts of three saved Repairs while they are open: changed
-custom areas, removed 0.5 entities and a firmware problem. On Home Assistant 2027.1 and
-later, names, entity IDs and links to your automations are left out of them. Earlier
-versions include them.
-
-Review any report before sharing it.
+It omits pairing secrets, addresses, serials, device certificate identity,
+map contents, Wi-Fi names, schedules, detailed history, command contents
+and exception messages. **Review it before sharing.** Home Assistant can
+add open Repairs about changed areas, removed 0.5 entities and firmware.
+Versions before 2027.1 can include names, entity IDs and automation links
+in those Repairs.
 
 ## Removing the integration
 
-Deleting the config entry stops access and removes its credential, plans,
-areas, map stores, and firmware history from Home Assistant. Backups may retain
-older copies. Deletion does not revoke the credential on the robot: no verified
-per-user revocation action is available. Contact Matic support if revocation is
-needed.
+Deleting the robot removes its connection, pairing credential, plans,
+areas, maps, saved photos, spots, trips and firmware history from Home
+Assistant. Backups may retain copies. Contact Matic support to revoke
+the pairing on the robot itself.

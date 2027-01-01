@@ -1,6 +1,6 @@
 import type { Workflow, WorkspaceIntent, WorkspaceState } from "./contracts";
 
-/** The panel's four places (docs/redesign/structure.md). */
+/** The panel's four places (DESIGN.md#one-map-four-tabs). */
 export type Space = "home" | "plans" | "photos" | "activity";
 
 export const SPACE_ROOT: Readonly<Record<Space, Workflow>> = { home: "none", plans: "plans", photos: "photos", activity: "runs" };

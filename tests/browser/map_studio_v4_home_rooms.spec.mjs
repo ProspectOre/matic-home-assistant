@@ -875,7 +875,7 @@ test.describe("the plan card", () => {
 });
 
 // View and Layers stay with the map; Map display and numeric zoom live in
-// Robot settings, as defined in docs/redesign/settings.md.
+// Robot settings (docs/map.md#map-options).
 const canvasOf = (gallery) => gallery.locator("matic-map-canvas-v4");
 const viewButton = (gallery) => canvasOf(gallery).getByRole("button", { name: "Map options", exact: true });
 const viewPanel = (gallery) => canvasOf(gallery).getByRole("group", { name: "View", exact: true });

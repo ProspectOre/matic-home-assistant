@@ -10,7 +10,7 @@ import { activeSpace, spaceOf } from "./spaces";
 import type { WorkspaceStore } from "./state";
 
 /**
- * A link into the panel (docs/redesign/structure.md): `#home`, `#plans`,
+ * A link into the panel (DESIGN.md#one-map-four-tabs): `#home`, `#plans`,
  * `#plans/{id}`, `#photos`, `#activity`, `#activity/{run id}`, `#room/{id}` or
  * `#robot/{entry id}`. Repairs, the device page and the dashboard card open them. The review stage's `#w=…&h=…&step=N` is none.
  */

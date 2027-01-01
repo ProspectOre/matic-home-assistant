@@ -1,124 +1,92 @@
 # Working alongside the Matic app
 
-Matic in Home Assistant shares the robot with the Matic app, the robot's
-button, voice, gestures, Matter and the robot's own schedules. These rules keep
-the two sides from fighting. Every change that reads robot state or sends a
-command follows them, and its pull request says which rules it touches.
+Keep the Matic app for setup and mapping. It shares the robot with Home
+Assistant, Matter, voice, gestures, the robot’s button and its schedules.
+If a plan ends unexpectedly, open **Matic Map > Activity** and select the run.
 
-## The robot holds the truth
-
-Rooms, zones, schedules, settings and maps are read from the robot, as it pushes
-them or on a heartbeat. Home Assistant keeps no copy that could override them.
-When the floor plan or room set changes in the app, saved plans follow a room
-that came back under a new ID with the same name. Rooms with no clear
-replacement are reported, as custom areas already are.
+Code that reads robot state or sends a command must follow these rules.
+Name the rules affected in the pull request.
 
 ## Who started or stopped a clean
 
-The robot records what started each clean (the app, a schedule, the button,
-voice, a gesture, Matter or Atrium) and why it ended. The Cleaning finished
-event (`started_by`), the cleaning sessions sensor (`latest_started_by`) and
-Matic Map's Activity show what started it. The robot records a clean Home
-Assistant sent as the app's, so those are recognized by the ID Home Assistant
-gave them and read `home_assistant`. The robot picks the ID of a **Clean
-again**, so that one shows the robot's record. They show the stop reason as
-`finished` or `stopped`, the two values matched to known runs; anything else
-reads `unknown`. Giving up on a spot is also recorded as `stopped`. Who stopped
-a clean, and the other reasons such as a schedule
-replacing the task, wait for their own captures. Field numbers come from the
-decompiled app and captures, never from guesses.
+Activity, the **Cleaning finished** event (`started_by`) and the cleaning
+history sensor (`latest_started_by`) show what started the clean when known.
+The robot groups Home Assistant starts with app starts. Home Assistant
+recognizes the IDs it sent and marks them `home_assistant`. The robot picks
+the ID for **Clean again**, so that clean uses the robot’s own record.
+
+`finished` and `stopped` describe how the clean ended. A robot that gave up
+on a spot can also report `stopped`. A stop alone doesn’t identify who
+pressed it. Other reasons appear as `unknown`.
 
 ## A plan gives way
 
-A managed plan owns the robot only while it runs. If the app, voice, the button
-or a native schedule starts, stops or replaces its task, the plan ends as taken
-over, including when a native schedule replaces the task. It never sends
-another command to win the robot back. The plan saves which robot task was
-its own. Once the robot's history holds a different task that began during
-the plan and outlasted it, Activity and the assistant's run history name what
-started that task. A Stop that starts no new task names nothing.
+If another controller replaces or stops the task, the plan ends. It won’t
+try to take the robot back. Activity can identify a replacement once robot
+history shows a different task that began during the plan and outlasted it.
+[Investigate an interrupted clean](activity-diagnostics.md).
 
-A robot that stops answering, or whose current task can't be read, ends the
-plan as connection lost, not taken over. A different active task is still a
-take-over, and so is an answer without the started task during the readback
-right after a room is sent. The plan never sends a command to a robot it
-can't read, and credits no room it couldn't verify. How long it waits depends
-on where the plan is:
+| What Home Assistant sees | What the plan does |
+| --- | --- |
+| No reply before sending a room | Check three times, a second apart. Skip sending the command if all fail. |
+| A reply without the expected task just after sending | Allow up to ten seconds for it to appear, then end as taken over. |
+| No confirmation that cleaning started | Apply the start timeout. |
+| Lost contact after starting, even while paused, charging or returning | Allow up to two minutes to reconnect within the completion timeout. Continue only with the same task. |
+| A gap between rooms | Allow up to 12 minutes to settle, with the same two-minute limit on lost contact. |
 
-- Before a room is sent, it reads the robot's task three times, a second
-  apart. If none of those reads is answered, the room isn't sent.
-- Right after a room is sent, it waits up to 10 seconds for the robot to show
-  the task it started. If the robot answers without showing that task, the
-  plan ends as taken over.
-- Until the robot reports that it started, the plan's start timeout applies.
-  Once it has, even during a read of its task, a robot that stops answering
-  gets the reconnect window below even if the start timeout runs out
-  meanwhile; a robot that answers without confirming its task still ends at
-  the start timeout.
-- Once the task has started, including while the robot returns, pauses or
-  charges, it waits as long as [restart recovery](restart-recovery.md) waits
-  to reconnect, two minutes, within the room's completion timeout. It goes on
-  if the robot comes back with the same task.
-- Between rooms, while the plan waits up to 12 minutes for the robot to
-  settle before the next one, a silent robot gets the same two minutes. The
-  next room isn't sent, unless the robot refused it on the way home and may
-  have taken it after all. The plan keeps the rooms it verified.
+A lost connection is recorded separately from a takeover. Never send a
+command when the plan can’t read the current task. Credit only rooms the
+plan verified. [Restart recovery](restart-recovery.md) explains how to
+check a command that may already have reached the robot.
 
 ## No conflicting commands
 
-Motion commands go out only when the robot is free or Home Assistant holds the
-task, under the existing command leases. The robot sends no acknowledgement for
-user commands (the app's acknowledged-command call is unused), so Home Assistant
-confirms a command by the state it reads back. At the end of a plan, **Return
-to the dock when finished** sends DOCK only when the robot is away from the
-dock and not already heading there. When the last state it pushed shows it
-away, Home Assistant reads its state again first; if that read fails, the
-pushed state decides. [Queue changes](queue-changes.md)
-act on the robot's own queue. The guide describes their confirmation and
-physical-test limits.
+Use the command lease for movement. Send a command only if the robot is free
+or Home Assistant owns the task. The robot doesn’t acknowledge commands, so
+read its state to confirm the result. **Return to the dock
+when finished** avoids a second dock command if the robot is already there
+or heading back. [Queue changes](queue-changes.md) affect the current clean.
 
-## Writes are explicit, checked and reversible
+## Changes on the robot
 
-An administrator can rename the robot, a floor or a room, edit rooms, delete a
-photo, add and remove no-go, pass-through, carpet and hard-floor zones, and add, change,
-turn on or off or remove a cleaning or refill schedule, from Matic Map. Home
-Assistant writes these only from that direct action, never from an automation,
-with one exception an administrator turns on: [clearing trip
-photos](robot-changes.md). None of the app's write commands carries a revision
-or confirmation, so after each write Home Assistant reads the data back, for up
-to 45 seconds with photos, and reports a write that does not show up as not
-confirmed. It never sends one twice. Deleting a map, deleting a floor, factory
-reset and shutting down stay in the app.
+Always use the robot’s current rooms, zones, maps, schedules and settings.
+Never overwrite them with a cached copy. After a map edit, a same-name
+room can reconnect to a saved plan. Check [Repairs](troubleshooting.md#the-robot-and-the-map)
+for missing rooms and areas.
 
-[Changes on the robot](robot-changes.md) says what each one checks, and how to
-undo it.
+- Require a direct administrator action in Matic Map to rename a robot,
+  floor or room, [edit rooms](rooms.md), [change zones](zones.md), delete
+  a photo or add, edit, enable, disable or remove a cleaning or refill
+  schedule on the robot.
+- Never let automations make these edits. The only exception is automatic
+  [trip photo cleanup](clear-trip-photos.md), which an administrator must
+  explicitly enable.
+- Send each edit **once**. Read the data back to confirm it, allowing up
+  to 45 seconds for photo deletion. If the change doesn’t appear, report
+  it as unconfirmed. Never resend the write.
 
-## Native schedules and plans don't collide
+**Deleting a room or photo can’t be undone.** Review
+[what each change affects](robot-changes.md). Use the Matic app to delete
+a floor, reset the robot’s map, shut down or factory reset.
 
-The schedules calendar shows the robot's own runs and the plans Home Assistant
-starts. Home Assistant never edits or turns off a native schedule as a side
-effect of anything else.
+## Schedules
 
-A scheduled plan never replaces a clean that is under way or paused, whoever
-started it, and lets a robot schedule set for the same couple of minutes go
-first. It starts once the robot is free, or is skipped after an hour.
+Never create, change, disable or delete a robot schedule as a side effect
+of another action. Home Assistant keeps its plan schedules separately.
 
-The robot starts its schedules on its own clock. When its time zone gives a
-different local time than Home Assistant's at any point in the coming year,
-Home Assistant raises a Repair, and clears it once the two match. Two names for
-the same clock, such as `US/Pacific` and `America/Los_Angeles`, count as a
-match. Changing the robot's time zone stays in the app.
+Robot schedules run on the robot’s clock. A scheduled Home Assistant plan
+waits for a clean already running or paused, and gives a robot schedule
+within two minutes priority. After an hour it skips the start.
+[Schedules](schedules.md) explains overlaps and missed starts.
 
-## Shared words
+If the two clocks differ at any point in the coming year, Home Assistant
+raises a Repair. Set the robot’s time zone in the Matic app. Different
+names for the same local time, including daylight saving changes, are fine.
 
-Use the app's names for rooms, floors, modes and coverage: Vacuum, Mop, Vacuum
-and mop; Quick, Optimal, Heavy duty. App 1.181 renamed the VACUUM mode to SWEEP;
-values written by either side read the same.
+## Firmware changes
 
-## Protocol drift is visible
-
-The app's protocol list stops at version 27 while current firmware reports 28.
-The [firmware compatibility checks](firmware-compatibility.md) raise a Repair
-when a field Matic uses changes, and each new collection goes into the
-[endpoint map](firmware-endpoint-map.md) with the protocol version it was seen
-on.
+Use the app’s names for rooms, floors, cleaning modes and coverage. Read
+both Vacuum and Sweep as vacuuming. Verify fields against the app and
+robot captures. Record each new collection and its observed version in the
+[protocol map](firmware-endpoint-map.md). If a firmware change repeatedly
+breaks a read, [firmware checks](firmware-compatibility.md) raise a Repair.

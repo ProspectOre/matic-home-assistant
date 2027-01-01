@@ -1,4 +1,4 @@
-// Choosing rooms (docs/redesign/cleaning.md): Cancel and Clean sit together at
+// Choosing rooms (docs/cleaning.md#one-time-cleaning): Cancel and Clean sit together at
 // the bottom, and the composer leads with the count, one settings row, Save as
 // plan in words and the rooms.
 import { chooseFrequency } from "./map_studio_v4_frequency.mjs";

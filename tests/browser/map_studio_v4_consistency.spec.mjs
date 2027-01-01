@@ -1,7 +1,7 @@
 // One rule each, on every screen: the status card in one place, one Clean bar
 // style, a problem said once, a turned-off plan that turns
 // on where it is shown, a draft offered where it resumes, a saved map that
-// opens, and the body type on buttons and rows (docs/redesign/visual-system.md).
+// opens, and the body type on buttons and rows (DESIGN.md#appearance).
 import { expect, test } from "@playwright/test";
 import { GALLERY_TAG, loadGallery, settleWorkspace, snapshot } from "./map_studio_v4_gallery.mjs";
 import { patchState } from "./map_studio_v4_gallery_fixture.mjs";

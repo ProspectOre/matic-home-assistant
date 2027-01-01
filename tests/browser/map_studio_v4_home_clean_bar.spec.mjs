@@ -1,4 +1,4 @@
-// The Clean bar (docs/redesign/cleaning.md): Home's ways to start a clean,
+// The Clean bar (docs/cleaning.md#one-time-cleaning): Home's ways to start a clean,
 // under the Now bar. Clean everything runs the managed room sequence over
 // every room on the robot's floor (ruling C-1); Choose rooms opens the
 // composer, and Clean an area opens a one-time map drawing.

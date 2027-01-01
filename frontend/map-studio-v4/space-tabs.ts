@@ -5,7 +5,7 @@ import type { Space } from "./spaces";
 type Translate = (key: string, fallback: string) => string;
 
 /**
- * The four spaces (docs/redesign/structure.md). A phone gets a tab bar of
+ * The four spaces (DESIGN.md#one-map-four-tabs). A phone gets a tab bar of
  * buttons with the current one marked as the page; a wide screen gets a
  * segmented tab list under the Now bar. A tab adds no history entry of its
  * own: the browser's entries follow the place each space shows

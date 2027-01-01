@@ -43,20 +43,26 @@ installed now.
 
 ## Running it
 
-Run it from the repository's virtual environment on a machine that can reach the host, with the tag
-fetched locally (`git fetch origin tag v0.6.0-beta1`) and the release's zip, the file HACS installs
-(`gh release download v0.6.0-beta1 --pattern matic_robot.zip`):
+Keep the ZIP and receipts private. Run these commands from the checkout. Set `HA_TOKEN`
+in your environment and `TAG` to the exact tag on the [release page](https://github.com/ProspectOre/matic-home-assistant/releases).
+The example checks the version already installed, without a backup or restart.
 
 ```sh
-HA_TOKEN=... .venv/bin/python scripts/installed_check.py v0.6.0-beta1 \
-  --zip matic_robot.zip \
+tag="${TAG:?Set TAG to the approved release tag}"
+private_dir=$(mktemp -d)
+git fetch origin tag "$tag"
+gh release download "$tag" --pattern matic_robot.zip --dir "$private_dir"
+.venv/bin/python scripts/installed_check.py "$tag" --skip-install \
+  --zip "$private_dir/matic_robot.zip" \
   --url http://homeassistant.local:8123 \
-  --receipts /path/to/private/receipts \
-  --ssh homeassistant \
-  --aspenos "node /path/to/home-mcp/src/bridge.mjs"
+  --receipts /path/to/private/receipts
 ```
 
-Add `--physical --room Kitchen` for the physical steps.
+Use `--ssh` for the host file check and `--aspenos` for the MCP bridge.
+To install a published candidate, remove `--skip-install` only after
+the owner approves backup, installation and restart. Physical checks
+require separate approval for the robot, room and sink trip. Add
+`--physical --room Kitchen` only for that supervised run.
 
 ## Checking an unpublished candidate
 
@@ -65,7 +71,7 @@ Before beta publication, install the reviewed commit only after the owner's appr
 by their full commit ID:
 
 ```sh
-HA_TOKEN=... .venv/bin/python scripts/installed_check.py \
+.venv/bin/python scripts/installed_check.py \
   --commit FULL_REVIEWED_COMMIT_ID --zip matic_robot.zip --skip-install \
   --url http://homeassistant.local:8123 \
   --receipts /path/to/private/receipts --ssh homeassistant

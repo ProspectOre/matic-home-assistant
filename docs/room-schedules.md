@@ -1,46 +1,34 @@
-# Cleaning routine
+# Cleaning routines and daily limits
 
-[Cleaning guide](cleaning.md) · [Plan actions](plan-actions.md#cleaning-routine-and-smart-stop) · [How the robot confirms results](native-cleaning-results.md)
+[Plans](cleaning.md) · [Plan actions](plan-actions.md#cleaning-routine-and-smart-stop) · [Results](native-cleaning-results.md)
 
-A cleaning routine controls **what the robot does each time it cleans**. To start a
-clean at a particular time, schedule the plan in Home Assistant.
+A **schedule** sets [when to start](schedules.md). A **cleaning routine**
+decides what a room needs on each clean. A **daily clean limit** caps how
+many times Home Assistant cleans that room in a day.
 
 ## Choose a cleaning routine
 
-In **Plans > Rooms**, open a room, choose its cleaning mode and vacuum coverage,
-then open **Cleaning routine**.
+In **Plans**, open a plan, then a room under **Rooms**. Set its usual mode
+and coverage. Open **Cleaning routine** and choose which work to add.
 
-| Choice | If you set mopping to every third clean |
+| To do this | Choose |
 | --- | --- |
-| **Shared across plans** | Two cleans in the morning plan and one in the evening plan trigger mopping on the third clean if both plans share this routine. |
-| **This plan only** | The robot mops on this plan’s third clean. Cleans in other plans don’t advance its count. |
+| Mop every third clean | **Vacuum**, then **Mop every few cleans** and 3. Choose any number from 2 to 100. |
+| Mop every time | **Vacuum and mop**, or **Mop** for mopping alone. |
+| Vacuum more thoroughly every other clean | Use **Optimal** normally. Under **Vary vacuum coverage**, choose **Heavy duty** every 2 cleans. Any coverage can repeat every 1–100 cleans. |
+| Keep the same settings every time | **This plan only**, with both options off. |
 
-For the same clean every time, choose **This plan only** and leave both options off.
-To share the cleaning routine for Kitchen, open Kitchen in another plan and choose
-**Cleaning routine > Shared across plans**. Review what’s due and save.
-The second plan keeps Kitchen’s current count. Reopen the plan to edit the
-shared routine. The editor names other affected plans below the controls.
-Open **Which cleans count?** for the full list.
-
-- **Mop every few cleans** adds mopping every 2 to 100 cleans. Choose **Vacuum**
-  as the usual mode. To mop every time, use **Vacuum and mop** instead.
-- **Vary vacuum coverage** sets **Quick**, **Optimal** or **Heavy duty** coverage
-  every 1 to 100 cleans. New rules start at Heavy duty every second clean.
-  Choose a different level from the room’s usual coverage to alternate between them.
-
-Choosing **Mop** or **Vacuum and mop** replaces occasional mopping for this plan.
-**Mop** also removes vacuum rotation. If a shared rule conflicts, the room
-switches to plan settings without changing other plans. Switch back before
-editing frequency or saving to restore the previous rules.
-**Due next clean** means the work will be included on the next eligible run.
+**Mop** turns off vacuum rotation. Both mopping modes replace occasional
+mopping. If the mode conflicts with a shared rule, the room switches to
+plan settings and leaves other plans alone. Switch back before editing
+the frequency or saving to restore the previous rules.
 
 ### Example — Kitchen
 
-Kitchen normally uses **Vacuum · Optimal**. Set mopping to every third clean
-and Heavy duty to every second clean. Starting at zero, six successful runs
-using the requested settings look like this.
+With the first and third choices above, starting from zero, six confirmed
+cleans look like this.
 
-| Clean | Vacuum coverage | Mop |
+| Clean | Vacuum | Mop |
 | --- | --- | --- |
 | 1 | Optimal | No |
 | 2 | Heavy duty | No |
@@ -49,101 +37,88 @@ using the requested settings look like this.
 | 5 | Optimal | No |
 | 6 | Heavy duty | Yes |
 
-A confirmed mop restarts the count, even on a mop-only run.
-For example, if the second clean includes a confirmed mop, the next mop is due
-on clean five. The vacuum count continues separately. A vacuum-only clean
-cannot clear a due mop.
-
-## Which cleans count?
-
-| Start | Applies due work? | Advances the shared count? |
-| --- | --- | --- |
-| Saved or automated plan using the shared routine | Yes | Yes |
-| Customized or fixed plan | Uses its own settings | No |
-| Matic Map > Clean everything or Choose rooms | Yes, by default | Yes |
-| Choose rooms with **Use shared routines** off | Uses your selection | Yes, for compatible confirmed work |
-| Matic app, app schedule or robot controls | Uses its own settings | Only confirmed room cleans with **Count app-started cleans** on |
-| Home Assistant room sequence | Only when requested | Only when tracking is enabled |
-| Custom area | No | No |
-
-**Count app-started cleans** is on by default. Change it in Matic Map's
-**Robot settings**, or in the integration's settings. It counts eligible results from
-activation onward, not earlier cleans, and does not change what the Matic app or robot
-requests. An imported clean can advance the count, but does not confirm a vacuum coverage level. A due Heavy duty
-pass therefore stays due until a tracked run confirms it.
+An early confirmed mop on clean 2 moves the next mop to clean 5. The vacuum
+count continues separately. **Due next clean** means the next eligible run
+will request that work.
 
 ## Choose where progress is shared
 
-Joining a shared routine requires a live map and keeps the room’s progress.
-Switching from shared to **This plan only** starts a separate count at zero. Other plans keep their progress.
-**More > Delete shared routine** removes the room’s rules and counts for all listed plans
-and one-time cleans. Private rules and cleaning history stay intact.
-After a map change, check the room before saving. Renaming it keeps progress.
+Choose **Shared across plans** for Kitchen in both a morning and an evening
+plan. Two morning cleans and one evening clean then count as three. Joining
+requires a live map and keeps the existing shared count. The editor lists
+the other plans affected. Renaming the room keeps its progress.
+
+- Switching to **This plan only** starts a separate count at zero.
+- **More > Delete shared routine** removes the shared rules and counts
+  for all listed plans and one-time cleans. Separate counts and cleaning
+  history stay intact.
+
+## Which cleans count?
+
+| Start | Work requested | Counts toward shared progress? |
+| --- | --- | --- |
+| Plan using shared rules, including automations | What’s due | Yes |
+| Plan with its own rules | Plan settings | No |
+| **Clean everything** or **Choose rooms** | What’s due by default | Yes |
+| **Choose rooms** with shared rules off | Your selection | Yes, for compatible confirmed work |
+| Matic app, robot schedule or button | Its own settings | Only with **Count app-started cleans** on |
+| Home Assistant room sequence | Due work only if requested | Only with tracking on |
+| Custom area | Area settings | No |
+
+**Count app-started cleans** starts on. Change it in **Robot settings** or
+the integration’s settings. It counts new confirmed results from then on.
+Imported cleans can advance the count but can’t confirm a particular vacuum
+level, so a due Heavy duty pass stays due.
 
 ## One-time room cleans
 
-In **Choose rooms > Cleaning settings**, **Use shared routines** shows changes
-to mopping and vacuum coverage. Turn it off for this clean or back on before
-starting. Saved rules stay unchanged. Completed work still counts. Mopping
-alone leaves a due vacuum rotation pending. Review any changes before starting.
+In **Choose rooms > Cleaning settings**, review **Use shared routines**.
+Turn it off to use only your selection this time. Completed work still counts.
+Vacuuming alone leaves a due mop pending, and mopping alone leaves a due
+vacuum pass pending.
 
 ## Smart Stop and shared routines
 
-**Smart Stop** controls what happens when you stop a clean. Sharing cleaning
-frequency never shares Smart Stop thresholds. If Smart Stop finishes the
-Kitchen and skips the Office, the confirmed Kitchen clean counts under its
-frequency rules. The Office keeps its progress and any work already due.
-
-- **Saved plan** — Starting the plan yourself or through a Home Assistant
-  automation uses each room’s setting at the start of the run. Edits apply
-  next time. Another plan can use a different threshold for the same room.
-- **Choose rooms** — Set Smart Stop for this clean only. Saving the selection
-  as a new plan copies those settings into the new plan.
-- **Matic app, robot controls and schedules set in the Matic app** — These starts do not
-  use a Home Assistant plan’s thresholds.
-
-See [Stopping a plan](cleaning.md#stopping-a-plan) for thresholds and immediate docking.
+[Smart Stop](cleaning.md#stopping-a-plan) belongs to the plan or one-time
+clean. Each room keeps its own threshold even when plans share counts.
+If the robot finishes Kitchen and skips Office, only Kitchen gets credit.
+A running clean keeps its original settings. The Matic app and robot
+controls use their own stop behavior.
 
 ## Daily clean limit
 
-In **Plans**, open **Daily clean limits** and tap a room to see when each clean finished and how it started.
-For cleans started outside Home Assistant, the time is when the whole run ended.
-Tap **1**, **2**, **3** or **No limit** to save immediately. For **Custom**, enter 1–100 and tap **Save**.
-If a clean starts or the connection drops, keep the editor open. Tap **Save** when the clean ends or the connection returns.
+Open **Plans > Daily clean limits** and pick a room to see today’s results.
+Choose **1**, **2**, **3** or **No limit** to save immediately. For **Custom**,
+enter 1–100 and choose **Save**. If a clean starts or the connection drops,
+keep the editor open and save when the robot is available.
 
-**Limits reset at midnight in Home Assistant’s time zone.** Each room counts on the day it
-finishes, even if the result arrives later. With one clean per room, Kitchen finishes at
-11:59 p.m. and Office at midnight. Only Kitchen can run again that morning.
+Limits reset at **midnight in Home Assistant’s time zone**. A result counts
+on the day the room finished, even if it arrives late. With a limit of one,
+Kitchen finishing at 11:59 p.m. can run again the next morning. Office
+finishing at midnight has already used that day’s clean.
 
-- Plans and one-time cleans share the limit. Stopped, partial and skipped cleans don’t count.
-- Rooms at their limit sit out. **Run** returns when a room is eligible. A reset never starts a clean.
-- If a room’s finish time is unclear overnight, its count can be unavailable. Home Assistant
-  skips the room and checks again automatically. Tap **Check again** on Home or Plans to refresh sooner.
-- For rooms with limits, use Matic Map or a saved plan. Other Home Assistant starts are refused.
-- Confirmed same-day cleans started from the Matic app, a robot schedule or the robot’s button
-  count once per room. **Count app-started cleans** controls shared routines only.
+- Plans and one-time cleans share the limit. Stopped, partial and skipped
+  cleans don’t count. Reaching midnight never starts a clean.
+- Use Matic Map or a saved plan for limited rooms. Home Assistant refuses
+  other starts for those rooms.
+- The Matic app, robot schedules and the robot’s button can still start
+  cleans. Confirmed rooms count once each at the end of that run, even
+  with **Count app-started cleans** off.
+- If the finish date is unclear, Home Assistant skips the room until it
+  can confirm the count. Choose **Check again** on Home or Plans to refresh.
 
 ## Understand progress and results
 
-- Completed work counts once, even if the result arrives late or Home Assistant restarts.
-- Stopped, failed, skipped and unconfirmed rooms earn no credit.
-- A plan that ends normally can count a partly cleaned room. If mopping was
-  due and the robot started mopping, that satisfies the due mop. Partial work
-  cannot confirm a vacuum level or restart the mop count early.
-- A due vacuum rotation stays due until the robot confirms the requested coverage.
+Completed work counts once, including after a restart. Failed, stopped,
+skipped or unconfirmed rooms earn no credit. A normally ended plan can
+count a partly cleaned room toward a cleaning routine. Starting a due mop
+can satisfy it. Partial work can’t confirm coverage or reset a mop early.
 
-Changing how often keeps progress. Turning a rule off pauses it. To start
-one fresh, open the room’s menu and choose **Reset mop count** or
-**Reset vacuum count**. Confirm the reset while the robot is idle, the map
-is live and the plan has no unsaved changes. Resetting a shared count affects
-every plan using this routine. The other count and cleaning history stay intact.
-Edits and resets wait while the
-affected room is queued, running, or its result is still being confirmed.
+Changing frequency keeps progress. Turning a rule off pauses it. To start
+over, open the room menu and choose **Reset mop count** or **Reset vacuum
+count**. Save edits first and wait for a live map, an idle robot and final
+results. A shared reset applies to every plan using that rule.
 
-When Home Assistant can't confirm a shared routine's counts, plans that use it
-can't run until you choose **Reset progress** under the room's reason.
-That resets mopping and the vacuum rotation together, since resetting one of
-them leaves the other's count unconfirmed.
-
-The current run keeps the settings accepted when it started. Review the next
-run separately; changing future preferences does not rewrite running work.
+If Home Assistant can’t confirm shared counts, choose **Reset progress**
+under the reason shown for the room. This resets both counts so the plan
+can run again. Cleaning history stays intact.

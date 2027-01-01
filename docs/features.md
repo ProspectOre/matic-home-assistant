@@ -1,60 +1,39 @@
-# What Home Assistant adds
+# Clean while everyone is out
 
-[Install](../README.md#install) · [Cleaning guide](cleaning.md) · [Automations](automation.md)
+[Install](../README.md#install) · [Plans](cleaning.md) · [All guides](README.md)
 
-Use the robot's cleaning in automations that respond to your home.
-These are the integration's main additions:
+If the robot always starts in the kitchen, several short trips out can leave
+the office untouched. With Smart Order, the next run can start in the office
+even if you stop today’s clean.
 
-| Feature | What you can do |
+## Set it up
+
+1. In **Matic Map > Plans**, choose **Create a plan**. Name it *While away*.
+   Select Kitchen, Hall and Office. Under **Rules**, choose
+   **Smart Order**.
+2. Open a room and turn on **Smart Stop** if you’d like the robot to finish
+   there when you get home. At 50%, a room that usually takes ten minutes
+   gets finished after five minutes of active cleaning. Earlier than that,
+   the robot docks. [How the estimate works](cleaning.md#stopping-a-plan)
+3. Choose **Save**. To preview the order and settings, open the saved
+   plan by name and select **Next run**. **Run** starts cleaning.
+4. Import [Clean when everyone leaves](automation.md#ready-to-import-blueprints).
+   Choose the robot, the people to watch and the plan. Set a delay so taking
+   the trash out won’t start a clean. The default is five minutes.
+
+The automation starts only when the robot is idle or docked. Returning home
+calls **Stop cleaning**. If the kitchen was the only room started, Hall and
+Office go ahead of it next time. **Last cleaned** changes only for
+[confirmed work](native-cleaning-results.md).
+
+## Adapt the same plan
+
+| If… | Change this |
 | --- | --- |
-| Matic Map | A sidebar page with a photographic 3D map and a 2D plan, a 3D robot that shows its live position and heading, room selection, plans, custom areas, no-go, stair and pass-through zones, adding and removing no-go, pass-through, carpet and hard-floor zones, [merging, splitting and deleting rooms](rooms.md), and saved map history. Works with a mouse, touch or keyboard. |
-| Dashboard card | The live map, the robot's status, Clean everything and your saved plans on any dashboard, for everyone in the home. [Set it up](dashboard-card.md). |
-| Plans with rooms and custom areas | Save rooms and custom areas in one order, each with its own cleaning mode and vacuum coverage, and preview the next run. Rooms next to each other run in one part; each custom area is its own part, after which the robot usually returns to the dock. [How a plan runs](cleaning.md#how-a-plan-runs). |
-| Smart Order | Clean the rooms and custom areas that have waited longest first on the next run, or keep your saved order. |
-| Cleaning routine | Share progress across participating plans, customize one plan or keep fixed settings. [Which cleans count?](room-schedules.md#which-cleans-count) |
-| Smart Stop | Set a separate [finish threshold](cleaning.md#stopping-a-plan) for each room. Custom areas use an on/off switch. |
-| Schedules | Start plans, rooms or a water refill at weekly times, without writing an automation. [Rules](schedules.md) |
-| Home-driven cleaning | Combine presence, schedules, pet devices and other Home Assistant triggers with plans or named custom areas. |
-| Finish events | React to Room finished, Plan finished and Cleaning finished in automations. |
-| Room statistics | Put last-cleaned times and cleaning durations on dashboards and in Recorder. |
-| Assistant tools | Ask about plans, run status, recent events and history, and run plans, clean rooms, stop or reset cleaning routine progress, through administrator-only tools for Assist and MCP. |
-| Firmware comparisons | See when a firmware update changes how the robot talks to Home Assistant, with a Repair when something the integration uses changes. |
-| Works with the Matic app | Home Assistant gives way when the app, the robot or its schedules take over, and raises a Repair when the robot's time zone differs from Home Assistant's. [Rules](coexistence.md). |
+| Someone works from home | Turn on [Skip occupied rooms](cleaning.md#occupied-rooms). The plan checks sensors when it starts. |
+| The kitchen needs less mopping than vacuuming | Choose **Vacuum** and [mop every third clean](room-schedules.md). Share progress with a second plan if you want both to count. |
+| People come and go all day | Set a [daily clean limit](room-schedules.md#daily-clean-limit) for each room. |
+| You want a notification when the hall is done | Use the robot’s [Room finished trigger](automation-events.md#run-events-in-automations-the-logbook-and-the-dashboard) and match the room. |
 
-The live map and robot position update on their own; there's nothing to set.
-
-## An automation that adapts to short trips away
-
-Create a plan with your rooms and their preferred cleaning settings. Use the
-[away blueprint](automation.md#ready-to-import-blueprints) to start it when
-everyone leaves and stop when someone returns. With Smart Order, the next
-departure gives waiting rooms a turn. Turn on Smart Stop if a stop should
-finish the room the robot is in.
-
-Smart Order tracks which rooms have had a turn separately from confirmed
-results. A room that starts moves behind waiting rooms; **Last cleaned**
-updates only when the robot confirms the room is done. [How Smart Order
-works](cleaning.md#intelligent-rotation).
-
-## Clear the floor first
-
-The robot marks cords, cloth and pet waste on its map, which the Matic app
-doesn't show. Home Assistant can tell your phone when a clean finds one, pins
-each on Matic Map and lists what to pick up before a plan runs.
-[Floor hazards](floor-hazards.md).
-
-## Maps and controls alongside your other devices
-
-Matic Map brings live 3D and 2D maps, room selection, plan Run and Edit views,
-named custom areas, saved map history, carpet and vent outlines and an opt-in
-Wi-Fi signal map into Home Assistant. The [dashboard card](dashboard-card.md), cameras
-and entities let you build your own view. Settings include water flow,
-double-pass mopping, child lock, pet-waste avoidance, and the Cues voice
-assistant.
-
-[Map and area guide](cleaning.md) · [Plan Run and Edit](cleaning.md#run-and-edit) ·
-[Entity reference](entities.md)
-
-Use the Matic app to turn on Pairing mode during setup. After pairing, Home
-Assistant talks to the robot on your network with its own key. The robot still
-installs its own firmware updates; you can also start one from Home Assistant.
+Prefer a fixed time? Add a [plan schedule](schedules.md). Avoid scheduling
+the same start in two places.

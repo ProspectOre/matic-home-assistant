@@ -1,65 +1,63 @@
 # Troubleshooting
 
-[All guides](README.md) · [Compatibility](firmware-compatibility.md) ·
-[Report a bug](https://github.com/ProspectOre/matic-home-assistant/issues/new?template=bug_report.yml)
-
-Home Assistant raises a Repair for most things it needs from you. Check
-**Settings > System > Repairs** first, then find what you see below.
+Start in **Settings > System > Repairs**. For a clean that ended early, open
+**Matic Map > Activity** and select the run.
 
 ## Setup and pairing
 
-| What you see | What to do |
+| Symptom | Try this |
 | --- | --- |
-| No robot is found | Add **Matic (Unofficial)** yourself under **Settings > Devices & services** and enter the robot's address and port. |
-| "can't use a Bluetooth adapter" | Home Assistant Container needs the [host Bluetooth setup](hermes-pairing.md#home-assistant-container). |
-| The code expired, was rejected or never appeared | Turn Pairing mode off and back on in the Matic app, then follow the [pairing checklist](hermes-pairing.md#troubleshooting). |
-| Home Assistant asks you to pair again | Repeat the pairing steps. Your plans and custom areas are kept ([details](hermes-pairing.md#reauthentication)). |
-| A Repair says **Can't confirm this is {name}** | The robot was reset or replaced. Choose **Fix** and follow [Robot was reset](hermes-pairing.md#robot-was-reset). |
+| No robot found | In **Settings > Devices & services**, add **Matic (Unofficial)** with the robot’s address and port. |
+| Can’t use Bluetooth | Use an adapter on the Home Assistant host. [Container checklist](hermes-pairing.md#home-assistant-container) |
+| Pairing code missing, expired or rejected | Toggle **Pairing mode** in the Matic app and [try again](hermes-pairing.md#troubleshooting). |
+| Asked to pair again | [Repeat pairing](hermes-pairing.md#reauthentication). Your plans and areas stay saved. |
+| **Can’t confirm this is {name}** | Check whether the robot was reset or replaced before choosing **Fix**. [Robot was reset](hermes-pairing.md#robot-was-reset) |
 
 ## The robot and the map
 
-| What you see | What to do |
+| Symptom | Try this |
 | --- | --- |
-| Entities are unavailable, or Matic Map says **Robot offline** | Check that the robot is on and on Wi-Fi. If its address changed, open the integration's ⋮ menu, choose **Reconfigure** and update the address. |
-| **Ride along** pauses during a clean | A map or position can stop updating while the robot keeps cleaning. Matic Map keeps the last map and resumes when the same live map is back and a new robot position arrives. If the Matic app is still updating but this view does not recover, [report it](#report-a-problem). |
-| **Locating** | The robot is confirming which floor it is on. Cleaning comes back by itself once it has. |
-| **Map limited** or **Map unavailable** | Matic Map can't show a current map, so choosing rooms and areas waits until it can. **Clean everything** stays while Home Assistant still knows which floor the robot is on, and Stop keeps working. If it doesn't clear, [report it](#report-a-problem). |
-| A custom area says **Map changed · Check it before cleaning** | Open it and choose **Confirm area on current map** or **Redraw** ([custom areas](cleaning.md#custom-areas)). |
-| A Repair says saved plans name rooms that are no longer on the map | A map edit in the Matic app removed those rooms. Runs skip them and clean the rest. If the app gave a room a new ID but kept its name, plans move to it by themselves once no run is using it: settings stay and cleaning routine progress starts over. The Repair is for the rest. Choose **Fix** if it offers a room with the same name, or open the plan in Matic Map and choose **Edit**. It clears by itself if a room with that name is back on the map. |
-| A Repair says the vacuum's rooms changed | A room you had mapped to a Home Assistant area is gone from the map, and no room took its name. Renamed rooms, and rooms the app gave a new ID, keep their area without asking. Map the rooms again from the Repair, or restore the room in the Matic app and the Repair clears by itself. |
-| A Repair about a different time zone | The robot runs its schedules on its own clock. Change the time zone in the Matic app or in Home Assistant so they match. |
-| A Repair about the bag or about maintenance | Follow the Repair; it clears when the robot stops reporting it ([maintenance](entities.md#maintenance)). |
-| A Repair says some robot reads are failing | See [firmware checks](firmware-compatibility.md#automatic-firmware-checks). A failed read alone doesn't prove a firmware problem. |
+| **Robot offline** or entities unavailable | Check power and Wi-Fi. If the address changed, choose **Reconfigure** from the integration’s menu. |
+| **Locating** | Wait for the robot to identify its floor. |
+| **Map limited** or **Map unavailable** | Wait for a current map to choose rooms or areas. If connected, you can still stop. **Clean everything** requires a known floor. |
+| **Ride along** freezes | The robot can keep cleaning. Wait for the live map and a new position. If only the Matic app recovers, [report it](#report-a-problem). |
+| **Map changed** on a custom area | Check its outline, then [confirm or redraw](cleaning.md#custom-areas). |
+| Plan has missing rooms | Open the plan and reconnect or remove them. A unique same-name match can reconnect automatically when idle. A new room ID resets its cleaning routine count. [Room changes](rooms.md#plans-photos-and-history) |
+| Vacuum’s rooms changed | Remap the Home Assistant area from the Repair or restore the missing room in the Matic app. |
+| Time zone warning | Match the Matic app and Home Assistant clocks. [Schedule timing](schedules.md) |
+| Bag or maintenance warning | Follow [robot care](robot-care.md). The Repair clears when the robot stops reporting it. |
+| Repeated failures reading robot data | Check [firmware status](firmware-compatibility.md#automatic-firmware-checks). One failure alone doesn’t establish a firmware problem. |
 
 ## Cleaning
 
-| What you see | What to do |
+| Symptom | Try this |
 | --- | --- |
-| A plan stopped, or the robot docked, when you didn't expect it | Something else may have taken over: the Matic app, the robot's button, voice or one of its schedules. A plan gives way to all of them. To see what happened, read [interrupted cleaning](activity-diagnostics.md). |
-| A room wasn't counted, or **Last cleaned** didn't change | Only work the robot confirms counts. Stopped and partial rooms stay due ([cleaning results](native-cleaning-results.md)). |
-| A room shows **Couldn't reach** | The robot couldn't get in, for example past a closed door. The room stays due and the plan moves on. |
-| A plan leaves a room out | The room is occupied ([occupied rooms](cleaning.md#occupied-rooms)) or at its [daily clean limit](room-schedules.md#daily-clean-limit). The Run view names the reason. |
-| Home Assistant restarted during a clean | The plan picks up where it can, and Home Assistant never repeats a cleaning command to do so ([restart recovery](restart-recovery.md)). |
-| Skip, Clean next or Clean again is refused | See the [limits](queue-changes.md#limits) on changing a running clean. |
-| A photo trip is refused | Trips are off until you allow them, and no-photo rooms, battery and a cooldown apply ([photo trips](photo-tours.md#set-up-privacy-and-safety)). |
-| The **Schedules** calendar looks wrong | Compare it with the Matic app, then follow [robot schedules](native-schedule-diagnostics.md). |
+| Unexpected stop or return to dock | Check whether [another controller took over](activity-diagnostics.md). |
+| **Last cleaned** didn’t change | Look for [confirmed room results](native-cleaning-results.md). A partial clean can move a room back in Smart Order without marking it clean. |
+| **Couldn’t reach** | Clear the doorway. The room stays due and the plan moves on. |
+| Room left out | Check the plan for an [occupancy hold](cleaning.md#occupied-rooms) or [daily limit](room-schedules.md#daily-clean-limit). |
+| Restart during a clean | Check [restart recovery](restart-recovery.md) before starting again. |
+| Can’t skip or reorder | Check [when the queue can change](queue-changes.md#limits). |
+| Photo trip refused | Check [permission, excluded rooms, battery and time between trips](photo-tours.md#set-up-privacy-and-safety). |
+| Unexpected start or wrong calendar | Compare [plan schedules](schedules.md), automations and [the robot’s schedules](native-schedule-diagnostics.md). |
 
 ## After an update
 
-Restart Home Assistant after every update, then open Matic Map and check
-that the live map loads. Re-import a blueprint to get its newer version, and
-reconnect an MCP client that still shows the old tool descriptions. To go back
-to the release you had, restore the Home Assistant backup you made before
-updating.
+Restart Home Assistant and open the live map. For updated blueprints, use
+the [stable list](https://github.com/ProspectOre/matic-home-assistant/blob/main/docs/automation.md#ready-to-import-blueprints)
+or the guide for the [beta you installed](https://github.com/ProspectOre/matic-home-assistant/releases).
+An older beta guide imports that beta’s copies. Reconnect MCP clients with
+stale tool descriptions. To go back, restore your pre-update backup.
 
 ## Report a problem
 
-1. Open **Settings > Devices & services > Matic (Unofficial)**, choose ⋮ on
-   the robot's entry, then **Download diagnostics**, soon after the problem.
-   The file leaves out addresses, serial numbers, names, maps and schedules
-   ([what it contains](privacy.md#diagnostics)). Read it before you share it.
-2. For pairing and connection problems, add this to `configuration.yaml`,
-   restart, and reproduce the problem:
+1. In **Settings > Devices & services > Matic (Unofficial)**, open the
+   robot’s menu and choose **Download diagnostics** soon after the problem.
+   [Check the file before sharing](privacy.md#diagnostics). Older Home
+   Assistant versions can include names and automation links in Repairs.
+2. For connection or pairing problems, add the following to
+   `configuration.yaml`, restart and reproduce the issue. Remove the extra
+   logging afterward.
 
    ```yaml
    logger:
@@ -67,9 +65,8 @@ updating.
        custom_components.matic_robot: debug
    ```
 
-3. Open a [bug report](https://github.com/ProspectOre/matic-home-assistant/issues/new?template=bug_report.yml)
-   with the integration version, your Home Assistant version and how it is
-   installed, and the robot's firmware version. Remove room names, addresses
-   and anything else about your home from logs first.
+3. [Report a bug](https://github.com/ProspectOre/matic-home-assistant/issues/new?template=bug_report.yml).
+   Include the steps, Home Assistant version and installation type, integration
+   version and robot firmware. Remove home details from logs and screenshots.
 
-Report a security problem privately, through [Security](../SECURITY.md).
+[Report a security problem privately](../SECURITY.md).
