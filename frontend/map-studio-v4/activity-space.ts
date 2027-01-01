@@ -238,7 +238,8 @@ export class MaticActivitySpaceV4 extends SpaceView {
   #photoGallery() {
     this.#photos.request();
     if (this.#photos.status !== "ready") return chunkStatus(this.#photos.status, this.localize, this.retry);
-    return html`<matic-photo-gallery-v4 .draftOwner=${this.state.host.administrator ? this.draftOwner : null} .haConnected=${this.state.host.connected} .activityPhotoId=${this.state.photoFromActivity ? this.#filters?.photoId ?? null : null}
+    return html`<matic-photo-gallery-v4 .draftOwner=${this.state.host.administrator ? this.draftOwner : null} .haConnected=${this.state.host.connected}
+      .initialPhotoId=${this.state.linkedPhotoId ?? (this.state.photoFromActivity ? this.#filters?.photoId ?? null : null)}
       @photo-editing=${(e: CustomEvent<boolean>) => this.toggleAttribute("photo-editing", e.detail)} .backend=${this.backend} .entryId=${this.state.resources.entry?.entryId ?? null}
       .localize=${this.localize} .dates=${this.dates} .emit=${this.emit} .marks=${this.#shownMarks()}
       .userKey=${this.state.owner?.userKey ?? null} .sessionKey=${this.state.resources.entry?.mapSessionKey ?? null}

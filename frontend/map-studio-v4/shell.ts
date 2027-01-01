@@ -76,6 +76,7 @@ import { queueHasAreas, homeWorkflowCopy, mapOffsets, readyPlans, robotName, sho
 import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
 import { messageText } from "./message-text";
 
+type PendingNavigation = WorkspaceIntent | (() => void) | null;
 type SpaceModule = typeof import("./space-shell");
 
 const mapCanvasTag = unsafeStatic(MAP_CANVAS_TAG);
@@ -100,6 +101,7 @@ export class MaticMapShellV4 extends LitElement {
     dates: { attribute: false },
     scheme: { attribute: false },
     roomSelectionStatus: { attribute: false },
+    restoreFailed: { attribute: false },
     _helpOpen: { state: true },
     _polite: { state: true },
     _alert: { state: true },
@@ -117,6 +119,7 @@ export class MaticMapShellV4 extends LitElement {
   /** How the panel shows timestamps; set by the panel, not part of the snapshot. */
   dates?: DateFormat;
   roomSelectionStatus: ChunkStatus = "idle";
+  restoreFailed = false;
   /**
    * The light or dark scheme the panel picked from Home Assistant ("" for the
    * device's). It changes no document attribute or media query, so watchTheme
@@ -215,13 +218,12 @@ export class MaticMapShellV4 extends LitElement {
   readonly #theme = new ResolvedTheme(this);
   #dialogLauncher: HTMLElement | null = null;
   // What Discard goes on to: the intent that asked, or Try again's reload.
-  #pendingNavigation: WorkspaceIntent | "reload" | null = null;
-  #reloadWorkflow: Workflow | null = null;
+  #pendingNavigation: PendingNavigation = null;
   // The save Discard changes? started; only that save's own answer settles it.
   #dialogSave: object | null = null;
   // Where a saved dialog goes once the dialog has closed: two dismissals in
   // one task would race the browser history traversal the first one starts.
-  #afterDialog: WorkspaceIntent | "reload" | null = null;
+  #afterDialog: PendingNavigation = null;
   // Whether Home offered Choose rooms, enabled, at its last render.
   #roomsOffered = false;
   /** The home launcher last pressed; it takes focus back when its workflow closes. */
@@ -685,20 +687,19 @@ export class MaticMapShellV4 extends LitElement {
 
   // Every Try again (chunkStatus) reloads the page, which loses a dirty
   // draft, so it asks first, as every other way out of the workflow does.
-  readonly #retry = (event: Event, resumeWorkflow: Workflow = this.state.workflow): void => {
+  readonly #retry = (event: Event, resumeWorkflow: Workflow = this.state.workflow, target?: string): void => {
     if (!needsDraftConfirmation(this.state, { type: "open-workflow", workflow: "none" })) {
-      reloadInto(resumeWorkflow);
+      reloadInto(resumeWorkflow, target);
       return;
     }
     this.#dialogLauncher = event.currentTarget as HTMLElement;
-    this.#pendingNavigation = "reload";
-    this.#reloadWorkflow = resumeWorkflow;
+    this.#pendingNavigation = () => reloadInto(resumeWorkflow, target);
     this.#intent({ type: "open-dialog", dialog: "discardDraft" });
   };
 
   /** A device link that failed to load follows the same draft checks. */
-  retryLink(event: Event): void {
-    this.#retry(event);
+  retryLink(event: Event, target: string): void {
+    this.#retry(event, "none", target);
   }
 
   readonly #retryRoomSelection = (event: Event): void => this.#retry(event, "rooms");
@@ -731,11 +732,7 @@ export class MaticMapShellV4 extends LitElement {
   #discardAndContinue(): void {
     const pending = this.#pendingNavigation;
     this.#pendingNavigation = null;
-    if (pending === "reload") {
-      reloadInto(this.#reloadWorkflow ?? this.state.workflow);
-      this.#reloadWorkflow = null;
-      return;
-    }
+    if (typeof pending === "function") return pending();
     // A plan chosen while an area is drawn (a link) discards the area as leaving it would.
     if ((pending?.type === "select-plan" && this.state.workflow === "plan") || pending?.type === "select-area") {
       this.#intent({ type: "patch-plan-draft", patch: { dirty: false } });
@@ -764,21 +761,17 @@ export class MaticMapShellV4 extends LitElement {
     });
   }
 
-  #continue(next: WorkspaceIntent | "reload" | null): void {
-    if (next === "reload") {
-      reloadInto(this.#reloadWorkflow ?? this.state.workflow);
-      this.#reloadWorkflow = null;
-    }
+  #continue(next: PendingNavigation): void {
+    if (typeof next === "function") return next();
     // The draft this shell holds may still read dirty for a render, so the
     // intent skips the confirmation the saved draft no longer needs.
-    else if (next) this.#emit(next);
+    if (next) this.#emit(next);
   }
 
   #keepDraft(): void {
     // A save from the dialog is in flight; it closes the dialog itself.
     if (this.state.command === "pending" || this.#dialogSave) return;
     this.#pendingNavigation = null;
-    this.#reloadWorkflow = null;
     this.#dismissDialog();
     this.#restoreSelectors();
   }
@@ -1250,6 +1243,7 @@ export class MaticMapShellV4 extends LitElement {
     const { description } = this.#workflowCopy(state);
     return html`
       ${description ? html`<p class="panel-description" id=${state.workflow === "none" ? "home-reason" : nothing}>${description}</p>` : nothing}
+      ${this.restoreFailed ? chunkStatus("failed", this.localize, this.#retry) : nothing}
       ${(this.roomSelectionStatus === "loading" || this.roomSelectionStatus === "failed")
         // The workflow's own line says it once.
         && (state.workflow === "none" || this.#tools(state.workflow) === "ready")

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { catalogEntry, installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { beginUnsavedDrawing, catalogEntry, installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 import { openCustomAreas, openPhotos, robotPicker, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 // A photo check's notification opens /matic-map?entry=<entry id>&photo=<id>:
@@ -195,6 +195,58 @@ test("@safety a notification waits for a registered robot without opening the ot
   await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall/);
   expect(await current()).toBe(first.entry_id);
   expect(await address(page)).toBe("/matic-map");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+for (const decision of ["Keep editing", "Discard"]) {
+  test(`@safety a delayed photo notification protects a drawing on another robot (${decision})`, async ({ page }) => {
+    const { panel, current, first, other } = await withSecondRobot(page);
+    await panel.evaluate(el => {
+      const { states } = el.hass;
+      window.__returnVacuum = () => { el.hass = { ...el.hass, states }; };
+      el.hass = { ...el.hass, entities: { "vacuum.synthetic": { platform: "matic_robot" } },
+        states: { "vacuum.synthetic_b": states["vacuum.synthetic_b"] } };
+    });
+    await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().robots.length)).toBe(1);
+    await beginUnsavedDrawing(panel);
+    const draft = () => panel.evaluate(el => el.getWorkspaceSnapshot().areaDraft.dirty);
+    await expect.poll(draft).toBe(true);
+    await notify(panel);
+    await expect(panel.getByRole("status").filter({ hasText: "Waiting for the robot" })).toBeVisible();
+    await page.evaluate(() => window.__returnVacuum());
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
+    await expect(dialog).toBeVisible();
+    expect(await current()).toBe(other.entry_id);
+    expect(await draft()).toBe(true);
+    await dialog.getByRole("button", { name: decision, exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    if (decision === "Keep editing") {
+      expect(await draft()).toBe(true);
+      expect(await current()).toBe(other.entry_id);
+      expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+    } else {
+      await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall/);
+      expect(await current()).toBe(first.entry_id);
+    }
+    expect(await address(page)).not.toContain("photo=");
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
+
+test("@safety cancelling a pending device link restores an open photo dialog", async ({ page }) => {
+  const panel = await mount(page, "entry=synthetic-entry&photo=q65");
+  const viewer = panel.locator("matic-photo-gallery-v4").getByRole("dialog");
+  await expect(viewer).toHaveAccessibleName(/^Hall/);
+  await panel.evaluate(el => {
+    el.hass = { ...el.hass, entities: { "vacuum.starting": { platform: "matic_robot" } } };
+    location.hash = "#robot/starting";
+  });
+  const cancel = panel.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(viewer).toBeVisible();
+  await viewer.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(viewer).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 

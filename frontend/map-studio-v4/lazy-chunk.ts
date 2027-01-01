@@ -26,6 +26,7 @@ export class LazyChunk<T> implements ReactiveController {
   value: T | undefined;
   readonly #host: ReactiveControllerHost;
   readonly #load: () => Promise<T>;
+  #pending?: Promise<void>;
   #expire: (() => void) | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -35,9 +36,9 @@ export class LazyChunk<T> implements ReactiveController {
     host.addController(this);
   }
 
-  /** Starts the load once. */
-  request(): void {
-    if (this.status === "idle") void this.#start();
+  /** Starts once. An action may also wait for the same success or failure as the view. */
+  request(): Promise<void> {
+    return this.#pending ??= this.#start();
   }
 
   hostConnected(): void {
@@ -83,7 +84,13 @@ const RESUME_MS = 30_000;
 // over first, so Back after the reload behaves as after a fresh entry. That
 // step's popstate is the reload's alone, so it stops there before the layer
 // controller reads it as a Back press.
-export const reloadInto = (workflow: Workflow): void => {
+export const reloadInto = (workflow: Workflow, target?: string): void => {
+  // Going back through the open layers can predate an incoming link.
+  // Restore its address only after that traversal and any draft decision.
+  const reload = () => {
+    if (target) history.replaceState(history.state, "", target);
+    location.reload();
+  };
   try {
     sessionStorage.setItem(RESUME_KEY, JSON.stringify({ workflow, at: Date.now() }));
   } catch {
@@ -91,12 +98,12 @@ export const reloadInto = (workflow: Workflow): void => {
   }
   const depth = (history.state as { maticMapLayer?: { depth?: number } } | null)?.maticMapLayer?.depth;
   if (!depth) {
-    location.reload();
+    reload();
     return;
   }
   addEventListener("popstate", (event) => {
     event.stopImmediatePropagation();
-    location.reload();
+    reload();
   }, { capture: true, once: true });
   history.go(-depth);
 };

@@ -900,6 +900,8 @@ export class WorkspaceStore {
   // pending command, so every way a command settles or is cancelled clears it.
   replace(next: WorkspaceState): WorkspaceState {
     if (next === this.#state) return next;
+    if (next.linkedPhotoId && (next.workflow !== "photos" || workspaceOwnerChanged(this.#state, next)
+      || next.selection.entryId !== this.#state.selection.entryId)) next = { ...next, linkedPhotoId: null };
     const exitedRooms = clearRoomSelectionOnHomeExit(this.#state, next);
     const settled = exitedRooms.pendingAction && exitedRooms.command !== "pending" ? { ...exitedRooms, pendingAction: null } : exitedRooms;
     const left = settled.workflow !== "plan"

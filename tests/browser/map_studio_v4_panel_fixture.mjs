@@ -98,6 +98,15 @@ export const openPlanPicker = (root) => root.locator("matic-map-shell-v4").first
   new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: "plans" }, bubbles: true, composed: true }),
 ));
 
+/** A link arrives with an unsaved drawing on screen. Use the same intents as the drawing tools. */
+export const beginUnsavedDrawing = (panel) => panel.locator("matic-map-shell-v4").evaluate((shell) => {
+  for (const detail of [
+    { type: "open-workflow", workflow: "areas" },
+    { type: "open-workflow", workflow: "draw" },
+    { type: "patch-area-draft", patch: { dirty: true } },
+  ]) shell.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail, bubbles: true, composed: true }));
+});
+
 /** Plan Edit's "Name and rules": its name, whether it runs and shows on Home, its order and occupied rooms. */
 export const openPlanRules = async (root) => {
   const rules = root.locator("details[data-plan-rules]");

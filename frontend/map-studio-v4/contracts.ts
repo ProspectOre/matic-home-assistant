@@ -531,6 +531,8 @@ export interface ViewState {
   readonly workflow: Workflow;
   readonly floorOrigin?: Workflow;
   readonly photoFromActivity?: boolean;
+  /** The notification survives stepping back over a dialog, only for this visit to Photos. */
+  readonly linkedPhotoId?: string | null;
   /** The last workflow open in each space; a space opens where it was left. */
   readonly places: Readonly<Record<Space, Workflow>>;
   /** The space robot settings were opened from, and return to. */

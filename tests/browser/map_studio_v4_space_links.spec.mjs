@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { installPanelFixture, openPlanRules } from "./map_studio_v4_panel_fixture.mjs";
+import { beginUnsavedDrawing, installPanelFixture, openPlanRules } from "./map_studio_v4_panel_fixture.mjs";
 
 // A link into the panel (space-link.ts): #home, #plans/{id}, #activity/{run
 // id} or #room/{id}, which Repairs and the device page open. It opens its
@@ -370,13 +370,7 @@ test.describe("a link that would leave a dirty draft asks once", () => {
   test("a link to a plan asks before leaving a drawn area", async ({ page }) => {
     const panel = await mount(page, "#plans");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans", plans: "ready" });
-    await panel.locator("matic-map-shell-v4").evaluate((shell) => {
-      for (const detail of [
-        { type: "open-workflow", workflow: "areas" },
-        { type: "open-workflow", workflow: "draw" },
-        { type: "patch-area-draft", patch: { dirty: true } },
-      ]) shell.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail, bubbles: true, composed: true }));
-    });
+    await beginUnsavedDrawing(panel);
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "draw" });
     await follow(page, "#plans/daily");
     await expect(discard(panel)).toBeVisible();

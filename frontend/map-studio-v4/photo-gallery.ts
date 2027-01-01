@@ -186,8 +186,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   backend: MaticBackend | null = null;
   entryId: string | null = null;
   // Activity opens a fresh gallery. Its selection must never enter browser history.
-  activityPhotoId: string | null = null;
-  #activityConsumed = false;
+  initialPhotoId: string | null = null;
+  #initialConsumed = false;
   localize?: Localize;
   dates?: DateFormat;
   /** The Activity space's intent dispatch, which draws the viewpoints on the map. */
@@ -325,8 +325,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this._load = "ready";
       this.#showMarks();
       // Start the requested photo before spending connections on thumbnails.
-      const requested = !this.#activityConsumed ? this.activityPhotoId : null;
-      this.#activityConsumed = true;
+      const requested = !this.#initialConsumed ? this.initialPhotoId : null;
+      this.#initialConsumed = true;
       if (photoLink()?.entryId === entryId) await this.#openLinked(true);
       else if (requested) await this.#openLinked(true, requested);
       else {

@@ -278,14 +278,19 @@ export class HassAdapter {
       }
     }
 
+    const language = hass?.selectedLanguage || hass?.language || "en";
     const userKey = safeUserKey(hass?.user?.id);
     const known = this.#projection;
     // The page keeps the robot it last knew, as it does while the connection itself is gone.
     // The dashboard card asks for a robot without a state by its entity (card.ts).
     if (known?.vacuumEntityId && known.userKey === userKey && known.host.administrator === (hass?.user?.is_admin === true)
-      && isStarting(hass, known.vacuumEntityId)
+      && known.entryKey && !robots.has(known.entryKey) && isStarting(hass, known.vacuumEntityId)
       && (requestedEntry === null || requestedEntry === known.entryKey || requestedEntry === known.vacuumEntityId)) {
-      return this.#settle({ ...known, host: { ...known.host, connected: false } });
+      // Keep this robot read-only. Every other choice comes from the new
+      // snapshot, including a robot that just started cleaning during reload.
+      robots.set(known.entryKey, known.vacuumEntityId);
+      return this.#settle({ ...known, robots: robotChoices(hass, robots, language),
+        host: { ...known.host, connected: false, robotConnected: false, robotCount: robots.size } });
     }
     const starting = !selectedVacuum && hasStartingRobot(hass);
 
@@ -308,7 +313,6 @@ export class HassAdapter {
     const currentArea = area && area.trim() && area !== "unknown" && area !== "unavailable" ? area : null;
     const robotRun = selectedVacuum ? robotRunStatus(metrics) : null;
     const alertSensor = selectedVacuum && metrics.get("robot_alert");
-    const language = hass?.selectedLanguage || hass?.language || "en";
     const dateLanguage = hass?.locale?.language || language;
     const timeZone = hass?.locale?.time_zone === "server" ? hass.config?.time_zone : undefined;
     // Kept while unchanged, so the shell's `dates` property does not churn.
