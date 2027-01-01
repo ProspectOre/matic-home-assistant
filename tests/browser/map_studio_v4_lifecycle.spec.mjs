@@ -40,7 +40,8 @@ for (const moduleSource of ["typescript", "packaged"]) {
     expect(result.unchanged).toBe(true);
     expect(result.passive).toBe(true);
     expect(result.frozen).toBe(true);
-    expect(result.detached).toEqual({ http: null, workspace: null });
+    expect(result.detached).toEqual({ http: null, workspace: null, actionsPending: 0 });
+    expect(result.remounted.actionsPending).toBe(0);
     for (const metric of Object.values(result.remounted.http)) expect(metric.requests).toBe(0);
     expect(JSON.stringify(result.first)).not.toMatch(/synthetic|entry_id|floor|\/api\//u);
   });

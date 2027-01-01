@@ -117,11 +117,14 @@ export async function drawZone(page, [x, y], kind) {
 export const received = async (robot, channel = "user_command") =>
   (await robot.state()).commands.filter((command) => command.channel === channel).length;
 
-export async function workspaceState(page) {
-  return page.evaluate(() => {
+export const workspaceState = (page) => readPanel(page, "getWorkspaceSnapshot");
+export const workspaceDiagnostics = (page) => readPanel(page, "getRequestDiagnostics");
+
+async function readPanel(page, getter) {
+  return page.evaluate((method) => {
     const visit = (root) => {
       for (const element of root.querySelectorAll("*")) {
-        if (typeof element.getWorkspaceSnapshot === "function") return element.getWorkspaceSnapshot();
+        if (typeof element[method] === "function") return element[method]();
         if (element.shadowRoot) {
           const value = visit(element.shadowRoot);
           if (value) return value;
@@ -130,5 +133,5 @@ export async function workspaceState(page) {
       return null;
     };
     return visit(document);
-  });
+  }, getter);
 }

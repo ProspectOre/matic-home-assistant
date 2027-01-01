@@ -262,6 +262,7 @@ class MaticMapPanelV4 extends LitElement {
     this.#layers = null;
     this.#effects?.dispose();
     this.#effects = null;
+    this.#actionsPending = 0;
     this.#backend = null;
     this.#poseMotion?.clear();
   }
@@ -502,19 +503,28 @@ class MaticMapPanelV4 extends LitElement {
     });
   }
 
-  #action(event: CustomEvent<WorkspaceAction>): void {
+  #actionsPending = 0;
+
+  async #action(event: CustomEvent<WorkspaceAction>): Promise<void> {
     event.stopPropagation();
-    if (typeof event.detail?.id !== "string") return;
-    if ("roomId" in event.detail || "targetId" in event.detail || "token" in event.detail || "setting" in event.detail) {
-      void this.#effects?.executeAction(event.detail);
-    } else {
-      void this.#effects?.executeAction(event.detail.id, "settled" in event.detail ? event.detail.settled : undefined);
-    }
+    const effects = this.#effects;
+    if (!effects || typeof event.detail?.id !== "string") return;
+    // Count the full action, including lazy preflight and a local refusal.
+    // A change in robot state can arrive from another tab before it settles.
+    this.#actionsPending++;
+    const pending = "roomId" in event.detail || "targetId" in event.detail || "token" in event.detail || "setting" in event.detail
+      ? effects.executeAction(event.detail)
+      : effects.executeAction(event.detail.id, "settled" in event.detail ? event.detail.settled : undefined);
     this.dispatchEvent(new CustomEvent("matic-map-v4-action-requested", {
       detail: { id: event.detail.id },
       bubbles: true,
       composed: true,
     }));
+    try {
+      await pending;
+    } finally {
+      if (this.#effects === effects) this.#actionsPending--;
+    }
   }
 
   getWorkspaceSnapshot(): WorkspaceState {
@@ -524,6 +534,7 @@ class MaticMapPanelV4 extends LitElement {
   /** Content-free, on-demand measurements for this controller lifetime. */
   getRequestDiagnostics() {
     return Object.freeze({
+      actionsPending: this.#actionsPending,
       http: this.#backend?.requestDiagnostics() ?? null,
       workspace: this.#effects?.workspaceDiagnostics() ?? null,
     });

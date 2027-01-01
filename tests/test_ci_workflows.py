@@ -170,7 +170,7 @@ def test_live_lanes_cover_fresh_and_paired_homes(
 
 
 def test_pairing_refuses_an_occupied_home_assistant_port(
-    monkeypatch, socket_enabled: None
+    monkeypatch, socket_enabled: None, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Never start setup against a different server on the requested port."""
     from tests.live import server
@@ -185,8 +185,10 @@ def test_pairing_refuses_an_occupied_home_assistant_port(
         monkeypatch.setattr(
             server, "run", lambda *_a, **_kw: pytest.fail("started Core")
         )
-        with pytest.raises(SystemExit, match="2"):
+        with pytest.raises(SystemExit) as exc:
             server.main()
+        assert exc.value.code == 2
+        assert f"Cannot start the test server on port {port}:" in capsys.readouterr().err
 
 
 def test_live_server_imports_without_pytest() -> None:

@@ -1,7 +1,7 @@
 // What Matic Map does when the robot, the network or Home Assistant drops out
 // of a clean, and when somebody else changes it.
 import { expect } from "@playwright/test";
-import { cleaningPanel, entity, openMaticMap, panelIsFree, received, robotIs, runEnds, runIsUnderWay, statusBar, test, workspaceState } from "./live_robot.mjs";
+import { cleaningPanel, entity, openMaticMap, panelIsFree, received, robotIs, runEnds, runIsUnderWay, statusBar, test, workspaceDiagnostics, workspaceState } from "./live_robot.mjs";
 
 const pageShows = async (page, activity) =>
   expect.poll(async () => (await workspaceState(page))?.activity, { timeout: 60_000 }).toBe(activity);
@@ -169,13 +169,18 @@ test("two people at once: one stops the clean the other paused, and both see it"
   await Promise.all(people.map((person) => start(person).click()));
   await expect.poll(() => previews.length, { timeout: 20_000 }).toBe(2);
   expect(new Set(previews.map(({ person }) => person)).size).toBe(2);
+  const pending = () => Promise.all(people.map(async p => (await workspaceDiagnostics(p))?.actionsPending));
+  expect(await pending()).toEqual([1, 1]);
   hold = false;
   for (const request of previews) request.send();
   await expect.poll(() => previews.map(({ success }) => success)).toEqual([true, true]);
+  await expect.poll(pending, { timeout: 30_000 }).toEqual([0, 0]);
   await robotIs(robot, "cleaning");
   for (const person of people) await pageShows(person, "cleaning");
   expect(await received(robot)).toBe(sent + 1);
   await finish(page, robot);
+  await pageShows(other, "docked");
+  expect(await received(robot)).toBe(sent + 1);
   await phone.close();
 });
 
