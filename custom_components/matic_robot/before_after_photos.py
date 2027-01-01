@@ -27,7 +27,7 @@ from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN
 from .managed_run import SIGNAL_RUN_ENDED, validation_error
 from .occupancy import entry_vacuum_entity_id
 from .photo_check_result import PhotoCheckFailed
-from .photo_tour_state import left_parked, taken_over
+from .photo_tour_state import at_origin, left_parked
 from .photo_tours import (
     MIN_BATTERY_PERCENT,
     CleanTrip,
@@ -160,16 +160,14 @@ class BeforeAfterPhotos:
             state = await self._entry.runtime_data.client.async_get_state()
         except MaticError:
             return None
-        if (
-            taken_over(
-                state,
-                check.area if check.set_out else check.parked_origin,
-                set_out=check.set_out,
-            )
-            or control.motion_generation(self._serial) != generation
-        ):
+        retained = (
+            left_parked(state, check.area)
+            if check.set_out
+            else at_origin(state, check.start)
+        )
+        if not retained or control.motion_generation(self._serial) != generation:
             raise _taken_over()
-        return check.area if left_parked(state, check.area) else None
+        return check.area
 
     async def _async_dock(self, entity_id: str, area: str, context: Context) -> None:
         """Send the robot home if it still waits where the photos left it."""

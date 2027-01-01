@@ -57,7 +57,10 @@ async def _check(
     hass, entry = _hass(), _entry([], _Photos(*arrivals))
     entry.runtime_data.client.async_get_state = robot.read
     # Where the robot was before the check.
-    entry.runtime_data.session.state.value.operational.current_area = "Study"
+    if isinstance(robot.state, SimpleNamespace):
+        entry.runtime_data.session.state.value.operational = SimpleNamespace(
+            **{**vars(robot.state), "current_area": "Study"}
+        )
     test_photo_tours._sent.go_to_room.side_effect = robot.go_to
     try:
         check = await photo_tours.async_run_photo_tour(
@@ -292,8 +295,10 @@ async def test_a_robot_that_stands_still_off_its_dock_is_sent_to_the_next_stop()
     None
 ):
     """It was idle away from the dock and never moved for the first stop."""
-    idle = SimpleNamespace(**{**vars(DOCKED), "is_charging": False})
-    robot = _Robot({"Den": SimpleNamespace(**{**vars(idle), "current_area": "Study"})})
+    idle = SimpleNamespace(
+        **{**vars(DOCKED), "is_charging": False, "current_area": "Study"}
+    )
+    robot = _Robot({"Den": idle})
     robot.state = idle
     check, _, _ = await _check(robot, ["Den", "Kitchen"], None, _photo(1))
 

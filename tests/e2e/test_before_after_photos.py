@@ -352,13 +352,28 @@ async def test_a_robot_sent_elsewhere_during_the_photos_is_left_alone(
 
 
 @pytest.mark.parametrize(
-    "failure", ["schedule", "battery", "moved", "moved before drive"]
+    ("start", "end", "failure"),
+    [
+        (Phase.PARKED, None, "schedule"),
+        (Phase.PARKED, None, "battery"),
+        (Phase.PARKED, Phase.PARKED, "schedule"),
+        (Phase.PARKED, Phase.STOPPED, "schedule"),
+        (Phase.PARKED, Phase.PARKED, None),
+        (Phase.STOPPED, Phase.PARKED, None),
+        (Phase.DOCKED, Phase.PARKED, None),
+        (Phase.DOCKED, Phase.STOPPED, None),
+        (Phase.STOPPED, Phase.STOPPED, None),
+    ],
 )
 async def test_a_skipped_photo_check_respects_the_original_parking_place(
-    plan: PlanRun, robot: SimulatedRobot, failure: str
+    plan: PlanRun,
+    robot: SimulatedRobot,
+    start: Phase,
+    end: Phase | None,
+    failure: str | None,
 ) -> None:
     robot.current_area = "Kitchen"
-    robot._set_phase(Phase.PARKED)
+    robot._set_phase(start)
     await _allow_trips(plan)
     await _save_plan(plan, "Study")
 
@@ -366,14 +381,14 @@ async def test_a_skipped_photo_check_respects_the_original_parking_place(
         if failure == "battery":
             robot.set_battery(0.18)
             return
-        if failure.startswith("moved"):
+        if end is not None:
             robot.current_area = "Study"
-            robot._set_phase(Phase.PARKED)
-            if failure == "moved before drive":
-                return
-        raise HomeAssistantError(
-            translation_domain=DOMAIN, translation_key="photo_tour_schedule_unavailable"
-        )
+            robot._set_phase(end)
+        if failure == "schedule":
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="photo_tour_schedule_unavailable",
+            )
 
     with (
         patch(
@@ -381,7 +396,7 @@ async def test_a_skipped_photo_check_respects_the_original_parking_place(
         ),
         patch.object(RobotControls, "async_go_to_room", AsyncMock()) as drive,
     ):
-        if failure.startswith("moved"):
+        if end is not None:
             with pytest.raises(HomeAssistantError) as caught:
                 await plan.hass.services.async_call(
                     DOMAIN,

@@ -76,7 +76,7 @@ async def _photograph(steps, clock, shot=SHOT):
             shot,
             [],
             "album",
-            photo_tour_state.TourObservations(),
+            photo_tour_state.TourObservations(steps[0][0]),
         )
     go.assert_awaited_once_with(DESK, heading=shot.heading)
     return robot

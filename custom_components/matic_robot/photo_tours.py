@@ -232,6 +232,9 @@ class PhotoTours:
                 self,
                 _check_tour_start(entry, stops, skip_cooldown=skip_cooldown),
                 deadline=monotonic() + MAX_TOUR_SECONDS,
+                seen=TourObservations(
+                    entry.runtime_data.session.state.value.operational
+                ),
                 route=route,
                 route_id=route_id,
                 clean=clean,
@@ -302,13 +305,13 @@ class _Tour:
     runner: PhotoTours
     shots: list[_Shot]
     deadline: float
+    seen: TourObservations
     route: str | None = None
     route_id: str | None = None
     clean: CleanTrip | None = None
     album: str = field(default_factory=lambda: uuid4().hex)
     # The area the robot reported at each stop it reached.
     arrivals: list[str] = field(default_factory=list)
-    seen: TourObservations = field(default_factory=TourObservations)
     photos: list[dict[str, Any]] = field(default_factory=list)
     # By the stop's index.
     missed: dict[int, MissedStop] = field(default_factory=dict)
@@ -336,7 +339,7 @@ class _Tour:
             list(self.missed.values()),
             set_out,
             area,
-            self.seen.parked_origin,
+            self.seen.start,
         )
 
     def stop_states(self) -> list[dict[str, Any]]:
@@ -499,12 +502,6 @@ class _Tour:
 
     async def async_run(self) -> None:
         """Visit every shot, then finish up."""
-        # Even a failed schedule or battery check hands control back to the
-        # clean. Remember where it can safely start before the first await.
-        operational = self.entry.runtime_data.session.state.value.operational
-        self.seen.origin = operational.current_area
-        if parked(operational):
-            self.seen.parked_origin = operational.current_area
         try:
             async with self.operation_timeout():
                 await async_check_schedule(self.entry)

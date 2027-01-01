@@ -29,41 +29,23 @@ def busy(state: RobotOperationalState) -> bool:
 class TourObservations:
     """Track the starting location, departures and unanswered snaps for one trip."""
 
-    origin: str | None = None
-    parked_origin: str | None = None
+    start: RobotOperationalState
     set_out: bool = False
     unanswered: list[datetime] = field(default_factory=list)
-    _started: bool = False
 
     def may_visit(self, state: RobotOperationalState, arrivals: list[str]) -> bool:
-        """Check control again just before each drive, including after a miss."""
+        """Check control just before every drive, including the first."""
         if arrivals:
             return left_parked(state, arrivals[-1])
-        if self._started:
-            return self.never_left(state)
-        if busy(state) or (
-            self.parked_origin is not None
-            and not left_parked(state, self.parked_origin)
-        ):
-            return False
-        self._started = True
-        self.origin = state.current_area or self.origin
-        if parked(state):
-            self.parked_origin = state.current_area
-        return True
+        return self.never_left(state)
 
     def observe(self, state: RobotOperationalState) -> None:
-        """A different parked location also proves departure between polls."""
-        self.set_out |= not (
-            state.is_charging or left_parked(state, self.parked_origin)
-        )
+        """A whole trip can fall between polls. Keep any evidence of departure."""
+        self.set_out |= not at_origin(state, self.start)
 
     def never_left(self, state: RobotOperationalState) -> bool:
-        """Only retry from the original area or a dock the robot never left."""
-        area = None if self.set_out else self.parked_origin
-        return not taken_over(state, area, set_out=self.set_out) and (
-            state.is_charging or same_area(state.current_area, self.origin)
-        )
+        """Only retry from a place the robot never left."""
+        return not self.set_out and at_origin(state, self.start)
 
     def is_late(self, captured_at: datetime) -> bool:
         """An older snap ends halfway to the next, allowing for clock skew."""
@@ -73,19 +55,21 @@ class TourObservations:
         return captured_at < earlier + (latest - earlier) / 2
 
 
-def taken_over(
-    state: RobotOperationalState, area: str | None, *, set_out: bool
+def at_origin(
+    state: RobotOperationalState, start: RobotOperationalState | None
 ) -> bool:
-    """Refuse a new task when the robot left the check's last known stop.
+    """Require the same idle state and place as before the schedule read.
 
-    A whole trip can fall between polls. A new parked location is evidence
-    on its own, even if no sample ever showed the robot driving.
+    The last known room can still be named on the dock. Parking in that
+    room, leaving a stop or docking are each evidence of another task.
     """
-    return (
-        busy(state)
-        or ((set_out or area is not None) and state.is_charging)
-        or (parked(state) and not left_parked(state, area))
-    )
+    if start is None or busy(state):
+        return False
+    if parked(start) or parked(state):
+        return parked(start) and left_parked(state, start.current_area)
+    if start.is_charging or state.is_charging:
+        return start.is_charging and state.is_charging
+    return same_area(state.current_area, start.current_area)
 
 
 def arrived_at(state: RobotOperationalState, room: str) -> bool:
@@ -107,13 +91,6 @@ def left_parked(state: RobotOperationalState, area: str | None) -> bool:
 
 
 def same_area(first: str | None, second: str | None) -> bool:
-    """Compare known room names using the firmware's canonical area rules."""
-    first_key = room_name_key(first)
-    second_key = room_name_key(second)
-    return (
-        first_key is not None
-        and second_key is not None
-        and first_key not in {"unknown", "unavailable"}
-        and second_key not in {"unknown", "unavailable"}
-        and first_key == second_key
-    )
+    """Missing names cannot prove the robot waited in the same place."""
+    key = room_name_key(first)
+    return key not in {None, "unknown", "unavailable"} and key == room_name_key(second)
