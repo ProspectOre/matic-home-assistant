@@ -2,10 +2,14 @@ import type { PhotoLink } from "./photo-link";
 import type { PhotoTap, RouteMarks } from "./photo-route-marks";
 import type { AreaOutline } from "./area-outline";
 import type { ManualRoomSequencePreview, QueueSnapshot } from "./backend-contracts";
+import type { HassEntityLike } from "./hass-contracts";
 import type { Destination, MappingStage, RobotAlerts } from "./robot-report";
 import type { RunHistory, RunTrail, TrailPoint } from "./run-history-data";
 import type { Space } from "./spaces";
 import type { ZoneTask } from "./zone-style";
+
+export type { HassEntityLike, HassLike, PanelLike, RouteLike } from "./hass-contracts";
+
 export const MAP_ZOOM_MIN = 100;
 export const MAP_ZOOM_MAX = 1000;
 export const MAX_ROOM_SEQUENCE_SIZE = 100;
@@ -757,61 +761,6 @@ export interface NoButtonAction {
   readonly enabled: false;
 }
 
-export interface HassEntityLike {
-  readonly last_updated?: string;
-  readonly last_reported?: string;
-  readonly state: string;
-  readonly attributes?: Readonly<Record<string, unknown>>;
-}
-
-export interface HassLike {
-  readonly connection?: import("./workspace-transport").WorkspaceConnection;
-  readonly connected?: boolean;
-  readonly language?: string;
-  readonly selectedLanguage?: string;
-  readonly dockedSidebar?: string;
-  readonly kioskMode?: boolean;
-  /** The user's number and date formatting; `time_zone: "server"` means config.time_zone. */
-  readonly locale?: { readonly language?: string; readonly time_zone?: string };
-  readonly config?: { readonly state?: string; readonly time_zone?: string; readonly unit_system?: { readonly length?: string } };
-  /** Home Assistant's theme state; `darkMode` is the mode its frontend shows. */
-  readonly themes?: { readonly darkMode?: boolean };
-  readonly states?: Readonly<Record<string, HassEntityLike>>;
-  /** Home Assistant's entity, device and area registries, as its frontend holds them. */
-  readonly entities?: Readonly<Record<string, {
-    readonly device_id?: string | null; readonly area_id?: string | null;
-    readonly platform?: string; readonly translation_key?: string | null;
-  }>>;
-  readonly devices?: Readonly<Record<string,
-    Partial<Readonly<Record<"name" | "name_by_user" | "area_id", string | null>>>>>;
-  readonly areas?: Readonly<Record<string, { readonly name?: string }>>;
-  readonly user?: {
-    readonly id?: string;
-    readonly is_admin?: boolean;
-  };
-  readonly auth?: {
-    readonly external?: { readonly config?: { readonly hasSidebar?: boolean } };
-    readonly accessToken?: string;
-    readonly data?: { readonly access_token?: string };
-  };
-  readonly fetchWithAuth?: (path: string, init?: RequestInit) => Promise<Response>;
-  readonly hassUrl?: (path: string) => string;
-  readonly callService?: (
-    domain: string,
-    service: string,
-    data?: Readonly<Record<string, unknown>>,
-    target?: Readonly<Record<string, unknown>>,
-    notifyOnError?: boolean,
-    returnResponse?: boolean,
-  ) => Promise<unknown>;
-  readonly localize?: (key: string, placeholders?: Record<string, unknown>) => string;
-  readonly loadBackendTranslation?: (
-    category: string,
-    integration?: string | readonly string[],
-    configFlow?: boolean,
-  ) => Promise<unknown>;
-}
-
 /**
  * Home Assistant's date language, and its time zone when the user picked the
  * server's (undefined is the browser's). Every timestamp the panel shows uses it.
@@ -899,15 +848,6 @@ interface ManagedRunSummary {
 export type RobotDetails = Readonly<Partial<Record<"firmware" | "firmware_check" | "schedules", readonly [entityId: string, entity: HassEntityLike]>>>;
 
 export type RobotSettings = Readonly<Partial<Record<RobotSettingKey, readonly [entityId: string, entity: HassEntityLike]>>>;
-
-export interface PanelLike {
-  readonly config?: Readonly<Record<string, unknown>>;
-}
-
-export interface RouteLike {
-  readonly path?: string;
-  readonly prefix?: string;
-}
 
 const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "clean-inspected-room": true,
