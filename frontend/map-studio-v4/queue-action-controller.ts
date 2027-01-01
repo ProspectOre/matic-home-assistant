@@ -290,7 +290,7 @@ export class QueueActionController {
     const key = queueKey(identity);
     const operation = this.#ledger.operations.get(key);
     if (!operation || operation.status !== "uncertain" || operation.token !== action.token) return;
-    this.#remove(operation);
+    removeQueueOperation(this.#ledger, operation);
     if (this.#visibleIdentityMatches(operation)) this.#store.dispatch({ type: "result", notice: null });
   }
 
@@ -420,14 +420,5 @@ export class QueueActionController {
       this.#store.dispatch({ type: "result", queuePending, queueUncertainToken,
         pendingChange: queuePending && operation ? { change: operation.action.change, name: operation.action.name } : undefined });
     }
-  }
-
-  #remove(operation: QueueOperation): void {
-    if (this.#ledger.operations.get(operation.key) !== operation) return;
-    if (operation.timer !== null) clearTimeout(operation.timer);
-    operation.timer = null;
-    this.#ledger.operations.delete(operation.key);
-    operation.complete();
-    notifyLedger(this.#ledger);
   }
 }
