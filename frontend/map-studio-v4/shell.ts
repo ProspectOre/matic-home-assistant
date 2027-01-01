@@ -1273,8 +1273,11 @@ export class MaticMapShellV4 extends LitElement {
   // narrow bottom sheet. Duplicate hidden panels break launcher focus return
   // and make primary actions ambiguous.
   protected override render() {
-    // Home stands in for the Run view while a shortcut's run starts (#pinRun).
-    const state: WorkspaceState = this.#pinRun ? { ...this.state, workflow: "none" } : this.state;
+    // Show Home while a shortcut starts or a selected robot is missing.
+    // Navigation still needs the real workflow to protect unsaved drafts.
+    const selectedRobotUnavailable = isSelectedRobotUnavailable(this.state);
+    const recover = this.state.workflow !== "robot" && selectedRobotUnavailable;
+    const state: WorkspaceState = this.#pinRun || recover ? { ...this.state, workflow: "none" } : this.state;
     const title = this.#t("map_studio_title", "Matic Map");
     const openDrawer = this.drawer ? this.#t("v4_open_navigation", "Open Home Assistant sidebar") : null;
     const narrow = this.#sheet.narrow ?? state.narrowHint;
@@ -1289,7 +1292,6 @@ export class MaticMapShellV4 extends LitElement {
     const now = state.workflow === "plan" && state.planView === "edit" && status.batteryPercent && !actions.length ? nothing : nowBar(nowParts);
     // No access, no robot or the selected one gone: Home says so, and no space opens.
     const tabs = spacesClosed(state) ? nothing : spaceTabs(state.workflow === "robot" ? null : activeSpace(state), narrow, this.#t, this.#openSpace);
-    const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
     const robot = !state.host.robotCount ? null : selectedRobotUnavailable ? this.#t("v4_selected_robot_unavailable", "Selected robot unavailable") : robotName(state);
     const shared = this.#shared(state);
     const selectedPrimary: PrimaryAction | NoButtonAction = selectGlobalPrimaryAction(state)

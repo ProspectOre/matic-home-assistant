@@ -119,6 +119,50 @@ test("a link to a robot that is gone is dropped without opening Photos", async (
   expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
 });
 
+test("@safety a photo target can be gone while another map is still verifying", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, {
+    initialCatalogEntries: [{ ...catalogEntry(), map_session_verified: false }],
+  });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag);
+  const snapshot = () => panel.evaluate(el => el.getWorkspaceSnapshot());
+  await expect.poll(async () => [(await snapshot()).coherence, (await snapshot()).resources.catalog.status]).toEqual(["verifying", "ready"]);
+  await page.evaluate(() => {
+    history.pushState(null, "", "/matic-map?entry=removed-entry&photo=q1");
+    window.dispatchEvent(new Event("location-changed"));
+  });
+  await expect(panel.getByText(/Its robot is no longer connected/).first()).toBeVisible();
+  await expect(panel.locator("dialog:modal")).toHaveCount(0);
+  expect(await address(page)).toBe("/matic-map");
+  expect((await snapshot()).selection.entryId).toBe("synthetic-entry");
+  expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+});
+
+for (const last of [false, true]) {
+  test(`@safety a removed robot link releases the panel when Core is running (last: ${last})`, async ({ page }) => {
+    const { panelTag } = await installPanelFixture(page);
+    await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+    const panel = page.locator(panelTag);
+    await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.catalog.status)).toBe("ready");
+    await panel.evaluate((el, last) => {
+      el.hass = {
+        ...el.hass, config: { state: "RUNNING" },
+        states: last ? {} : el.hass.states,
+        entities: last ? {} : { "vacuum.unrelated": { platform: "matic_robot" } },
+      };
+    }, last);
+    await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().robots.length)).toBe(last ? 0 : 1);
+    await page.evaluate(entry => {
+      history.pushState(null, "", "/matic-map?entry=" + entry + "&photo=q1");
+      window.dispatchEvent(new Event("location-changed"));
+    }, last ? "synthetic-entry" : "removed-entry");
+    await expect.poll(() => address(page)).toBe("/matic-map");
+    await expect(panel.locator("dialog:modal")).toHaveCount(0);
+    expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
+
 test("a missing alert can be dismissed without losing the gallery or other URL parameters", async ({page}) => {
   const panel = await mount(page, "entry=synthetic-entry&photo=expired&view=normal");
   const gallery = panel.locator("matic-photo-gallery-v4");
@@ -435,6 +479,28 @@ for (const decision of ["Keep editing", "Discard"]) {
     expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   });
 }
+
+test("@safety Back after discarding a drawing abandons the photo while its catalog loads", async ({ page }) => {
+  const { panel, current, first } = await withSecondRobot(page);
+  await page.evaluate(() => history.pushState(history.state, "", "/matic-map?view=prior"));
+  await beginUnsavedDrawing(panel);
+  await page.evaluate(() => window.__panelFixture.deferNextCatalog());
+  await notify(panel);
+  const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
+  await dialog.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
+  const waiting = panel.getByRole("status").filter({ hasText: "Waiting for the robot" });
+  await expect(waiting).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect.poll(() => address(page)).not.toContain("photo=");
+  await expect(waiting).toHaveCount(0);
+  await page.evaluate(() => window.__panelFixture.releaseCatalog());
+  await expect.poll(current).toBe(first.entry_id);
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
+  await expect(panel.locator("matic-photo-gallery-v4")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
 
 test("@safety cancelling a pending device link restores an open photo dialog", async ({ page }) => {
   const panel = await mount(page, "entry=synthetic-entry&photo=q65");

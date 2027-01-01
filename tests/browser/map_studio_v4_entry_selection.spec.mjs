@@ -233,6 +233,28 @@ test("@safety a device link waits for its robot while another map verifies", asy
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
+test("@safety a running household waits for the specific registered device named by a link", async ({ page }) => {
+  const { fixture } = await mountTwoRobotPanel(page, { administrator: false });
+  const panel = page.locator(fixture.panelTag);
+  await panel.evaluate(el => {
+    const { states } = el.hass;
+    window.__showSecond = () => { el.hass = { ...el.hass, states }; };
+    el.hass = {
+      ...el.hass, config: { state: "RUNNING" },
+      entities: { "vacuum.synthetic_b": { platform: "matic_robot", device_id: "second" } },
+      devices: { second: { config_entries: ["synthetic-entry-b"] } },
+      states: { "vacuum.synthetic": states["vacuum.synthetic"] },
+    };
+  });
+  const snapshot = () => panel.evaluate(el => el.getWorkspaceSnapshot());
+  await expect.poll(async () => (await snapshot()).robots.length).toBe(1);
+  await page.evaluate(() => { location.hash = "#robot/synthetic-entry-b"; });
+  await expect(panel.getByRole("status").filter({ hasText: "Waiting for the robot" })).toBeVisible();
+  await page.evaluate(() => window.__showSecond());
+  await expect.poll(async () => (await snapshot()).selection.entryId).toBe("synthetic-entry-b");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
 for (const [administrator, placeholder] of [[true, false], [false, false], [false, true]]) {
   test(`@safety a device link waits for a registered robot after the first robot is ready (admin ${administrator}, placeholder ${placeholder})`, async ({ page }) => {
     const { fixture } = await mountTwoRobotPanel(page, { administrator });
@@ -408,6 +430,34 @@ test("@safety a reload keeps the tab but releases the missing robot's data and c
   await expect(spaceTab(page, "Plans")).toHaveAttribute("aria-selected", "true");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.entry?.entryId))
     .toBe("synthetic-entry");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("@safety robot settings open after a single discard when a robot disappears during reconnect", async ({ page }) => {
+  const { fixture } = await mountTwoRobotPanel(page, { hash: "#robot/synthetic-entry" });
+  const panel = page.locator(fixture.panelTag);
+  await spaceTab(page, "Plans").click();
+  await panel.getByRole("button", { name: "Create a plan", exact: true }).click();
+  const name = panel.getByRole("textbox", { name: "Plan name" });
+  await name.fill("Unfinished");
+  const interrupt = () => panel.evaluate(el => {
+    const { hass } = el;
+    window.__restoreRobot = () => { el.hass = hass; };
+    el.hass = { ...hass, connected: false, states: { "vacuum.synthetic_b": hass.states["vacuum.synthetic_b"] } };
+  });
+  await interrupt();
+  const choose = panel.getByRole("button", { name: "Settings Selected robot unavailable", exact: true });
+  await choose.click({ timeout: 5_000 });
+  const dialog = panel.getByRole("dialog", { name: /Unsaved changes|Discard changes/ });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Keep editing", exact: true }).click({ timeout: 5_000 });
+  await page.evaluate(() => window.__restoreRobot());
+  await expect(name).toHaveValue("Unfinished");
+  await interrupt();
+  await choose.click({ timeout: 5_000 });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(panel.getByRole("combobox", { name: "Robot", exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 

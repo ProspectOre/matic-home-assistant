@@ -87,7 +87,6 @@ export class SpaceLinkOpener {
   #waiting = false;
   #photo: PhotoLink | null = null;
   #asked = false;
-  #confirmed = false;
   #following = false;
 
   constructor(store: WorkspaceStore, panel: LitElement & { hass?: HassLike }) {
@@ -129,7 +128,6 @@ export class SpaceLinkOpener {
 
   cancel(): void {
     this.#wait(false);
-    this.#confirmed = false;
     this.#steps = [];
     const link = this.#photo;
     this.#photo = null;
@@ -145,9 +143,8 @@ export class SpaceLinkOpener {
 
   check(hash: string): void {
     if (!this.#panel.isConnected) return;
-    // Back abandons the pending address. A confirmed draft departure
-    // owns its target even if closing the dialog takes the query away.
-    if (!hash && (this.#store.value.linkedPhoto || (this.#waiting && !this.#confirmed))) return this.cancel();
+    // LayerHistoryController filters out its own dialog traversals.
+    if (!hash && (this.#store.value.linkedPhoto || this.#waiting)) return this.cancel();
     if (hash === "#photo") {
       const photo = photoLink();
       if (!photo || (this.#photo?.photoId === photo.photoId && this.#photo.entryId === photo.entryId)) return;
@@ -186,7 +183,6 @@ export class SpaceLinkOpener {
       if ("room" in step || needsDraftConfirmation(state, step)) return this.cancel();
       if (!landed(state, step)) return;
       this.#asked = false;
-      this.#confirmed = true;
       return this.#advance();
     }
     const starting = state.coherence === "booting" || state.coherence === "verifying";
@@ -196,7 +192,7 @@ export class SpaceLinkOpener {
       // The host publishes the shorter robot list before clearing the old
       // catalog and notices. Report the missing robot after that transition.
       if (robotPending(state, this.#panel.hass, target)
-        || (this.#photo && state.selection.entryId === target && state.resources.catalog.problem !== "no-loaded-robot")) return this.#wait(true);
+        || (this.#photo && state.selection.entryId === target && state.robots.length && state.resources.catalog.problem !== "no-loaded-robot")) return this.#wait(true);
       const missingPhoto = this.#photo;
       this.cancel();
       if (missingPhoto && (!state.notice || state.notice.tone === "success")) {

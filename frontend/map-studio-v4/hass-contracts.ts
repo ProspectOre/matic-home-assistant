@@ -25,7 +25,8 @@ export interface HassLike {
     readonly platform?: string; readonly translation_key?: string | null;
   }>>;
   readonly devices?: Readonly<Record<string,
-    Partial<Readonly<Record<"name" | "name_by_user" | "area_id", string | null>>>>>;
+    Partial<Readonly<Record<"name" | "name_by_user" | "area_id", string | null>>>
+    & { readonly config_entries?: readonly string[] }>>;
   readonly areas?: Readonly<Record<string, { readonly name?: string }>>;
   readonly user?: {
     readonly id?: string;

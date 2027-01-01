@@ -30,7 +30,7 @@ import type { PoseMotion } from "./pose-motion";
 import "./shell";
 import type { MaticMapShellV4 } from "./shell";
 import type { SpaceLinkOpener } from "./space-link";
-import { initialWorkspaceState, isSelectedRobotUnavailable, WorkspaceStore } from "./state";
+import { initialWorkspaceState, WorkspaceStore } from "./state";
 
 const shellTag = unsafeStatic(SHELL_TAG);
 
@@ -118,7 +118,7 @@ class MaticMapPanelV4 extends LitElement {
       || previousHass?.localize !== this.hass?.localize) return true;
     // The household view reads plan options and the camera picture directly.
     const next = this.#project();
-    if (next === this.#projection && this.hass?.user?.is_admin !== false) return false;
+    if (next === this.#projection && this.hass?.user?.is_admin !== false && !this.#spaceLink?.waiting) return false;
     this.#nextProjection = next;
     return true;
   }
@@ -509,10 +509,6 @@ class MaticMapPanelV4 extends LitElement {
     if (household) this.#household.request();
     const tag = household ? this.#household.value?.householdTag : shellTag;
     if (!tag) return chunkStatus(this.#household.status, this.hass?.localize, () => reloadInto("none"));
-    // Keep the selected tab for a robot reloading in HA, but offer the
-    // switcher instead of waiting on a tab that can no longer fetch data.
-    const state = this._workspace;
-    const recover = state.workflow !== "none" && state.workflow !== "robot" && isSelectedRobotUnavailable(state);
     // The default robot is not a substitute for a device link, even while
     // the code that resolves the link is in flight or has failed to load.
     const waiting = this.#linkHash && (this.#linkHash === "#photo" || this.#linkHash.startsWith("#robot/") || this.#linkModule.status === "failed")
@@ -524,7 +520,7 @@ class MaticMapPanelV4 extends LitElement {
       </dialog>` : null}
       <${tag}
         ?hidden=${!!waiting}
-        .state=${recover ? { ...state, workflow: "none" } : state}
+        .state=${this._workspace}
         .hass=${this.hass}
         .backend=${household ? null : this.#backend}
         .drawer=${needsDrawer(this.hass, this.narrow)}
