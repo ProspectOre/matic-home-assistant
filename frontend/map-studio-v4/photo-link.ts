@@ -6,6 +6,8 @@
 export interface PhotoLink {
   readonly entryId: string;
   readonly photoId: string;
+  /** Restore the notification address if loading its gallery needs a reload. */
+  readonly href: string;
 }
 
 /** Only the linked gallery can acknowledge a request, including a missing photo. */
@@ -16,7 +18,7 @@ export const photoLink = (): PhotoLink | null => {
   const query = new URLSearchParams(location.search);
   const entryId = query.get("entry");
   const photoId = query.get("photo");
-  return entryId && photoId ? { entryId, photoId } : null;
+  return entryId && photoId ? { entryId, photoId, href: location.href } : null;
 };
 
 /** Drops the link from the address, so Back or a reload doesn't open the photo again. */

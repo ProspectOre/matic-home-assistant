@@ -136,7 +136,7 @@ export class SpaceLinkOpener {
     if (!this.#panel.isConnected) return;
     // Back abandons the pending address. A confirmed draft departure
     // owns its target even if closing the dialog takes the query away.
-    if (!hash && this.#photo && this.#waiting && !this.#confirmed) return this.cancel();
+    if (!hash && this.#waiting && !this.#confirmed) return this.cancel();
     if (hash === "#photo") {
       const photo = photoLink();
       if (!photo || (this.#photo?.photoId === photo.photoId && this.#photo.entryId === photo.entryId)) return;
@@ -170,22 +170,23 @@ export class SpaceLinkOpener {
       return this.#advance();
     }
     const starting = state.coherence === "booting" || state.coherence === "verifying";
-    if ("type" in step && step.type === "select-entry") {
-      // Vacuum states can arrive one at a time. Follow a known robot without
-      // waiting for another map, but don't consume its link on a partial list.
-      if (!state.robots.some(robot => robot.entryId === step.entryId)) {
-        if (robotPending(state, this.#panel.hass, step.entryId)) this.#wait(true);
-        else {
-          const missingPhoto = this.#photo;
-          this.cancel();
-          if (missingPhoto && (!state.notice || state.notice.tone === "success")) {
-            this.#store.dispatch({ type: "set-notice", notice: {
-              tone: "info", key: "v4_photo_robot_missing", fallback: "Can't open this photo. Its robot is no longer connected to Home Assistant.",
-            } });
-          }
-        }
-        return;
+    // Check registration again while a newly selected robot's catalog loads.
+    const target = "type" in step && step.type === "select-entry" ? step.entryId : this.#photo?.entryId;
+    if (target && !state.robots.some(robot => robot.entryId === target)) {
+      // The host publishes the shorter robot list before clearing the old
+      // catalog and notices. Report the missing robot after that transition.
+      if (robotPending(state, this.#panel.hass, target)
+        || (this.#photo && state.selection.entryId === target && state.resources.catalog.problem !== "no-loaded-robot")) return this.#wait(true);
+      const missingPhoto = this.#photo;
+      this.cancel();
+      if (missingPhoto && (!state.notice || state.notice.tone === "success")) {
+        this.#store.dispatch({ type: "set-notice", notice: {
+          tone: "info", key: "v4_photo_robot_missing", fallback: "Can't open this photo. Its robot is no longer connected to Home Assistant.",
+        } });
       }
+      return;
+    }
+    if ("type" in step && step.type === "select-entry") {
       if (this.#photo && landed(state, step)) {
         // A registered placeholder can keep the last robot's entry and map.
         // Wait for that robot only if the notification actually targets it.

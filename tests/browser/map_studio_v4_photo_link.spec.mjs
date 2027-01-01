@@ -144,12 +144,12 @@ test("a second notification replaces an open photo without running a check", asy
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
-const withSecondRobot = async (page) => {
+const withSecondRobot = async (page, moduleSource = "typescript") => {
   const first = catalogEntry();
   const other = {...first, entry_id:"synthetic-entry-b", map_session_key:"b".repeat(64)};
   for (const key of Object.keys(other)) if (key.endsWith("_url") && other[key]) other[key] += "-b";
   const fixture = await installPanelFixture(page, {
-    photoGallery:GALLERY, initialCatalogEntries:[first, other],
+    moduleSource, photoGallery:GALLERY, initialCatalogEntries:[first, other],
     initialRobotStates:{
       "vacuum.synthetic":{state:"idle", attributes:{matic_entry_id:first.entry_id}},
       "vacuum.synthetic_b":{state:"docked", attributes:{matic_entry_id:other.entry_id}},
@@ -160,7 +160,7 @@ const withSecondRobot = async (page) => {
   await (await robotPicker(page)).selectOption(other.entry_id);
   const current = () => panel.evaluate(el => el.getWorkspaceSnapshot().resources.entry?.entryId);
   await expect.poll(current).toBe(other.entry_id);
-  return { panel, current, first, other };
+  return { panel, current, first, other, fixture };
 };
 
 const notify = (panel) => panel.evaluate(el => {
@@ -244,6 +244,44 @@ test("@safety Back abandons a notification while the selected map is loading", a
   await expect(panel.locator("matic-photo-gallery-v4")).toHaveCount(0);
   expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
 });
+
+test("@safety removing a notification target during catalog loading frees the other robot", async ({ page }) => {
+  const { panel, other } = await withSecondRobot(page);
+  await page.evaluate(() => window.__panelFixture.deferNextCatalog());
+  await notify(panel);
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
+  const waiting = panel.getByRole("status").filter({ hasText: "Waiting for the robot" });
+  await expect(waiting).toBeVisible();
+  await page.evaluate(entry => window.__panelFixture.setCatalogEntries([entry]), other);
+  await hideFirst(panel, false);
+  await page.evaluate(() => window.__panelFixture.releaseCatalog());
+  await expect(waiting).toHaveCount(0);
+  await expect(panel.getByText(/Its robot is no longer connected/).first()).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Choose robot", exact: true })).toBeVisible();
+  expect(await address(page)).toBe("/matic-map");
+  expect(await page.evaluate(() => window.__photoReads ?? [])).toEqual([]);
+});
+
+for (const chunk of ["activity-space", "photo-gallery"]) {
+  test(`@safety retrying a failed ${chunk} import keeps the notified robot and photo`, async ({ page }) => {
+    await page.route(new RegExp("/chunks/" + chunk + "-[A-Z0-9]+[.]js$"), route => route.abort(), { times: 1 });
+    const { panel, fixture, first, current } = await withSecondRobot(page, "packaged");
+    await panel.evaluate((el, entry) => {
+      history.pushState(null, "", "/matic-map?keep=1&entry=" + entry + "&photo=q65");
+      window.dispatchEvent(new Event("location-changed"));
+      el.route = { prefix: "/matic-map", path: "" };
+    }, first.entry_id);
+    const retry = panel.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    await Promise.all([page.waitForEvent("load"), retry.click()]);
+    await fixture.remount();
+    await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+    await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall/);
+    expect(await current()).toBe(first.entry_id);
+    expect(await address(page)).toBe("/matic-map?keep=1");
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
 
 test("returning after a robot reload leaves a dismissed notification closed", async ({ page }) => {
   const { panel } = await withSecondRobot(page);

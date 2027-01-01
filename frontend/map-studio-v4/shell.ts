@@ -687,7 +687,7 @@ export class MaticMapShellV4 extends LitElement {
 
   // Every Try again (chunkStatus) reloads the page, which loses a dirty
   // draft, so it asks first, as every other way out of the workflow does.
-  readonly #retry = (event: Event, resumeWorkflow: Workflow = this.state.workflow, target?: string): void => {
+  readonly #retry = (event: Event, resumeWorkflow: Workflow = this.state.workflow, target = this.state.linkedPhoto?.href): void => {
     if (!needsDraftConfirmation(this.state, { type: "open-workflow", workflow: "none" })) {
       reloadInto(resumeWorkflow, target);
       return;

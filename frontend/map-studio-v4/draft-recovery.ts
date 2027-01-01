@@ -2,7 +2,7 @@ import type { PlanDraft, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { MAX_ROOM_SEQUENCE_SIZE } from "./contracts";
 import { validOutline } from "./area-outline";
 import { COVERAGES, MODES } from "./cleaning-labels";
-import { captureCoordinateEdit, heldReasonKey, reduceWorkspace } from "./state";
+import { captureCoordinateEdit, heldReasonKey, isSelectedRobotUnavailable, reduceWorkspace } from "./state";
 
 const prefix = "matic:draft:1:";
 const lifetime = 24 * 60 * 60 * 1000;
@@ -78,7 +78,10 @@ export function trackDraft(shell: { state: WorkspaceState }) {
     if (!plan && !area) {
       if (previous) {
         active.delete(shell);
-        if (s.host.connected && s.host.administrator && scopeOwnerMatches(previous.key, s)) remove(previous.key, previous.raw);
+        // Losing the robot closes the editor but keeps its recovery copy,
+        // even when the same tab reconnects before the next edit.
+        if (s.host.connected && s.host.administrator && s.host.robotCount > 0
+          && !isSelectedRobotUnavailable(s) && scopeOwnerMatches(previous.key, s)) remove(previous.key, previous.raw);
       }
       const clean = scope(s);
       // A catalog refresh temporarily removes the scope without closing the editor.

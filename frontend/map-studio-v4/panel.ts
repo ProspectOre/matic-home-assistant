@@ -172,10 +172,12 @@ class MaticMapPanelV4 extends LitElement {
 
   readonly #readPhotoAddress = (): void => this.#followLink("");
 
-  #followLink(hash = location.hash): void {
-    hash = this.#linkTarget(hash);
+  #followLink(address?: string): void {
+    const hash = this.#linkTarget(address ?? location.hash);
+    // A routine reattach or route refresh does not abandon a pending link.
+    if (!hash && address === undefined) return;
     if (this.#spaceLink) return this.#spaceLink.check(hash);
-    if (!hash && this.#linkHash !== "#photo") return;
+    if (!hash && !this.#linkHash) return;
     this.#linkHash = hash;
     if (hash) this.#linkModule.request();
     this.requestUpdate();
