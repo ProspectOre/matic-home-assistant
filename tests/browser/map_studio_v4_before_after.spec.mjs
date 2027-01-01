@@ -154,7 +154,7 @@ test.describe("a clean that waits for its photos", () => {
     }), reason);
     await expect.poll(() => status(panel)).toEqual({ ...settled, notice });
     if (reason === "photos_before_clean_ended") {
-      const next = "Check the robot's location and current task before trying again.";
+      const next = "Check the robot's location and task. Try again when it's docked.";
       await expect(panel.getByText(next, { exact: true })).toBeVisible();
       await expect(panel.getByRole("alert")).toContainText(next);
     }
