@@ -576,6 +576,7 @@
   "Map history is unavailable right now.": "L’historique des cartes n’est pas disponible pour le moment.",
   "Home Assistant couldn't load rooms and plans.": "Home Assistant n’a pas pu charger les pièces et les plans.",
   "Unknown": "Inconnu",
+  "Sign in to Home Assistant as an administrator to view this photo.": "Connectez-vous à Home Assistant avec un compte administrateur pour voir cette photo.",
   "Waiting for the robot": "En attente du robot",
   "You can clean once it's connected again.": "Vous pourrez nettoyer une fois la connexion rétablie.",
   "Yes": "Oui",
