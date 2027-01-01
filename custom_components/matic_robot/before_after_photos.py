@@ -27,7 +27,7 @@ from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN
 from .managed_run import SIGNAL_RUN_ENDED, validation_error
 from .occupancy import entry_vacuum_entity_id
 from .photo_check_result import PhotoCheckFailed
-from .photo_tour_state import at_origin, left_parked
+from .photo_tour_state import at_origin, busy, left_parked, parked
 from .photo_tours import (
     MIN_BATTERY_PERCENT,
     CleanTrip,
@@ -160,11 +160,15 @@ class BeforeAfterPhotos:
             state = await self._entry.runtime_data.client.async_get_state()
         except MaticError:
             return None
-        retained = (
-            left_parked(state, check.area)
-            if check.set_out
-            else at_origin(state, check.start)
-        )
+        if check.area is not None:
+            retained = left_parked(state, check.area)
+        elif check.set_out:
+            # The first stop can be unreachable. An idle robot in the
+            # middle of the trip can still clean, but give way to a new
+            # task, a return to the dock or a different parking place.
+            retained = not (busy(state) or parked(state) or state.is_charging)
+        else:
+            retained = at_origin(state, check.start)
         if not retained or control.motion_generation(self._serial) != generation:
             raise _taken_over()
         return check.area

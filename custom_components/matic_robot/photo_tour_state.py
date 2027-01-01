@@ -37,15 +37,19 @@ class TourObservations:
         """Check control just before every drive, including the first."""
         if arrivals:
             return left_parked(state, arrivals[-1])
-        return self.never_left(state)
+        return not self.set_out and at_origin(state, self.start)
 
     def observe(self, state: RobotOperationalState) -> None:
         """A whole trip can fall between polls. Keep any evidence of departure."""
         self.set_out |= not at_origin(state, self.start)
 
     def never_left(self, state: RobotOperationalState) -> bool:
-        """Only retry from a place the robot never left."""
-        return not self.set_out and at_origin(state, self.start)
+        """A second drive needs a confirmed starting place after a miss."""
+        return (
+            not self.set_out
+            and at_origin(state, self.start)
+            and (state.is_charging or _area(state.current_area) is not None)
+        )
 
     def is_late(self, captured_at: datetime) -> bool:
         """An older snap ends halfway to the next, allowing for clock skew."""
@@ -65,11 +69,13 @@ def at_origin(
     """
     if start is None or busy(state):
         return False
-    if parked(start) or parked(state):
-        return parked(start) and left_parked(state, start.current_area)
     if start.is_charging or state.is_charging:
         return start.is_charging and state.is_charging
-    return same_area(state.current_area, start.current_area)
+    if parked(start) or parked(state):
+        return parked(start) and left_parked(state, start.current_area)
+    # Stop can clear the area. An idle robot still accepts a first drive
+    # without a room name. A parked arrival always needs a named room.
+    return _area(state.current_area) == _area(start.current_area)
 
 
 def arrived_at(state: RobotOperationalState, room: str) -> bool:
@@ -85,12 +91,17 @@ def left_parked(state: RobotOperationalState, area: str | None) -> bool:
     """
     return (
         parked(state)
-        and not (state.cleaning or state.paused)
+        and not (state.is_charging or state.cleaning or state.paused)
         and same_area(state.current_area, area)
     )
 
 
+def _area(name: str | None) -> str | None:
+    key = room_name_key(name)
+    return None if key in {"unknown", "unavailable"} else key
+
+
 def same_area(first: str | None, second: str | None) -> bool:
     """Missing names cannot prove the robot waited in the same place."""
-    key = room_name_key(first)
-    return key not in {None, "unknown", "unavailable"} and key == room_name_key(second)
+    key = _area(first)
+    return key is not None and key == _area(second)

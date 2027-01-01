@@ -812,6 +812,7 @@ async def test_a_paused_clean_near_a_room_ends_the_tour() -> None:
     hass = _hass()
     paused = SimpleNamespace(
         state_codes=(109, 200, 119),
+        is_charging=False,
         cleaning=True,
         paused=True,
         returning=False,

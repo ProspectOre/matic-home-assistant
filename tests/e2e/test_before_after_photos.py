@@ -278,6 +278,18 @@ async def test_stop_during_the_photos_cancels_the_clean(
     assert plan.coverage_commands() == []
 
 
+async def test_docking_after_a_photo_wins_even_if_the_last_room_still_matches(
+    plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+    async with _parked_for_a_photo(plan) as start:
+        robot.state_codes = (107, 109, 212)
+        robot._set_phase(Phase.CHARGING)
+        assert await _refused(start) == "photos_before_clean_ended"
+    assert plan.coverage_commands() == []
+
+
 async def test_a_reload_during_the_photos_cancels_the_clean(
     plan: PlanRun, robot: SimulatedRobot
 ) -> None:
@@ -410,6 +422,36 @@ async def test_a_skipped_photo_check_respects_the_original_parking_place(
             await plan.start_service("run_selected_plan", plan="photographed")
             await _finish(plan)
         drive.assert_not_awaited()
+
+
+@pytest.mark.parametrize("area", [None, "unknown", "unavailable"])
+async def test_an_idle_robot_without_a_room_can_start_its_first_photo_trip(
+    plan: PlanRun, robot: SimulatedRobot, area: str | None
+) -> None:
+    robot.current_area = area
+    robot._set_phase(Phase.STOPPED)
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+    _queue_photos(robot, 1)
+    await plan.start_service("run_selected_plan", plan="photographed")
+    assert len(_photos(plan, "before")) == 1
+    assert plan.coverage_commands()
+
+
+async def test_an_unreachable_first_photo_stop_does_not_cancel_the_clean(
+    plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+
+    async def miss(*_args: object) -> None:
+        robot.current_area = None
+        robot._set_phase(Phase.STOPPED)
+
+    with patch.object(RobotControls, "async_go_to_room", miss):
+        await plan.start_service("run_selected_plan", plan="photographed")
+    assert not _photos(plan, "before")
+    await _finish(plan)
 
 
 async def test_a_robot_that_never_left_its_dock_still_cleans(
