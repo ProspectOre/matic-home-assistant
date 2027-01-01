@@ -1,8 +1,6 @@
 # AGENTS
 
-Facts an agent needs to change this repository. Everything it refers to is in
-this repository. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, pull requests
-and review.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and pull requests.
 
 ## Commands
 
@@ -124,6 +122,8 @@ or publication and do not replace physical acceptance.
 
 ## CI
 
+- Only the in-house `prospectore-review` app reviews PRs. It starts automatically.
+  Check the head, base and pending requests before an eligible `/review` retry.
 - Test runs on GitHub-hosted runners for every pull request and every push
   to `main` or a release branch. A test rejects any other runner. Its `ci`
   check, required along with `review`, needs the build, the tests, the live lane

@@ -405,7 +405,7 @@
     "v4_stain_wet_note": "Only mops, without vacuuming.",
     "v4_stain_clean": "Clean this spot",
     "v4_stain_not_ready": "The robot can't start a clean right now.",
-    "v4_notice_photos_before_ended": "The robot left while taking photos, so the clean didn't start.",
+    "v4_notice_photos_before_ended": "The clean didn't start. Check the robot's location and task. Try again when it's docked.",
     "v4_notice_start_daily_limit": "The daily clean limit was reached, so nothing was sent.",
     "v4_notice_start_map_changed": "The map changed, so nothing was sent. Tap the spot again.",
     "v4_notice_stain_near_no_go": "The circle reaches a no-go zone or stairs, so nothing was sent. Make it smaller or move it.",
@@ -1322,7 +1322,7 @@
     "v4_snap_offline": "The robot is offline, so no photo was taken. Check its connection, then try again.",
     "v4_photo_conflict": "A scheduled clean starts soon, so the trip didn't finish. Check any photos below, then try again after the clean.",
     "v4_photo_stopped": "Trip stopped. Any photos it took are saved below.",
-    "v4_photo_busy": "The robot is busy with another task, so the trip didn't finish. Check any photos below, then try again when the task ends.",
+    "v4_photo_busy": "Couldn't confirm the robot was ready for photos. Try again when the robot is docked.",
     "v4_photo_ai_failed": "No answer received. Check the AI task in Home Assistant. Any saved photos are below.",
     "v4_photo_map": "The map or photo privacy changed, so the trip didn't finish. Check the current map, excluded rooms in Photo privacy and any photos below.",
     "v4_photo_wait": "The last trip was too recent, so this one didn't start. Wait for the time between trips to pass, then try again.",
@@ -2917,10 +2917,10 @@
       "message": "The photo trip stopped because the robot was given another command or the integration was reloaded or disabled."
     },
     "photos_before_clean_ended": {
-      "message": "The robot did not stay where the photos before this clean left it, so the clean did not start. Someone may have sent it elsewhere."
+      "message": "The clean didn't start. Check the robot's location and task. Try again when it's docked."
     },
     "photo_tour_robot_busy": {
-      "message": "The robot is busy with a clean or on its way to the dock. Take photos once it has docked."
+      "message": "Couldn't confirm the robot was ready for photos. Try again when the robot is docked."
     },
     "photo_tour_low_battery": {
       "message": "The battery is at {battery}%. A photo trip needs at least 20%."

@@ -405,7 +405,7 @@
     "v4_stain_wet_note": "Solo trapea, sin aspirar.",
     "v4_stain_clean": "Limpiar este punto",
     "v4_stain_not_ready": "El robot no puede iniciar una limpieza ahora.",
-    "v4_notice_photos_before_ended": "El robot se fue mientras tomaba fotos, así que la limpieza no empezó.",
+    "v4_notice_photos_before_ended": "La limpieza no empezó. Comprueba dónde está el robot y qué está haciendo. Vuelve a intentarlo cuando esté en la base.",
     "v4_notice_start_daily_limit": "Se alcanzó el límite diario de limpiezas, así que no se envió nada.",
     "v4_notice_start_map_changed": "El mapa cambió, así que no se envió nada. Vuelve a tocar el punto.",
     "v4_notice_stain_near_no_go": "El círculo llega a una zona prohibida o a unas escaleras, así que no se envió nada. Hazlo más pequeño o muévelo.",
@@ -1322,7 +1322,7 @@
     "v4_snap_offline": "El robot no tiene conexión, así que no se tomó ninguna foto. Comprueba su conexión e inténtalo de nuevo.",
     "v4_photo_conflict": "Una limpieza programada empieza pronto, así que la ruta no terminó. Mira las fotos de abajo e inténtalo de nuevo después de la limpieza.",
     "v4_photo_stopped": "Ruta detenida. Las fotos que tomó están guardadas abajo.",
-    "v4_photo_busy": "El robot está ocupado con otra tarea, así que la ruta no terminó. Mira las fotos de abajo e inténtalo de nuevo cuando la tarea termine.",
+    "v4_photo_busy": "No se pudo confirmar que el robot estuviera listo para tomar fotos. Vuelve a intentarlo cuando esté en la base.",
     "v4_photo_ai_failed": "No se recibió respuesta. Revisa la tarea de IA en Home Assistant. Las fotos guardadas están abajo.",
     "v4_photo_map": "El mapa o la privacidad de las fotos cambió, así que la ruta no terminó. Revisa el mapa actual, las habitaciones excluidas en Privacidad de las fotos y las fotos de abajo.",
     "v4_photo_wait": "La última ruta fue hace muy poco, así que esta no empezó. Espera el tiempo entre rutas e inténtalo de nuevo.",
@@ -2917,10 +2917,10 @@
       "message": "La ruta de fotos se detuvo porque el robot recibió otra orden o la integración se recargó o deshabilitó."
     },
     "photos_before_clean_ended": {
-      "message": "El robot no se quedó donde lo dejaron las fotos previas a esta limpieza, así que la limpieza no empezó. Puede que alguien lo enviara a otro lugar."
+      "message": "La limpieza no empezó. Comprueba dónde está el robot y qué está haciendo. Vuelve a intentarlo cuando esté en la base."
     },
     "photo_tour_robot_busy": {
-      "message": "El robot está ocupado con una limpieza o volviendo a la base. Toma las fotos cuando esté en la base."
+      "message": "No se pudo confirmar que el robot estuviera listo para tomar fotos. Vuelve a intentarlo cuando esté en la base."
     },
     "photo_tour_low_battery": {
       "message": "La batería está al {battery}%. Una ruta de fotos necesita al menos el 20%."

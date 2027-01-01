@@ -69,7 +69,7 @@ export function photoReason(t: Translate, key: string | undefined, tour: boolean
     case "photo_tour_not_opted_in": return t("v4_photo_off", "Photo trips are off. Turn them on, and choose any rooms to leave out.");
     case "photo_tour_low_battery": return t("v4_photo_charge", "The battery is below 20%, so the trip didn't finish. Charge the robot and check any photos below, then try again.");
     case "photo_tour_schedule_conflict": return t("v4_photo_conflict", "A scheduled clean starts soon, so the trip didn't finish. Check any photos below, then try again after the clean.");
-    case "photo_tour_robot_busy": return t("v4_photo_busy", "The robot is busy with another task, so the trip didn't finish. Check any photos below, then try again when the task ends.");
+    case "photo_tour_robot_busy": return t("v4_photo_busy", "Couldn't confirm the robot was ready for photos. Try again when the robot is docked.");
     case "photo_tour_ai_failed":
     case "photo_tour_ai_unavailable": return t("v4_photo_ai_failed", "No answer received. Check the AI task in Home Assistant. Any saved photos are below.");
     case "photo_tour_viewpoint_room_gone": return t("v4_camera_moved", "This spot is no longer inside its room. Tap the map to choose another.");

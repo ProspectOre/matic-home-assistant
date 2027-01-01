@@ -22,15 +22,19 @@ Each trip covers up to 12 rooms. Custom areas are cleaned but not photographed, 
 
 ## Before the clean
 
-The clean starts from the last photo's spot, minutes later than it otherwise would.
-Matic Map shows **Taking photos** until then. **Stop** or any other command
-during the photos cancels the clean.
+Matic Map shows **Taking photos** while the robot visits the rooms. This can add
+several minutes. **Stop** or another command during the trip cancels the clean.
 
-Photos that can't be taken don't hold the clean: with trips off, a low battery or a
-snap that brings back no photo, the robot cleans anyway. The exception is a robot that
-set out and ends up anywhere but at its last photo, its dock included. Someone may have
-sent it there, so the clean is cancelled, even if the robot only failed to reach the
-room. If the clean itself is refused after the photos, the robot goes home.
+The robot can still clean if it skips the photos, gets no picture or misses a
+stop and comes to rest between rooms.
+
+Matic leaves the robot alone if another task takes over, it returns to the dock
+or it parks somewhere unexpected. If the robot is parked and its room is
+unknown, Matic can't confirm it stayed in place. Check its location and
+current task, then try again when it's docked.
+
+If the clean is refused while the robot is still waiting where it took the last
+photo, Matic sends it home.
 
 ## After the clean
 

@@ -63,7 +63,7 @@ const COVERAGE_GUARD_NOTICES: Readonly<Record<string, readonly [string, string]>
   mapping_floor_known: ["v4_notice_floor_known", "The robot already has a map of this floor, so nothing was sent."],
   mapping_place_known: ["v4_notice_floor_known", "The robot already has a map of this floor, so nothing was sent."],
   mapping_floor_changed: ["v4_notice_floor_changed", "The robot moved to another floor, so nothing was sent."],
-  photos_before_clean_ended: ["v4_notice_photos_before_ended", "The robot left while taking photos, so the clean didn't start."],
+  photos_before_clean_ended: ["v4_notice_photos_before_ended", "The clean didn't start. Check the robot's location and task. Try again when it's docked."],
   spot_map_changed: ["v4_notice_start_map_changed", "The map changed, so nothing was sent. Tap the spot again."],
   spot_outside_room: ["v4_notice_start_map_changed", "The map changed, so nothing was sent. Tap the spot again."],
   stain_in_no_go_zone: ["v4_notice_stain_near_no_go", "The circle reaches a no-go zone or stairs, so nothing was sent. Make it smaller or move it."],

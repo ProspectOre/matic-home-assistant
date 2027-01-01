@@ -55,8 +55,8 @@ Make a backup and read [Before you update](release-notes-0.6.0.md#before-you-upd
 
 The beta notes describe each change in full:
 [beta 1](release-notes-0.6.0-beta1.md), [beta 2](release-notes-0.6.0-beta2.md),
-[beta 3](release-notes-0.6.0-beta3.md), [beta 4](release-notes-0.6.0-beta4.md) and
-[beta 5](release-notes-0.6.0-beta5.md).
+[beta 3](release-notes-0.6.0-beta3.md), [beta 4](release-notes-0.6.0-beta4.md),
+[beta 5](release-notes-0.6.0-beta5.md) and [beta 6](release-notes-0.6.0-beta6.md).
 
 ## Before you update
 
@@ -106,10 +106,10 @@ The beta 1 notes have [the full list](release-notes-0.6.0-beta1.md#before-you-up
 Some `vacuum.send_command` commands still work but go away in 0.7.
 [Deprecated commands](release-notes-0.6.0-beta1.md#deprecated-removed-in-07)
 
-**From a beta**, make a backup first. If you use beta 4, also read the
-[beta 5 changes](release-notes-0.6.0-beta5.md).
+**From a beta**, make a backup first. Check the [beta 6 changes](release-notes-0.6.0-beta6.md)
+and, if you use beta 4, the [beta 5 changes](release-notes-0.6.0-beta5.md).
 
-## Changes since beta 5
+## New in beta 6
 
 - **Visit** on the device page opens that robot in Matic Map, even if you haven't set a Home Assistant URL.
 - You can choose rooms as soon as both map layers are ready, even if a docked robot sends no more updates.
@@ -117,6 +117,8 @@ Some `vacuum.send_command` commands still work but go away in 0.7.
 - Moving the map reuses room labels and the positions of the controls. Ride along stops updating the compass when the robot stops.
 - Reconnecting to a robot skips duplicate map updates. Switching users cancels the remaining work from the previous connection.
 - The setup and photo screens explain how to connect a robot and take a first photo.
+- Back cancels a pending map or photo link. The plan editor asks before discarding unsaved changes.
+- If a parked robot’s location is unclear after a photo trip, the clean won’t start. Try again when the robot is docked.
 - Home Assistant theme changes take effect while the map is idle. The selected tab stays open when the same robot reconnects.
 - A docked robot waiting for the result of the last clean now explains why a new clean has to wait.
 - The plan editor loads the brush controls when you start drawing. Editing a large area reuses unchanged strokes and room calculations.
@@ -151,8 +153,9 @@ If one goes wrong for you, please
 The [beta 1](release-notes-0.6.0-beta1.md#not-yet-tried-on-a-real-robot),
 [beta 2](release-notes-0.6.0-beta2.md#not-yet-tried-on-a-real-robot),
 [beta 3](release-notes-0.6.0-beta3.md#not-yet-tried-on-a-real-robot),
-[beta 4](release-notes-0.6.0-beta4.md#not-yet-tried-on-a-real-robot) and
-[beta 5 notes](release-notes-0.6.0-beta5.md#not-yet-tried-on-a-real-robot) have the full lists.
+[beta 4](release-notes-0.6.0-beta4.md#not-yet-tried-on-a-real-robot),
+[beta 5](release-notes-0.6.0-beta5.md#not-yet-tried-on-a-real-robot) and
+[beta 6 notes](release-notes-0.6.0-beta6.md#not-yet-tried-on-a-real-robot) have the full lists.
 
 ## Thanks
 

@@ -405,7 +405,7 @@
     "v4_stain_wet_note": "Lave seulement, sans aspirer.",
     "v4_stain_clean": "Nettoyer cet endroit",
     "v4_stain_not_ready": "Le robot ne peut pas lancer de nettoyage pour le moment.",
-    "v4_notice_photos_before_ended": "Le robot est parti pendant les photos, le nettoyage n’a donc pas commencé.",
+    "v4_notice_photos_before_ended": "Le nettoyage n’a pas démarré. Vérifiez où se trouve le robot et ce qu’il fait. Réessayez quand il sera sur sa base.",
     "v4_notice_start_daily_limit": "La limite quotidienne de nettoyages est atteinte, rien n’a donc été envoyé.",
     "v4_notice_start_map_changed": "La carte a changé, rien n’a donc été envoyé. Touchez à nouveau l’endroit.",
     "v4_notice_stain_near_no_go": "Le cercle atteint une zone interdite ou un escalier, rien n’a donc été envoyé. Réduisez-le ou déplacez-le.",
@@ -1322,7 +1322,7 @@
     "v4_snap_offline": "Le robot est hors ligne ; aucune photo n’a donc été prise. Vérifiez sa connexion, puis réessayez.",
     "v4_photo_conflict": "Un nettoyage prévu commence bientôt ; la tournée ne s’est donc pas terminée. Regardez les photos ci-dessous, puis réessayez après le nettoyage.",
     "v4_photo_stopped": "Tournée arrêtée. Les photos prises sont enregistrées ci-dessous.",
-    "v4_photo_busy": "Le robot est occupé par une autre tâche ; la tournée ne s’est donc pas terminée. Regardez les photos ci-dessous, puis réessayez à la fin de la tâche.",
+    "v4_photo_busy": "Impossible de confirmer que le robot était prêt à prendre des photos. Réessayez quand il sera sur sa base.",
     "v4_photo_ai_failed": "Aucune réponse reçue. Vérifiez la tâche d’IA dans Home Assistant. Les photos enregistrées sont ci-dessous.",
     "v4_photo_map": "La carte ou la confidentialité des photos a changé ; la tournée ne s’est donc pas terminée. Vérifiez la carte actuelle, les pièces exclues dans Confidentialité des photos et les photos ci-dessous.",
     "v4_photo_wait": "La dernière tournée était trop récente ; celle-ci n’a donc pas démarré. Attendez le délai entre les tournées, puis réessayez.",
@@ -2917,10 +2917,10 @@
       "message": "La tournée photo s’est arrêtée, car le robot a reçu une autre commande ou l’intégration a été rechargée ou désactivée."
     },
     "photos_before_clean_ended": {
-      "message": "Le robot n’est pas resté là où les photos avant ce nettoyage l’ont laissé, le nettoyage n’a donc pas commencé. Quelqu’un l’a peut-être envoyé ailleurs."
+      "message": "Le nettoyage n’a pas démarré. Vérifiez où se trouve le robot et ce qu’il fait. Réessayez quand il sera sur sa base."
     },
     "photo_tour_robot_busy": {
-      "message": "Le robot est occupé par un nettoyage ou en route vers la base. Prenez les photos quand il y sera."
+      "message": "Impossible de confirmer que le robot était prêt à prendre des photos. Réessayez quand il sera sur sa base."
     },
     "photo_tour_low_battery": {
       "message": "La batterie est à {battery} %. Une tournée photo nécessite au moins 20 %."
