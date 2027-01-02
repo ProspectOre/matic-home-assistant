@@ -96,11 +96,13 @@ While choosing rooms, tapping selects or deselects a room instead.
   or **Later point**. Missing positions leave gaps. Older trails can lack times.
 - **Live cleaning coverage** shows passes seen since tracking started.
   Solid outlines mean vacuumed, dashed mean mopped and double mean both.
-  The trail alone can’t distinguish them. Wi-Fi takes priority over coverage.
+  During a clean, choose **Coverage**, **Wi-Fi** or **Off** under **Live map
+  layer**. Switching views leaves tracking running.
 
 ### Wi-Fi signal
 
-Turn on the robot’s **Wi-Fi survey** switch, then the **Wi-Fi signal** layer.
+Turn on the robot’s **Wi-Fi survey** switch. In **Layers**, choose **Wi-Fi**
+during a clean or turn on **Wi-Fi signal** between cleans.
 Away from the dock, the robot starts another scan five seconds after each
 one ends. Readings reflect signal near the floor.
 

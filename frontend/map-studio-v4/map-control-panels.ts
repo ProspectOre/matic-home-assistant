@@ -7,11 +7,12 @@ import {
   mdiMinus, mdiPlus, mdiVectorPolygon, mdiWifi,
 } from "@mdi/js";
 import { MAP_ZOOM_MAX, MAP_ZOOM_MIN } from "./contracts";
-import type { LayerChoice, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
+import type { LayerChoice, MapOverlay, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { icon } from "./icons";
 import { iconHelp } from "./workflow-icons";
 import { cameraSteps } from "./camera-tools";
-import { DEFAULT_LAYERS, shownLayers } from "./layer-choices";
+import { DEFAULT_LAYERS, mapOverlay, shownLayers } from "./layer-choices";
+import { RovingFocusController } from "./roving-focus";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 import { panelStyles } from "./map-control-styles";
 import { viewPresets } from "./map-view-presets";
@@ -98,6 +99,49 @@ function floorTypesCopy(layer: WorkspaceState["floorTypes"], t: Translate) {
   return { label: t("v4_floor_types", "Carpet and vents"), note: t("v4_floor_types_legend", "Brown for carpet, blue for vents") };
 }
 
+function coverageNote(state: WorkspaceState, t: Translate): string {
+  if (state.liveCoverage === null) return t("v4_coverage_unavailable", "Coverage unavailable.");
+  return state.liveCoverage && Object.values(state.liveCoverage).some(rings => rings.length)
+    ? t("v4_coverage_since", "Shows new passes since tracking began.") : t("v4_coverage_wait", "Waiting for new passes…");
+}
+
+function overlayPicker({ state, t, intent }: Context, selected: MapOverlay) {
+  const choices = [
+    ["coverage", t("v4_overlay_coverage", "Coverage"), t("v4_live_coverage", "Live cleaning coverage")],
+    ["wifi", t("v4_overlay_wifi", "Wi-Fi"), t("v4_wifi_signal", "Wi-Fi signal")],
+    ["off", t("v4_overlay_off", "Off"), undefined],
+  ] as const;
+  const note = selected === "wifi" ? wifiLayerNote(state, t) : selected === "coverage" ? coverageNote(state, t)
+    : t("v4_overlay_off_hint", "Coverage and Wi-Fi are hidden.");
+  return html`<div class="live-overlay">
+    <span id="live-overlay-heading">${t("v4_live_overlay", "Live map layer")}</span>
+    <div class="overlay-options ms-segmented" role="radiogroup" aria-labelledby="live-overlay-heading">
+      ${choices.map(([overlay, label, name]) => html`<button type="button" class="ms-btn" role="radio"
+        aria-checked=${String(overlay === selected)} aria-label=${name ?? nothing}
+        aria-describedby=${overlay === selected ? "live-overlay-note" : nothing}
+        @click=${() => { if (overlay !== selected) intent({ type: "set-map-overlay", overlay }); }}>${label}</button>`)}
+    </div>
+    <small id="live-overlay-note" role="status">${note}</small>
+    ${state.wifiSignal?.status === "failed" ? html`<button type="button" class="ms-btn ms-btn--secondary retry-layer"
+      @click=${(event: Event) => {
+        (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+        intent({ type: "set-map-overlay", overlay: "wifi" });
+      }}>${t("v4_retry_layer", "Try again with {layer}", { layer: t("v4_wifi_signal", "Wi-Fi signal") })}</button>` : nothing}
+  </div>`;
+}
+
+// A clean can start or end while the user is on the Wi-Fi switch or the picker.
+// Keep the keyboard on the corresponding control, without moving focus into a closed menu.
+function keepOverlayFocus(canvas: MaticMapCanvasV4, combined: boolean) {
+  const focused = canvas.shadowRoot?.activeElement;
+  if (!focused || Boolean(focused.closest(".live-overlay")) === combined
+    || !focused.matches(".live-overlay button, [data-layer-control=wifi], [data-layer-control=wifi] + .retry-layer")) return;
+  void canvas.updateComplete.then(() => {
+    if (focused.isConnected || canvas.ownerDocument.activeElement !== canvas.ownerDocument.body) return;
+    canvas.renderRoot.querySelector<HTMLElement>('.overlay-options [aria-checked="true"], [data-layer-control=wifi]')?.focus();
+  });
+}
+
 interface Layer {
   readonly key: keyof LayerChoice | "coverage";
   readonly glyph: string;
@@ -108,8 +152,10 @@ interface Layer {
 }
 
 // Counts, controls and reset share exactly the same list for this map and floor.
-function layersGroup({ state, t, intent, canvas }: Context) {
-  const shown = { ...shownLayers(state), coverage: !state.coverageHidden };
+function layersGroup(context: Context) {
+  const { state, t, intent, canvas } = context;
+  const overlay = mapOverlay(state);
+  const shown = { ...shownLayers(state), coverage: overlay === "coverage" };
   const layers: Layer[] = [
     { key: "labels", glyph: mdiLabelOutline, label: t("v4_room_names", "Room names"), action: { type: "toggle-labels" } },
   ];
@@ -128,27 +174,32 @@ function layersGroup({ state, t, intent, canvas }: Context) {
     key: "floorTypes", glyph: mdiGridLarge, ...floorTypesCopy(state.floorTypes, t),
     failed: state.floorTypes?.status === "failed", action: { type: "toggle-floor-types" },
   });
-  if (liveFloor && state.resources.entry?.wifiHeatmapUrl) layers.push({
+  const wifi = liveFloor && Boolean(state.resources.entry?.wifiHeatmapUrl);
+  const coverage = liveFloor && state.host.administrator && state.activity === "cleaning";
+  const combined = wifi && coverage;
+  keepOverlayFocus(canvas, combined);
+  if (wifi && !combined) layers.push({
     key: "wifi", glyph: mdiWifi, label: t("v4_wifi_signal", "Wi-Fi signal"),
-    note: shown.wifi ? wifiLayerNote(state, t) : undefined, failed: state.wifiSignal?.status === "failed", action: { type: "toggle-wifi-signal" },
+    note: shown.wifi ? wifiLayerNote(state, t) : undefined, failed: state.wifiSignal?.status === "failed",
+    action: { type: "set-map-overlay", overlay: mapOverlay(state, !shown.wifi) },
   });
-  if (state.host.administrator && liveFloor && state.activity === "cleaning") layers.push({
+  if (coverage && !combined) layers.push({
     key: "coverage", glyph: mdiGridLarge, label: t("v4_live_coverage", "Live cleaning coverage"),
-    note: !shown.coverage ? undefined : shown.wifi ? t("v4_coverage_wifi", "Turn off Wi-Fi signal to see coverage.")
-      : state.liveCoverage === null ? t("v4_coverage_unavailable", "Coverage unavailable.")
-      : state.liveCoverage && Object.values(state.liveCoverage).some(rings => rings.length)
-        ? t("v4_coverage_since", "Shows new passes since tracking began.") : t("v4_coverage_wait", "Waiting for new passes…"),
-    action: { type: "toggle-coverage" },
+    note: shown.coverage ? coverageNote(state, t) : undefined,
+    action: { type: "set-map-overlay", overlay: shown.coverage ? "off" : "coverage" },
   });
-  const changed = layers.filter(({ key }) => shown[key] !== (key === "coverage" || DEFAULT_LAYERS[key]));
-  const count = layers.filter(({ key }) => shown[key]).length;
+  const reset = layers.filter(({ key }) => shown[key] !== (key === "coverage" || DEFAULT_LAYERS[key])).map(layer => layer.action);
+  if (combined && overlay !== "coverage") reset.push({ type: "set-map-overlay", overlay: "coverage" });
+  const count = layers.filter(({ key }) => shown[key]).length + Number(combined && overlay !== "off");
+  const total = layers.length + Number(combined);
   return html`<div role="group" aria-labelledby="map-layers-heading">
     <div class="control-heading">
       <h3 id="map-layers-heading">${t("v4_layers_button", "Layers")}</h3>
-      <span class="layer-count ms-num" role="status">${t("v4_layers_enabled", "{count} of {total} on", { count, total: layers.length })}</span>
+      <span class="layer-count ms-num" role="status">${t("v4_layers_enabled", "{count} of {total} on", { count, total })}</span>
       <button type="button" class="ms-btn reset-layers" aria-label=${t("v4_reset_layers", "Reset layers")}
-        aria-disabled=${String(!changed.length)} @click=${() => changed.forEach(({ action }) => intent(action))}>${t("v4_reset", "Reset")}</button>
+        aria-disabled=${String(!reset.length)} @click=${() => reset.forEach(intent)}>${t("v4_reset", "Reset")}</button>
     </div>
+    ${combined ? overlayPicker(context, overlay) : nothing}
     ${layers.map(({ key, glyph, label, action, note, failed }) => html`
       <button class="ms-row ms-row--menu" type="button" aria-pressed=${String(shown[key])}
         aria-label=${label} aria-describedby=${note ? "layer-note-" + key : nothing}
@@ -160,11 +211,10 @@ function layersGroup({ state, t, intent, canvas }: Context) {
       ${failed ? html`<button type="button" class="ms-btn ms-btn--secondary retry-layer"
         aria-label=${t("v4_retry_layer", "Try again with {layer}", { layer: label })}
         @click=${(event: Event) => {
-          // Toggle off to cancel the previous read, then start a new one.
           const row = (event.currentTarget as HTMLElement).previousElementSibling;
           if (row instanceof HTMLButtonElement) row.focus({ preventScroll: true });
-          intent(action);
-          intent(action);
+          if (key === "wifi") intent({ type: "set-map-overlay", overlay: "wifi" });
+          else { intent(action); intent(action); }
         }}>${t("v4_retry", "Try again")}</button>` : nothing}
     `)}
     ${coverageControl(state, canvas.dates, t, intent)}
@@ -172,6 +222,10 @@ function layersGroup({ state, t, intent, canvas }: Context) {
 }
 
 export function mapControls(canvas: MaticMapCanvasV4) {
+  new RovingFocusController(canvas, {
+    container: () => canvas.renderRoot.querySelector<HTMLElement>(".overlay-options"),
+    items: '[role="radio"]', orientation: "both", selectOnMove: true,
+  });
   let release: (() => void) | undefined;
   const mounted = (element?: Element) => {
     release?.();

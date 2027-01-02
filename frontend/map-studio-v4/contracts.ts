@@ -39,6 +39,8 @@ export interface RobotChoice {
   readonly label: string;
 }
 
+export type MapOverlay = "coverage" | "wifi" | "off";
+
 /** The switchable map layers one robot shows, as its user last left them. */
 export interface LayerChoice {
   /** The trail of the run in progress. */
@@ -619,8 +621,7 @@ export type WorkspaceIntent =
     }
   | { readonly type: "toggle-labels" }
   | { readonly type: "toggle-zones" }
-  | { readonly type: "toggle-wifi-signal" }
-  | { readonly type: "toggle-coverage" }
+  | { readonly type: "set-map-overlay"; readonly overlay: MapOverlay }
   | { readonly type: "toggle-floor-types" }
   | { readonly type: "set-follow-mode"; readonly mode: FollowMode; readonly manual?: boolean }
   | { readonly type: "show-room-candidates"; readonly roomIds: readonly string[] }
@@ -861,8 +862,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "set-camera": true,
   "toggle-labels": true,
   "toggle-zones": true,
-  "toggle-wifi-signal": true,
-  "toggle-coverage": true,
+  "set-map-overlay": true,
   "toggle-floor-types": true,
   "set-follow-mode": true,
   "show-room-candidates": true,

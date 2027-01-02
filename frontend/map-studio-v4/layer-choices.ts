@@ -1,4 +1,4 @@
-import type { LayerChoice, WorkspaceIntent, WorkspaceState } from "./contracts";
+import type { LayerChoice, MapOverlay, WorkspaceIntent, WorkspaceState } from "./contracts";
 
 // Layer choices live in this browser's map preferences (preferences.ts), keyed
 // by robot entry. A new robot starts with room names and zones visible.
@@ -15,6 +15,10 @@ export const parseLayerChoices = (value: unknown): Readonly<Record<string, Layer
     });
   return Object.fromEntries(choices.slice(-MAX_ROBOTS));
 };
+
+// The Wi-Fi switch between cleans doesn't choose whether to show the next clean's passes.
+export const mapOverlay = (state: WorkspaceState, wifi = Boolean(state.wifiSignal)): MapOverlay =>
+  wifi ? "wifi" : state.coverageHidden ? "off" : "coverage";
 
 export const shownLayers = (state: WorkspaceState): LayerChoice => ({
   trail: state.trail?.id === "live", wifi: Boolean(state.wifiSignal), floorTypes: Boolean(state.floorTypes),
@@ -33,7 +37,7 @@ export const rememberLayer = (
   const entryId = state.selection.entryId;
   if (!entryId) return null;
   const shown = shownLayers(state);
-  const change: Partial<LayerChoice> | null = intent.type === "toggle-wifi-signal" ? { wifi: !shown.wifi }
+  const change: Partial<LayerChoice> | null = intent.type === "set-map-overlay" ? { wifi: intent.overlay === "wifi" }
     : intent.type === "toggle-floor-types" ? { floorTypes: !shown.floorTypes }
       : intent.type === "toggle-zones" ? { zones: !shown.zones }
         : intent.type === "toggle-labels" ? { labels: !shown.labels }

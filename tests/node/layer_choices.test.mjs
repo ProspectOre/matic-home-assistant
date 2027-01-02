@@ -37,7 +37,7 @@ test("map preferences saved before layer choices existed read as none saved", ()
 
 test("turning a layer on or off records it for the open robot only", () => {
   const others = { "robot-b": { trail: true, wifi: false, floorTypes: false } };
-  assert.deepEqual(rememberLayer(state({ layerChoices: others }), { type: "toggle-wifi-signal" }), {
+  assert.deepEqual(rememberLayer(state({ layerChoices: others }), { type: "set-map-overlay", overlay: "wifi" }), {
     ...others, "robot-a": { trail: false, wifi: true, floorTypes: false, zones: true, labels: true },
   });
   assert.deepEqual(rememberLayer(state({ floorTypes: { status: "ready" } }), { type: "toggle-floor-types" }),
@@ -46,7 +46,7 @@ test("turning a layer on or off records it for the open robot only", () => {
     { "robot-a": { trail: true, wifi: false, floorTypes: false, zones: true, labels: true } });
   assert.deepEqual(rememberLayer(state({ trail: { id: "live" } }), { type: "show-trail", trail: null }),
     { "robot-a": { trail: false, wifi: false, floorTypes: false, zones: true, labels: true } });
-  assert.equal(rememberLayer(state({ selection: { entryId: null } }), { type: "toggle-wifi-signal" }), null);
+  assert.equal(rememberLayer(state({ selection: { entryId: null } }), { type: "set-map-overlay", overlay: "wifi" }), null);
   assert.deepEqual(rememberLayer(state(), { type: "toggle-labels" }),
     { "robot-a": { trail: false, wifi: false, floorTypes: false, zones: true, labels: false } });
   assert.deepEqual(rememberLayer(state(), { type: "toggle-zones" }),
@@ -61,14 +61,14 @@ test("a past run's trail from Cleaning history leaves the live trail's choice al
 
 test("the robot changed last is kept when a seventeenth robot is recorded", () => {
   const layerChoices = Object.fromEntries(Array.from({ length: 16 }, (_, index) => [`robot-${index}`, { trail: true, wifi: false, floorTypes: false }]));
-  const next = rememberLayer(state({ layerChoices, selection: { entryId: "robot-new" } }), { type: "toggle-wifi-signal" });
+  const next = rememberLayer(state({ layerChoices, selection: { entryId: "robot-new" } }), { type: "set-map-overlay", overlay: "wifi" });
   assert.deepEqual(Object.keys(next), [...Object.keys(layerChoices).slice(1), "robot-new"]);
 });
 
 test("switching back to a robot restores its layers even when the other robot's map never came in", () => {
   let listener;
   const routed = [];
-  new LayerRestore({ subscribe: (next) => { listener = next; return () => {}; } }, (intent) => routed.push(intent.type));
+  new LayerRestore({ subscribe: (next) => { listener = next; return () => {}; } }, (intent) => routed.push(intent));
   const robot = (entryId, ready) => state({
     owner: { userKey: "user" }, optionalUiReady: true, map: { available: ready }, dataMode: "live",
     selection: { entryId }, resources: { entry: { entryId, wifiHeatmapUrl: "/wifi" } },
@@ -77,7 +77,7 @@ test("switching back to a robot restores its layers even when the other robot's 
   listener(robot("robot-a", true));
   listener(robot("robot-b", false));
   listener(robot("robot-a", true));
-  assert.deepEqual(routed, ["toggle-wifi-signal", "toggle-wifi-signal"]);
+  assert.deepEqual(routed, Array(2).fill({ type: "set-map-overlay", overlay: "wifi" }));
 });
 
 test("the live trail comes back once a past clean's trail is gone, on the live map only", () => {

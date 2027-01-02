@@ -1,5 +1,5 @@
 import type { WorkspaceIntent } from "./contracts";
-import { DEFAULT_LAYERS, shownLayers } from "./layer-choices";
+import { DEFAULT_LAYERS, mapOverlay, shownLayers } from "./layer-choices";
 import type { WorkspaceStore } from "./state";
 
 export { PoseMotion } from "./pose-motion";
@@ -33,7 +33,9 @@ export class LayerRestore {
       this.#restored = key;
       const saved = state.layerChoices[entry.entryId] ?? DEFAULT_LAYERS;
       const shown = shownLayers(state);
-      if (saved.wifi !== shown.wifi && (shown.wifi || entry.wifiHeatmapUrl)) route({ type: "toggle-wifi-signal" });
+      if (saved.wifi !== shown.wifi && (shown.wifi || entry.wifiHeatmapUrl)) {
+        route({ type: "set-map-overlay", overlay: mapOverlay(state, saved.wifi) });
+      }
       if (saved.floorTypes !== shown.floorTypes && (shown.floorTypes || entry.floorTypesUrl)) route({ type: "toggle-floor-types" });
       if (saved.zones !== shown.zones) route({ type: "toggle-zones" });
       if (saved.labels !== shown.labels) route({ type: "toggle-labels" });

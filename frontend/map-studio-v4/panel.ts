@@ -342,8 +342,11 @@ class MaticMapPanelV4 extends LitElement {
       this.#store.dispatch(intent);
       return;
     }
-    if (intent.type === "toggle-wifi-signal" || intent.type === "toggle-floor-types") {
-      void this.#effects?.toggleLayer(intent.type === "toggle-wifi-signal" ? "wifiSignal" : "floorTypes");
+    if (intent.type === "set-map-overlay" || intent.type === "toggle-floor-types") {
+      const hadWifi = this.#store.value.wifiSignal;
+      this.#store.dispatch(intent);
+      if (intent.type === "toggle-floor-types") void this.#effects?.refreshLayer("floorTypes");
+      else if (hadWifi || intent.overlay === "wifi") void this.#effects?.refreshLayer("wifiSignal");
       return;
     }
     if (intent.type === "set-history") {

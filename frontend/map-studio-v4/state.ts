@@ -428,8 +428,13 @@ const reduceIntent = (
       return { ...state, labelsVisible: !state.labelsVisible };
     case "toggle-zones":
       return { ...state, zonesVisible: !state.zonesVisible };
-    case "toggle-wifi-signal":
-      return { ...state, wifiSignal: state.wifiSignal ? null : { status: "loading", surveying: false, cells: [], rooms: [] } };
+    case "set-map-overlay":
+      return {
+        ...state,
+        wifiSignal: intent.overlay === "wifi" ? { status: "loading", surveying: false, cells: [], rooms: [] } : null,
+        coverageHidden: intent.overlay === "wifi" ? Boolean(state.coverageHidden) : intent.overlay === "off",
+        liveCoverage: undefined,
+      };
     case "set-follow-mode":
       if (intent.mode !== "off" && !canFollowRobot(state, intent.mode)) return state;
       if (state.followMode === intent.mode) return state;
@@ -447,7 +452,6 @@ const reduceIntent = (
     case "archive-access-denied":
     case "set-comparison-active":
       return state;
-    case "toggle-coverage": return { ...state, coverageHidden: !state.coverageHidden, liveCoverage: undefined };
     case "toggle-floor-types":
       return { ...state, floorTypes: state.floorTypes ? null : { status: "loading", carpet: [], vent: [] } };
     case "open-space":
@@ -706,7 +710,7 @@ const reduceIntent = (
       return (state.selection.entryId === intent.entryId && state.selection.entrySource === "user")
         || !state.robots.some((robot) => robot.entryId === intent.entryId)
         ? state
-        : { ...state, wifiSignal: null, floorTypes: null, selection: { ...state.selection, entryId: intent.entryId, entrySource: "user" } };
+        : { ...state, wifiSignal: null, coverageHidden: false, floorTypes: null, selection: { ...state.selection, entryId: intent.entryId, entrySource: "user" } };
     case "set-history":
       return {
         ...state,

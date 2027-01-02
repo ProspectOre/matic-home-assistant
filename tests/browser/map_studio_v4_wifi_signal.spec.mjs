@@ -281,12 +281,21 @@ test("Layers explains empty and failed Wi-Fi reads while keeping the selected st
 });
 
 // The integration always sends the endpoint; this row is one without it.
-test("the row stays hidden without a survey endpoint", async ({ page }) => {
+test("a clean without a survey endpoint keeps coverage as an independent switch", async ({ page }) => {
   const { wifi_heatmap_url: _endpoint, ...entry } = catalogEntry();
-  const panel = await mountPanel(page, null, "typescript", { initialCatalogEntries: [entry] });
+  const panel = await mountPanel(page, null, "typescript", {
+    initialCatalogEntries: [entry],
+    initialRobotStates: { "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } } },
+  });
   await panel.locator("[data-map-menu]").click();
-  await expect.poll(() => panel.evaluate((element) => Boolean(element.shadowRoot))).toBe(true);
+  const coverage = panel.getByRole("button", { name: "Live cleaning coverage" });
+  await expect(coverage).toHaveAttribute("aria-pressed", "true");
   expect(await wifiRow(panel)).toBeNull();
+  await expect(panel.getByRole("radiogroup", { name: "Live map layer" })).toHaveCount(0);
+  await coverage.click();
+  await expect(coverage).toHaveAttribute("aria-pressed", "false");
+  await panel.getByRole("button", { name: "Reset layers" }).click();
+  await expect(coverage).toHaveAttribute("aria-pressed", "true");
 });
 
 test("the renderer paints the surface on the live floor only, over room colours", async ({ page }) => {
