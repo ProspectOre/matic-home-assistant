@@ -693,11 +693,15 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
     return payload.cells.length;
   }, { timeout: 15_000 }).toBeGreaterThan(0);
 
-  const updatedWifi = (await mapLayers(page)).getByRole("button", { name: /Wi-Fi signal/ });
+  const liveLayer = (await mapLayers(page)).getByRole("radiogroup", { name: "Live map layer" });
+  const updatedWifi = liveLayer.getByRole("radio", { name: "Wi-Fi signal" });
+  await expect(updatedWifi).toBeChecked();
+  await liveLayer.getByRole("radio", { name: "Live cleaning coverage" }).click();
+  await expect(updatedWifi).not.toBeChecked();
+  await expect.poll(async () => (await workspaceState(page)).wifiSignal).toBeNull();
   await updatedWifi.click();
-  await updatedWifi.click();
-  await expect(updatedWifi).toHaveAttribute("aria-pressed", "true");
-  await expect(updatedWifi).toContainText("Measured during cleaning");
+  await expect(updatedWifi).toBeChecked();
+  await expect(updatedWifi).toHaveAccessibleDescription("Measured during cleaning");
   await expect.poll(async () => (await workspaceState(page)).wifiSignal.cells.length).toBeGreaterThan(0);
   await page.keyboard.press("Escape");
   const coverage = page.locator("[data-wifi-coverage]");
