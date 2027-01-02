@@ -215,7 +215,7 @@ test("a failed Wi-Fi layer can retry or switch straight to coverage on a phone @
   await expect(wifi).not.toBeChecked();
 });
 
-test("focus follows the Wi-Fi choice when a clean starts or ends with Layers open", async ({ page }) => {
+async function layersBetweenCleans(page) {
   const { panelTag } = await installPanelFixture(page, {
     moduleSource: "packaged", wifiSignal: { enabled: true, cell_size: 0.3048, cells: [], rooms: [] },
   });
@@ -227,6 +227,11 @@ test("focus follows the Wi-Fi choice when a clean starts or ends with Layers ope
   }, state);
   await panel.getByRole("button", { name: "Map options", exact: true }).click();
   const signal = panel.getByRole("button", { name: "Wi-Fi signal" });
+  return { panel, activity, signal };
+}
+
+test("focus follows the Wi-Fi choice when a clean starts or ends with Layers open", async ({ page }) => {
+  const { panel, activity, signal } = await layersBetweenCleans(page);
   await signal.press("Space");
   await expect(signal).toHaveAttribute("aria-pressed", "true");
   await activity("cleaning");
@@ -239,6 +244,29 @@ test("focus follows the Wi-Fi choice when a clean starts or ends with Layers ope
   await expect(signal).toBeFocused();
   await expect(signal).toHaveAttribute("aria-pressed", "false");
   await expect(panel.getByRole("radiogroup", { name: "Live map layer" })).toHaveCount(0);
+});
+
+test("checking Wi-Fi between cleans preserves Off until coverage is requested", async ({ page }) => {
+  const { panel, activity, signal } = await layersBetweenCleans(page);
+  const off = panel.getByRole("radio", { name: "Off", exact: true });
+  const coverage = panel.getByRole("radio", { name: "Live cleaning coverage" });
+  const checkWifiBetweenCleans = async () => {
+    await activity("docked");
+    await signal.click();
+    await expect(signal).toHaveAttribute("aria-pressed", "true");
+    await signal.click();
+    await expect(signal).toHaveAttribute("aria-pressed", "false");
+    await activity("cleaning");
+  };
+  await activity("cleaning");
+  await off.click();
+  await expect(off).toBeChecked();
+  await checkWifiBetweenCleans();
+  await expect(off).toBeChecked();
+  await panel.getByRole("button", { name: "Reset layers" }).click();
+  await expect(coverage).toBeChecked();
+  await checkWifiBetweenCleans();
+  await expect(coverage).toBeChecked();
 });
 
 test("verified live coverage updates on the workspace revision before the polling fallback", async ({page}) => {

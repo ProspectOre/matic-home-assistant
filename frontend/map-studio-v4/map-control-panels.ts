@@ -181,7 +181,7 @@ function layersGroup(context: Context) {
   if (wifi && !combined) layers.push({
     key: "wifi", glyph: mdiWifi, label: t("v4_wifi_signal", "Wi-Fi signal"),
     note: shown.wifi ? wifiLayerNote(state, t) : undefined, failed: state.wifiSignal?.status === "failed",
-    action: { type: "set-map-overlay", overlay: shown.wifi ? "coverage" : "wifi" },
+    action: { type: "set-map-overlay", overlay: mapOverlay(state, !shown.wifi) },
   });
   if (coverage && !combined) layers.push({
     key: "coverage", glyph: mdiGridLarge, label: t("v4_live_coverage", "Live cleaning coverage"),

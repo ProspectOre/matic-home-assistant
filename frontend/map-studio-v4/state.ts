@@ -432,7 +432,7 @@ const reduceIntent = (
       return {
         ...state,
         wifiSignal: intent.overlay === "wifi" ? { status: "loading", surveying: false, cells: [], rooms: [] } : null,
-        coverageHidden: intent.overlay === "off",
+        coverageHidden: intent.overlay === "wifi" ? Boolean(state.coverageHidden) : intent.overlay === "off",
         liveCoverage: undefined,
       };
     case "set-follow-mode":

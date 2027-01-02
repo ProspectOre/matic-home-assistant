@@ -16,8 +16,9 @@ export const parseLayerChoices = (value: unknown): Readonly<Record<string, Layer
   return Object.fromEntries(choices.slice(-MAX_ROBOTS));
 };
 
-export const mapOverlay = (state: WorkspaceState): MapOverlay =>
-  state.wifiSignal ? "wifi" : state.coverageHidden ? "off" : "coverage";
+// The Wi-Fi switch between cleans doesn't choose whether to show the next clean's passes.
+export const mapOverlay = (state: WorkspaceState, wifi = Boolean(state.wifiSignal)): MapOverlay =>
+  wifi ? "wifi" : state.coverageHidden ? "off" : "coverage";
 
 export const shownLayers = (state: WorkspaceState): LayerChoice => ({
   trail: state.trail?.id === "live", wifi: Boolean(state.wifiSignal), floorTypes: Boolean(state.floorTypes),
