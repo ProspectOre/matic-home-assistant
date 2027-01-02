@@ -44,13 +44,13 @@ const layout = css`
   .map-control-panel .ms-btn { padding-inline: var(--ms-space-2); white-space: normal; }
   .map-control-panel :is(.ms-btn, .ms-row)[aria-disabled="true"] { color: var(--ms-text-quiet); border-color: transparent; }
   .map-control-panel .ms-btn--icon { padding: 0; }
-  .view-presets {
+  .view-presets, .overlay-options {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 2px;
     padding: 3px;
   }
-  .view-presets .ms-btn {
+  .view-presets .ms-btn, .overlay-options .ms-btn {
     flex-direction: column;
     min-inline-size: 0;
     padding: var(--ms-space-2) var(--ms-space-1);
@@ -69,6 +69,21 @@ const layout = css`
     stroke-width: 2;
   }
   .view-hint { margin: var(--ms-space-2) 0 0; }
+  .live-overlay {
+    display: grid;
+    gap: var(--ms-space-1);
+    border-block-end: 1px solid var(--ms-line);
+    padding-block-end: var(--ms-space-2);
+    font-weight: var(--ms-w-medium);
+  }
+  .overlay-options { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1fr); }
+  .overlay-options .ms-btn[aria-checked="true"] {
+    border-color: var(--ms-resolved-indicator, var(--ms-accent));
+    box-shadow: inset 0 -2px var(--ms-resolved-indicator, var(--ms-accent)), var(--ms-shadow-1);
+  }
+  @container (max-width: 19rem) {
+    .overlay-options { grid-template-columns: minmax(0, 1fr); }
+  }
   .camera-tools { margin-block-start: var(--ms-space-2); justify-content: space-between; }
   .step-pair { display: inline-flex; align-items: center; font: var(--ms-t-meta); }
   .camera-tools .zoom-steps { flex-wrap: nowrap; gap: 0; border-radius: var(--ms-radius-md); background: var(--ms-surface-sunken); }

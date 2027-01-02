@@ -178,7 +178,7 @@ export class MaticMapStudioGalleryV4 extends LitElement {
       this.#store.replace({ ...this.#store.value, ...areaSelection(this.#store.value, null) });
     }
     this.#store.dispatch(event.detail);
-    if (this.scenario === "wifi-survey" && event.detail.type === "toggle-wifi-signal" && !previous.wifiSignal) {
+    if (this.scenario === "wifi-survey" && event.detail.type === "set-map-overlay" && event.detail.overlay === "wifi") {
       this.#store.replace({ ...this.#store.value, wifiSignal: galleryWifiSurvey() });
     }
     // The effects' share of an area selection, played on the synthetic catalog.

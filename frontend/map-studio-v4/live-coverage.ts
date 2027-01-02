@@ -1,13 +1,14 @@
 import type { MaticBackend } from "./backend";
 import type { WorkspaceState } from "./contracts";
 import { parseFloorTypes } from "./floor-types";
+import { mapOverlay } from "./layer-choices";
 import type { WorkspaceStore } from "./state";
 
 const scope = (s: WorkspaceState) => {
   const e = s.resources.entry;
   return s.host.connected && s.host.robotConnected && s.host.administrator && s.pageActive && s.activity === "cleaning"
     && s.coherence === "current" && s.dataMode === "live" && s.selection.floorId === "current"
-    && !s.floor.readOnly && !s.coverageHidden && !s.wifiSignal && !s.comparisonActive
+    && !s.floor.readOnly && mapOverlay(s) === "coverage" && !s.comparisonActive
     && e?.entryId === s.selection.entryId && e?.mapSessionKey && e.mapSessionVerified && e.mapFloorCoherent
     && s.resources.scene.value?.source === "live"
     ? JSON.stringify([s.generation, s.owner?.userKey, e.entryId, e.mapSessionKey, s.lastRun?.runId, s.resources.queue.value?.runId]) : "";

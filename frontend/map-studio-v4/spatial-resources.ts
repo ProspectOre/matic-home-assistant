@@ -681,9 +681,8 @@ export class SpatialResources {
     );
   }
 
-  /** Shows or hides a map layer that is read again while it shows. */
-  async toggleLayer(layer: "wifiSignal" | "floorTypes"): Promise<void> {
-    this.#store.dispatch({ type: layer === "wifiSignal" ? "toggle-wifi-signal" : "toggle-floor-types" });
+  /** Start reads for a visible layer or cancel them when it leaves the map. */
+  async refreshLayer(layer: "wifiSignal" | "floorTypes"): Promise<void> {
     const reads = this.#layerReads ?? await this.#loadLayerReads();
     if (reads) return reads[layer]();
     const shown = this.#store.value[layer];

@@ -818,7 +818,7 @@ export class EffectController {
     });
   }
 
-  toggleLayer(layer: "wifiSignal" | "floorTypes"): Promise<void> { return this.#spatialResources.toggleLayer(layer); }
+  refreshLayer(layer: "wifiSignal" | "floorTypes"): Promise<void> { return this.#spatialResources.refreshLayer(layer); }
 
   async refreshHistory(historyId?: string): Promise<void> {
     await (await this.#activityOrUnavailable())?.refreshHistory(historyId);

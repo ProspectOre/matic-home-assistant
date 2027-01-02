@@ -134,8 +134,9 @@ test("tapping an Activity map opens that clean and recovers from a broken image 
   await expect(dialog.getByRole("img")).toBeVisible();
 });
 
-test("packaged live coverage clears on wrong floor, unavailable reads and layer exit", async ({page}) => {
+test("live coverage clears on wrong floor, unavailable reads and overlay changes", async ({page}) => {
   const {panelTag} = await installPanelFixture(page,{moduleSource:"packaged",
+    wifiSignal: { enabled: true, cell_size: 0.3048, cells: [], rooms: [] },
     initialRobotStates:{"vacuum.synthetic":{state:"cleaning",attributes:{matic_entry_id:"synthetic-entry"}}}});
   await page.clock.install();
   await page.evaluate(() => {
@@ -152,11 +153,92 @@ test("packaged live coverage clears on wrong floor, unavailable reads and layer 
     await expect.poll(coverage).toBe(key === "a" ? 1 : 0);
   }
   await panel.getByRole("button",{name:"Map options",exact:true}).click();
-  const toggle = panel.locator('[data-layer-control="coverage"]');
-  await expect(toggle).toHaveAttribute("aria-pressed","true");
-  await toggle.click();
+  const group = panel.getByRole("radiogroup", { name: "Live map layer" });
+  const passes = group.getByRole("radio", { name: "Live cleaning coverage" });
+  const wifi = group.getByRole("radio", { name: "Wi-Fi signal" });
+  const off = group.getByRole("radio", { name: "Off" });
+  const count = panel.locator(".layer-count");
+  const reset = panel.getByRole("button", { name: "Reset layers" });
+  await expect(passes).toBeChecked();
+  await expect(count).toHaveText("3 of 5 on");
+  await page.evaluate(() => window.__panelFixture.deferNextLayerRead());
+  await passes.press("ArrowRight");
+  await expect(wifi).toBeFocused();
+  await expect(wifi).toBeChecked();
+  await expect(passes).not.toBeChecked();
+  await expect(count).toHaveText("3 of 5 on");
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingLayerReadCount())).toBe(1);
   await expect.poll(coverage).toBe(0);
-  await expect(toggle).toHaveAttribute("aria-pressed","false");
+  const reads = await page.evaluate(() => window.__coverageReads);
+  await page.clock.fastForward(12500);
+  expect(await page.evaluate(() => window.__coverageReads)).toBe(reads);
+  await wifi.press("ArrowLeft");
+  await expect(passes).toBeFocused();
+  await expect.poll(coverage).toBe(1);
+  await page.evaluate(() => window.__panelFixture.releaseLayerRead());
+  await expect(group.getByRole("radio", { checked: true })).toHaveCount(1);
+  await expect(passes).toBeChecked();
+  expect(await panel.evaluate(el => el.getWorkspaceSnapshot().wifiSignal)).toBeNull();
+  await off.click();
+  await expect(off).toBeChecked();
+  await expect(count).toHaveText("2 of 5 on");
+  await expect.poll(coverage).toBe(0);
+  await reset.click();
+  await expect(passes).toBeChecked();
+  await expect.poll(coverage).toBe(1);
+  await expect(reset).toHaveAttribute("aria-disabled", "true");
+});
+
+test("a failed Wi-Fi layer can retry or switch straight to coverage on a phone @mobile", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, {
+    moduleSource: "packaged", wifiSignal: { enabled: true, cells: "unavailable" },
+    initialRobotStates: { "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } } },
+  });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag);
+  await panel.getByRole("button", { name: "Map options", exact: true }).tap();
+  const wifi = panel.getByRole("radio", { name: "Wi-Fi signal" });
+  const coverage = panel.getByRole("radio", { name: "Live cleaning coverage" });
+  await wifi.tap();
+  await expect(wifi).toHaveAccessibleDescription("Wi-Fi readings couldn't be loaded.");
+  await page.evaluate(() => { window.__wifiSignalReply = { enabled: true, cell_size: 0.3048, cells: [], rooms: [] }; });
+  await panel.getByRole("button", { name: "Try again with Wi-Fi signal" }).tap();
+  await expect(wifi).toBeFocused();
+  await expect(wifi).toHaveAccessibleDescription(/No readings yet/);
+  await coverage.tap();
+  await expect(coverage).toBeChecked();
+  await expect(wifi).not.toBeChecked();
+  await expect(coverage).toHaveAccessibleDescription("Coverage unavailable.");
+  await wifi.tap();
+  await panel.getByRole("button", { name: "Reset layers" }).tap();
+  await expect(coverage).toBeChecked();
+  await expect(wifi).not.toBeChecked();
+});
+
+test("focus follows the Wi-Fi choice when a clean starts or ends with Layers open", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, {
+    moduleSource: "packaged", wifiSignal: { enabled: true, cell_size: 0.3048, cells: [], rooms: [] },
+  });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag);
+  const activity = (state) => panel.evaluate((el, state) => {
+    const { hass } = el, id = "vacuum.synthetic";
+    el.hass = { ...hass, states: { ...hass.states, [id]: { ...hass.states[id], state } } };
+  }, state);
+  await panel.getByRole("button", { name: "Map options", exact: true }).click();
+  const signal = panel.getByRole("button", { name: "Wi-Fi signal" });
+  await signal.press("Space");
+  await expect(signal).toHaveAttribute("aria-pressed", "true");
+  await activity("cleaning");
+  const wifi = panel.getByRole("radio", { name: "Wi-Fi signal" });
+  await expect(wifi).toBeFocused();
+  await expect(wifi).toBeChecked();
+  await wifi.press("Home");
+  await expect(panel.getByRole("radio", { name: "Live cleaning coverage" })).toBeChecked();
+  await activity("docked");
+  await expect(signal).toBeFocused();
+  await expect(signal).toHaveAttribute("aria-pressed", "false");
+  await expect(panel.getByRole("radiogroup", { name: "Live map layer" })).toHaveCount(0);
 });
 
 test("verified live coverage updates on the workspace revision before the polling fallback", async ({page}) => {
