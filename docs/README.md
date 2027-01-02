@@ -50,7 +50,7 @@ Check **Settings > System > Repairs**, then [find your symptom](troubleshooting.
 
 [0.5 upgrade](release-notes-0.5.0.md) · [0.5 archive](https://github.com/ProspectOre/matic-home-assistant/tree/v0.5.3/docs)
 
-0.6 [beta 1](release-notes-0.6.0-beta1.md) · [beta 2](release-notes-0.6.0-beta2.md) · [beta 3](release-notes-0.6.0-beta3.md) · [beta 4](release-notes-0.6.0-beta4.md) · [beta 5](release-notes-0.6.0-beta5.md) · [beta 6](release-notes-0.6.0-beta6.md)
+0.6 [beta 1](release-notes-0.6.0-beta1.md) · [beta 2](release-notes-0.6.0-beta2.md) · [beta 3](release-notes-0.6.0-beta3.md) · [beta 4](release-notes-0.6.0-beta4.md) · [beta 5](release-notes-0.6.0-beta5.md) · [beta 6](release-notes-0.6.0-beta6.md) · [beta 7](release-notes-0.6.0-beta7.md)
 
 </details>
 

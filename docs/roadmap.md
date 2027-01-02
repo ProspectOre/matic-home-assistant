@@ -19,6 +19,11 @@ Add calendar limits to [cleaning routines](room-schedules.md). For example,
 cap kitchen mopping at twice a week while vacuuming as often as needed.
 In 0.6, extra passes depend on the number of cleans.
 
+Offer an optional photo when the robot [can’t reach a room](native-cleaning-results.md#rooms-the-robot-could-not-reach-or-finish).
+If the robot reports the skip after it leaves, let the user request a later
+view from a saved spot outside the doorway. Show when the photo was taken
+and respect [photo privacy](photo-tours.md#set-up-privacy-and-safety).
+
 ## Later
 
 | Idea | What it needs |
