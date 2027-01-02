@@ -46,6 +46,12 @@ The default plan, 14 entities, 6 actions and 4 vacuum attributes go away in 0.6.
 | Maps and photos | Review [Map camera and Latest photo access](privacy.md#map-access). The live map can show the inside of your home. |
 | Assist | Expose the vacuum under **Settings > Voice assistants > Expose**. |
 
+## New in beta 7
+
+During a clean, choose **Coverage**, **Wi-Fi** or **Off** in [Layers](map.md#wi-fi-signal).
+You can check the signal between cleans without changing whether coverage
+appears on the next clean in the same panel. [Beta 7 notes](release-notes-0.6.0-beta7.md)
+
 ## New in beta 6
 
 **Visit** opens the right robot. Room selection works as soon as the map
@@ -78,7 +84,8 @@ entity IDs and automation links from [Repairs in diagnostics](privacy.md#diagnos
 The beta notes list the changes and remaining checks for
 [beta 1](release-notes-0.6.0-beta1.md), [beta 2](release-notes-0.6.0-beta2.md),
 [beta 3](release-notes-0.6.0-beta3.md), [beta 4](release-notes-0.6.0-beta4.md),
-[beta 5](release-notes-0.6.0-beta5.md) and [beta 6](release-notes-0.6.0-beta6.md).
+[beta 5](release-notes-0.6.0-beta5.md), [beta 6](release-notes-0.6.0-beta6.md)
+and [beta 7](release-notes-0.6.0-beta7.md).
 
 ## Thanks
 
